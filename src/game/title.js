@@ -198,7 +198,7 @@ export function makeTitle(canvas, { touch = false } = {}) {
   let slideLen = 0; { const a = new V3(), b = new V3(); slideXZ(0, a); for (let i = 1; i <= 40; i++) { slideXZ(i / 40, b); slideLen += a.distanceTo(b); a.copy(b); } }
   const T_AIR = 14.5, T_SLIDE = 0.001, T_STOP = T_AIR + T_SLIDE, T_EXP = T_STOP + 0.02, TOTAL = T_EXP + 14;
   const W = slideXZ(1, new V3()); W.y = groundAt(W.x, W.z);                      // where the wreck comes to rest (ground level)
-  const A0 = new V3(250, 100, 118), IMP = new V3(W.x, W.y + BELLY * 0.55, W.z);
+  const A0 = new V3(250, 100, 118), IMP = new V3(W.x, W.y + BELLY * 0.8, W.z);
   /** where the plane is at time x: a long falling line from high on the left down to the beach, steepening all the way */
   const posAt = (x, out) => {
     const u = clamp(x / T_AIR, 0, 1), e = Math.pow(u, 1.12);
@@ -207,14 +207,14 @@ export function makeTitle(canvas, { touch = false } = {}) {
   const burnEng = plane.eng.find((e) => e.burning), hurtEng = plane.eng.find((e) => e.hurt);
   const camBase = new THREE.Vector3(0, 7, 0), look = new THREE.Vector3(150, 56, 250);
   const paints = []; plane.root.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial && !paints.some((m) => m.mat === o.material)) paints.push({ mat: o.material, hex: o.material.color.getHex(), rough: o.material.roughness }); });
-  let t = 0, fade = 0, flashed = false, landed = false, blast = 0, raf = 0, lastT = 0, aspect = 1, dead = false, ringT = -1, pitch = 0.1, bank = 0.2, yaw = 0, shake = 0;
+  let baseFov = 42, t = 0, fade = 0, flashed = false, landed = false, blast = 0, raf = 0, lastT = 0, aspect = 1, dead = false, ringT = -1, pitch = 0.1, bank = 0.2, yaw = 0, shake = 0;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc890, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
   ring.position.set(W.x, W.y + 1.2, W.z); ring.visible = false; scene.add(ring); blastL.position.set(W.x, W.y + 14, W.z);
   const fadeEl = canvas.parentElement && canvas.parentElement.querySelector('#titleFade');
 
   function resize() {
     const w = canvas.clientWidth || innerWidth, h = canvas.clientHeight || innerHeight; renderer.setSize(w, h, false); aspect = w / h;
-    camera.aspect = aspect; camera.fov = aspect < 1.45 ? clamp(42 + (1.45 - aspect) * 46, 42, 92) : 42;
+    camera.aspect = aspect; camera.fov = baseFov = aspect < 1.45 ? clamp(42 + (1.45 - aspect) * 46, 42, 92) : 42;
     if (aspect > 1.3) camera.setViewOffset(w, h, w * 0.1, 0, w, h); else camera.clearViewOffset();
     camera.updateProjectionMatrix(); FX.pxScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
   }
@@ -269,9 +269,9 @@ export function makeTitle(canvas, { touch = false } = {}) {
       burnEng.g.getWorldPosition(fireL.position); fireL.intensity = (55 + Math.sin(t * 40) * 14 + rnd() * 10);
     } else {
       if (!flashed) {
-        flashed = true; blast = 1; shake = 1.6; pitch = 0.36; bank = 0.42;                                                      // it lies nose-down where it struck
-        for (const p of paints) { p.mat.color.multiplyScalar(0.16); p.mat.roughness = 1; }                               // what is left is scorched black
-        plane.tail.rotation.set(-0.22, 0.12, 0.5); plane.tail.position.y = -0.9;                                         // and the tail has broken its back
+        flashed = true; blast = 1; shake = 1.6; pitch = 0.03; bank = 0.13;                                                      // it comes to rest on its belly, leaning on the burning wing
+        for (const p of paints) { p.mat.color.multiplyScalar(0.66); p.mat.roughness = 1; }                               // the hull survives, dulled with soot
+        plane.tail.rotation.set(-0.05, 0.04, 0.1); plane.tail.position.y = -0.25;                                        // and the tail has cracked away from it
         const B = touch ? 0.5 : 1, at = (sp, up0) => tmp.set(W.x + (rnd() - 0.5) * sp * 1.7, W.y + up0 + rnd() * sp * 0.6, W.z + (rnd() - 0.5) * sp * 1.7);
         for (let i = 0; i < 40 * B; i++) { at(18, 3); fire.emit(tmp.x, tmp.y, tmp.z, (rnd() - 0.5) * 22, rnd() * 14, (rnd() - 0.5) * 22, { life: 0.2 + rnd() * 0.22, s0: 30, s1: 66, a: 1, drag: 2, c0: [1.0, 0.96, 0.82], c1: [1.0, 0.62, 0.2] }); }                                          // white-hot flash
         for (let i = 0; i < 320 * B; i++) { at(24, 1); const a = rnd() * 6.283, sp = Math.pow(rnd(), 0.6) * 24; fire.emit(tmp.x, tmp.y, tmp.z, Math.cos(a) * sp * 1.4, 12 + rnd() * 40, Math.sin(a) * sp * 1.4, { life: 1.4 + rnd() * 2.2, s0: 14 + rnd() * 14, s1: 32 + rnd() * 16, a: 0.95, drag: 1.5, grav: -4, c0: [1.0, 0.76, 0.3], c1: [0.3, 0.04, 0.01] }); }   // fuel fireball, rolling upward
@@ -283,11 +283,15 @@ export function makeTitle(canvas, { touch = false } = {}) {
       if (ringT >= 0) { ringT += dt; const r = ringT / 1.4; ring.scale.setScalar(6 + 200 * (1 - Math.pow(1 - Math.min(r, 1), 2.4))); ring.material.opacity = 0.5 * Math.max(0, 1 - r); if (r >= 1) { ringT = -1; ring.visible = false; } }
       blast = Math.max(0, blast - dt * 0.1); blastL.intensity = 4200 * blast * blast * (0.85 + Math.sin(t * 23) * 0.15);
       fireL.position.set(W.x, W.y + 6, W.z); fireL.intensity = 70 + Math.sin(t * 31) * 18 + rnd() * 16;
-      const n = Math.min(8, Math.floor(acc * 80)); acc -= n / 80;                                                        // the wreck burns: flames along the hull and wings, a column of smoke above
+      const n = Math.min(9, Math.floor(acc * 95)); acc -= n / 95;                                                        // the wreck burns at the wing root and the engines; smoke leans away downwind
       for (let i = 0; i < n; i++) {
-        tmp2.set((rnd() - 0.5) * 26, 0.5 + rnd() * 1.5, (rnd() - 0.5) * (rnd() < 0.6 ? 6 : 24) + 1); holder.localToWorld(tmp2);
-        fire.emit(tmp2.x, tmp2.y, tmp2.z, (rnd() - 0.5) * 4, 7 + rnd() * 13, (rnd() - 0.5) * 4, { life: 0.7 + rnd() * 1.1, s0: 9 + rnd() * 7, s1: 2.5, a: 0.9, drag: 0.8, grav: -2, c0: [1.0, 0.72, 0.28], c1: [0.75, 0.12, 0.02] });
-        if (rnd() < 0.5) smoke.emit(W.x + (rnd() - 0.5) * 16, W.y + 14 + rnd() * 8, W.z + (rnd() - 0.5) * 16, -3 + (rnd() - 0.5) * 3, 9 + rnd() * 7, (rnd() - 0.5) * 3, { life: 7 + rnd() * 5, s0: 9, s1: 42 + rnd() * 24, a: 0.46, drag: 0.25, grav: -0.6, c0: [0.04, 0.035, 0.035], c1: [0.24, 0.18, 0.17] });
+        const r = rnd();
+        if (r < 0.62) tmp2.set(2 + rnd() * 11, -1.4 + rnd() * 2.6, -1 + rnd() * 8);                                      // the burning wing and its engines
+        else if (r < 0.85) tmp2.set((rnd() - 0.5) * 4, -1.8 + rnd() * 1.2, -6 + rnd() * 14);                             // along the belly
+        else tmp2.set(-4 + rnd() * 22, -2.0, -8 + rnd() * 20);                                                           // the grass around it
+        holder.localToWorld(tmp2); if (tmp2.y < W.y + 0.4) tmp2.y = W.y + 0.4;
+        fire.emit(tmp2.x, tmp2.y, tmp2.z, -2 + (rnd() - 0.5) * 4, 7 + rnd() * 14, (rnd() - 0.5) * 4, { life: 0.8 + rnd() * 1.2, s0: (r < 0.85 ? 9 : 5) + rnd() * 7, s1: 2.5, a: 0.9, drag: 0.8, grav: -2.5, c0: [1.0, 0.74, 0.28], c1: [0.78, 0.13, 0.02] });
+        if (rnd() < 0.5) { tmp2.set(4 + rnd() * 8, 3 + rnd() * 3, 1 + rnd() * 6); holder.localToWorld(tmp2); smoke.emit(tmp2.x, tmp2.y, tmp2.z, -7 + (rnd() - 0.5) * 3, 8 + rnd() * 7, 1 + (rnd() - 0.5) * 3, { life: 7 + rnd() * 5, s0: 8, s1: 40 + rnd() * 26, a: 0.5, drag: 0.22, grav: -0.5, c0: [0.05, 0.045, 0.045], c1: [0.3, 0.25, 0.24] }); }
       }
     }
     fire.update(dt); smoke.update(dt);
@@ -295,7 +299,8 @@ export function makeTitle(canvas, { touch = false } = {}) {
     // camera: it follows the plane in from the left and settles with the wreck right of centre; a hit shakes it
     const k = sstep(0, T_STOP, t), cam = camBase; shake *= Math.exp(-dt * 2.6);
     camera.position.set(cam.x + Math.sin(t * 0.21) * 2.4 + (rnd() - 0.5) * shake, cam.y + Math.sin(t * 0.33) * 0.6 + (rnd() - 0.5) * shake, cam.z + Math.sin(t * 0.17) * 1.6 - k * 5);
-    tmp.set(lerp(150, W.x + 112, k), lerp(56, 27, k), lerp(250, 285, k)); look.lerp(tmp, 1 - Math.exp(-dt * 1.8)); camera.lookAt(look); camera.rotateZ(Math.sin(t * 0.27) * 0.01);
+    const zoom = sstep(T_EXP + 0.6, T_EXP + 8, t); camera.fov = baseFov * (1 - 0.34 * zoom); camera.updateProjectionMatrix(); FX.pxScale.value = renderer.domElement.height / (2 * Math.tan(camera.fov * Math.PI / 360));
+    tmp.set(lerp(150, W.x + lerp(112, 72, zoom), k), lerp(56, lerp(27, 20, zoom), k), lerp(250, 285, k)); look.lerp(tmp, 1 - Math.exp(-dt * 1.8)); camera.lookAt(look); camera.rotateZ(Math.sin(t * 0.27) * 0.01);
     // loop: fade out the last two seconds, back in at the start
     fade = t > TOTAL - 2 ? clamp((t - (TOTAL - 2)) / 1.6, 0, 1) : clamp(1 - t / 1.2, 0, 1);
     if (fadeEl) fadeEl.style.opacity = fade.toFixed(3);
