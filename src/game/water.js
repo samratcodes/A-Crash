@@ -112,7 +112,7 @@ export function makeWater(scene, normalMap) {
   };
   const ocean = mk(0, 16000, { amp: 0.42, absorb: 0.32, foam: 1.0, deep: [0.012, 0.075, 0.115], shallow: [0.05, 0.26, 0.23] });
   const lakes = world.lakes.map((lk) => {
-    const m = mk(lk.L, lk.R * 3.6, { amp: 0.075, absorb: 0.42, foam: 0.1, deep: [0.01, 0.06, 0.1], shallow: [0.06, 0.3, 0.27], cx: lk.x, cz: lk.z, r: lk.R * 1.65, maskTex: lk.mask ? maskTexture(lk.mask) : null, maskI: lk.mask ? new THREE.Vector4(lk.mask.i0, lk.mask.j0, lk.mask.nx, lk.mask.nz) : null });
+    const m = mk(lk.L, lk.R * 3.6, { amp: 0.075, absorb: 1.7, foam: 0.1, deep: [0.01, 0.055, 0.09], shallow: [0.045, 0.2, 0.19], cx: lk.x, cz: lk.z, r: lk.R * 1.65, maskTex: lk.mask ? maskTexture(lk.mask) : null, maskI: lk.mask ? new THREE.Vector4(lk.mask.i0, lk.mask.j0, lk.mask.nx, lk.mask.nz) : null });
     m.position.x = lk.x; m.position.z = lk.z; return m;
   });
   return {
