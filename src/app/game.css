@@ -554,3 +554,30 @@ body.driving #tips{opacity:0!important}
 #radio.talk svg{animation:radioPulse .7s ease-in-out infinite alternate}
 @keyframes radioPulse{from{opacity:.45}to{opacity:1}}
 @media (prefers-reduced-motion:reduce){#radio.talk svg{animation:none}}
+
+/* coins pill, coin pop-up and the Overwatch supply-drop panel */
+#pillC{position:absolute;right:calc(var(--sr) + var(--mh) + 76px);top:calc(12px + var(--st));display:flex;align-items:center;gap:7px;height:28px;padding:0 8px 0 8px;border-radius:5px;background:#000b;border:1px solid #f2c94c55;font:700 15px system-ui;font-variant-numeric:tabular-nums;color:#ffe08a;cursor:pointer;pointer-events:auto;z-index:6}
+#pillC i,#coinsPanel .bal i{display:inline-block;width:14px;height:14px;border-radius:50%;background:radial-gradient(circle at 35% 30%,#fff6c4,#f2c14a 45%,#a8761a);box-shadow:inset 0 0 0 1.5px #8a5e12}
+#pillC kbd{font:800 10px system-ui;padding:1px 5px;border-radius:3px;background:#ffffff1c;color:#fff9}
+#coinPop{position:absolute;right:calc(var(--sr) + var(--mh) + 76px);top:calc(46px + var(--st));font:800 15px system-ui;color:#ffd75e;text-shadow:0 1px 3px #000;opacity:0;pointer-events:none;white-space:nowrap}
+#coinPop.on{animation:coinUp 1.6s ease-out}
+@keyframes coinUp{0%{opacity:0;transform:translateY(6px)}12%{opacity:1;transform:none}75%{opacity:1}100%{opacity:0;transform:translateY(-10px)}}
+#coinsPanel{position:fixed;left:50%;top:50%;transform:translate(-50%,-48%);width:min(560px,92vw);max-height:80vh;overflow:auto;padding:18px 20px 14px;background:#0b0e13f2;border:1px solid #ffffff22;border-top:3px solid #6fe08a;box-shadow:0 24px 70px #000c;color:#eef2ee;font:14px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;z-index:40;opacity:0;pointer-events:none;transition:opacity .16s,transform .2s}
+#coinsPanel.on{opacity:1;pointer-events:auto;transform:translate(-50%,-50%)}
+#coinsPanel .sh{display:flex;align-items:center;gap:14px}
+#coinsPanel h3{margin:0;flex:1;font:700 13px system-ui;letter-spacing:.2em;text-transform:uppercase;color:#6fe08a}
+#coinsPanel .bal{display:flex;align-items:center;gap:6px;color:#ffe08a;font-weight:700}
+#coinsPanel .x{border:0;background:none;color:#fff9;font-size:24px;line-height:1;cursor:pointer}
+#coinsPanel .sub,#coinsPanel .ft{margin:8px 0 12px;color:#fff9;font-size:12.5px}
+#coinsPanel .ft{margin:10px 0 0}
+#coinsPanel kbd{font:700 11px system-ui;padding:1px 6px;border-radius:3px;background:#ffffff22}
+#shopList{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+#shopList button{display:flex;align-items:center;gap:10px;text-align:left;padding:10px 12px;background:#ffffff0d;border:1px solid #ffffff1a;color:inherit;font:inherit;cursor:pointer;border-radius:4px;transition:background .12s,border-color .12s}
+#shopList button:hover:not(:disabled){background:#6fe08a1f;border-color:#6fe08a88}
+#shopList button:disabled{opacity:.45;cursor:default}
+#shopList span{flex:1;min-width:0}
+#shopList b{display:block;font-size:13.5px}
+#shopList small{display:block;color:#fff9;font-size:11.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#shopList em{font-style:normal;font-weight:800;color:#ffe08a}
+#shopList em::before{content:"";display:inline-block;width:10px;height:10px;margin-right:5px;border-radius:50%;background:#f2c14a;vertical-align:-1px}
+@media (max-width:620px){#shopList{grid-template-columns:1fr}}

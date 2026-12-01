@@ -301,7 +301,9 @@ export class Vehicle {
     if (nContact === 0 && this.up.y > -0.3) {
       const lean = this.leanAngle, pitch = Math.asin(clamp(fwd.y, -1, 1)), vh = Math.hypot(v.x, v.z), kR = isBike ? 1.7 : 0.9;   // a rider keeps the bike straight in the air
       if (Math.abs(lean) < 1.3) { const I0 = c.inertia[0]; T.addScaledVector(fwd, clamp(I0 * (9 * kR * (0 - lean) - 6 * kR * w.dot(fwd)), -4000 * kR, 4000 * kR)); }
-      if (Math.abs(pitch) < 1.1 && vh > 3) { const I2 = c.inertia[2], tp = clamp(Math.atan2(v.y, vh), -0.6, 0.6); T.addScaledVector(rgt, clamp(I2 * (6 * kR * (tp - pitch) - 4.5 * kR * w.dot(rgt)), -4000, 4000)); }
+      const flipIn = isBike && this.occupied ? (inp.thr > 0.05 ? -1 : inp.thr < -0.05 || inp.brake ? 1 : 0) : 0;
+      if (flipIn) { const I2 = c.inertia[2]; T.addScaledVector(rgt, clamp(I2 * 9 * (flipIn * 6.5 - w.dot(rgt)), -9000, 9000)); }
+      else if (Math.abs(pitch) < 1.1 && vh > 3) { const I2 = c.inertia[2], tp = clamp(Math.atan2(v.y, vh), -0.6, 0.6); T.addScaledVector(rgt, clamp(I2 * (6 * kR * (tp - pitch) - 4.5 * kR * w.dot(rgt)), -4000, 4000)); }
       T.addScaledVector(up, -w.dot(up) * c.inertia[1] * 1.6);                      // no free spinning either
     }
     // ---- integrate
@@ -312,6 +314,11 @@ export class Vehicle {
     p.addScaledVector(v, h);
     const q = this.q, hh = 0.5 * h;
     q.set(q.x + hh * (w.x * q.w + w.y * q.z - w.z * q.y), q.y + hh * (w.y * q.w + w.z * q.x - w.x * q.z), q.z + hh * (w.z * q.w + w.x * q.y - w.y * q.x), q.w + hh * (-w.x * q.x - w.y * q.y - w.z * q.z)).normalize();
+    if (isBike && this.occupied) {
+      this.refreshBasis(); const ln = this.leanAngle, LIM = 0.72;
+      if (Math.abs(ln) > LIM) { _q.setFromAxisAngle(this.fwd, Math.sign(ln) * LIM - ln); q.premultiply(_q).normalize(); const rw = w.dot(this.fwd); if (rw * ln > 0) w.addScaledVector(this.fwd, -rw); }
+      this.fallen = false;
+    }
     this.grounded = nContact > 0;
     return nContact;
   }
@@ -394,7 +401,7 @@ export class Vehicle {
       const t = this.airT; this.airT = 0;
       if (t > 0.5) {
         const dist = Math.hypot(this.p.x - this.airStart.x, this.p.z - this.airStart.z), flips = Math.floor(Math.abs(this.airRot[2]) / TAU + 0.28), rolls = Math.floor(Math.abs(this.airRot[0]) / TAU + 0.28), spins = Math.floor(Math.abs(this.airRot[1]) / (Math.PI) + 0.3);
-        const crashed = this.up.y < 0.25 || this.impactV > this.crashV;
+        const crashed = this.occupied && this.kind === 'bike' ? this.up.y < -0.2 : this.up.y < 0.25 || this.impactV > this.crashV;
         this.events.push({ type: 'landing', air: t, dist, height: this.airMaxH, flips, rolls, spins, back: this.airRot[2] < 0, crashed, impact: this.impactV });
       }
     }
@@ -682,16 +689,17 @@ export function makeVehicles(scene, ctx) {
     for (const e of v.events) {
       if (e.type === 'trick') {
         const wl = e.kind === 'wheelie', pts = Math.round(e.t * (wl ? 150 : 230) + e.dist * (wl ? 8 : 12));
-        out.score += pts; v.score += pts; showStunt((wl ? 'Wheelie' : 'Stoppie') + ' <em>+' + fmt(pts) + '</em>', e.t.toFixed(1) + ' s  ·  ' + Math.round(e.dist) + ' m'); continue;
+        out.score += pts; v.score += pts; const cw = Math.max(1, Math.round(pts / 45)); if (out.onCoins) out.onCoins(cw, wl ? 'Wheelie' : 'Stoppie'); showStunt((wl ? 'Wheelie' : 'Stoppie') + ' <em>+' + cw + ' coins</em>', e.t.toFixed(1) + ' s  ·  ' + Math.round(e.dist) + ' m'); continue;
       }
       if (e.type !== 'landing') continue;
       const big = e.impact > 5;
-      if (e.crashed) { showStunt('Wipeout', 'landed too hard'); audio.crash(clamp(e.impact / 14, 0.5, 1.3)); shake = Math.max(shake, 1.2); continue; }
+      if (e.crashed) { if (v.kind === 'bike') v.wantUp = true; showStunt('Wipeout', 'landed too hard'); audio.crash(clamp(e.impact / 14, 0.5, 1.3)); shake = Math.max(shake, 1.2); continue; }
       const pts = Math.round((e.air * 90 + e.dist * 4 + e.height * 20 + e.flips * 900 + e.rolls * 700 + e.spins * 220) * (1 + 0.15 * (e.flips + e.rolls + e.spins)));
       out.score += pts; v.score += pts;
       const names = []; if (e.flips) names.push((e.back ? 'Backflip' : 'Frontflip') + (e.flips > 1 ? ' ×' + e.flips : '')); if (e.rolls) names.push('Barrel roll' + (e.rolls > 1 ? ' ×' + e.rolls : '')); if (e.spins) names.push(e.spins * 180 + '° spin');
       const title = names.length ? names.join(' + ') : e.air > 1.8 ? 'Huge air' : e.air > 1.1 ? 'Big air' : 'Air time';
-      showStunt(title + ' <em>+' + fmt(pts) + '</em>', e.air.toFixed(1) + ' s in the air · ' + Math.round(e.dist) + ' m · ' + Math.round(e.height) + ' m high');
+      const cn = Math.max(1, Math.round(pts / 45)); if (out.onCoins) out.onCoins(cn, title);
+      showStunt(title + ' <em>+' + cn + ' coins</em>', e.air.toFixed(1) + ' s in the air · ' + Math.round(e.dist) + ' m · ' + Math.round(e.height) + ' m high');
       audio.thud(clamp(e.impact / 8, 0.4, 1.3)); if (e.air > 1) { shake = Math.max(shake, 0.6); }
     }
   }

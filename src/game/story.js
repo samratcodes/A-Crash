@@ -13,6 +13,21 @@ import { makePortal } from './portal.js';
 const $ = (id) => document.getElementById(id);
 const KEY = 'verdant.story.v3', TAU = Math.PI * 2;
 const ST = { WAKE: 0, TEMPLE: 1, SHARDS: 2, LIGHT: 3, DINO: 4, BOSS: 5, CELL: 6, CHIP: 7, PARTS: 8, REPAIR: 9, FLY: 10, ESCAPE: 11, DONE: 12 };
+// Overwatch's side of the story: a search-and-rescue team out of Port Calder flying drones over the island. They brief you at every
+// chapter, slowly piece together what Project Gateway was, lose you when you cross into the other world, and fly you home at the end.
+const BRIEF = {
+  1: ['Overwatch to Captain. That compass you found is Gateway property. Your cargo manifest listed it as "survey equipment". Follow it.', 'Our drones cannot get near the temple. Something there scrambles every instrument we have.'],
+  2: ['We pulled the file on Project Gateway. Dr. Elara Voss, twelve researchers, a portal under that temple. All of them reported missing two years ago.', 'Five shards, Captain. Start with the old cabin, it is the closest and it looks quiet. We will watch your back.'],
+  3: ['Captain, our readings around the temple just went off the scale. Whatever you did, the gateway is waking up.', 'If you step through, we lose you. Find Voss\'s lab on the other side. If there is a way home, it is there.'],
+  4: ['Captain, do you read? Signal is breaking up. If you can hear this, the lab, find the lab.'],
+  5: ['Faint signal, Captain. There is a helicopter on your side, Gateway\'s own. Something very big is sitting on top of it.'],
+  6: ['Voss\'s notes say the helicopter needs a power cell. The tar pits. Watch your footing.'],
+  7: ['Flight computer is in the raptor nests. They hunt in packs, Captain. Keep moving and do not let them flank you.'],
+  8: ['You are back, Captain! Good to hear you. For the helicopter you need a toolkit and fuel. The old mine and the ranger station.'],
+  9: ['That is everything. Get it to the helicopter and start the repair. We are clearing a landing zone at Port Calder.'],
+  10: ['Rotors turning. Fly her through the gateway, Captain. We will pick you up on the other side.'],
+  11: ['We see you, Captain! Turn east and follow the drones. You are going home.'],
+};
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 export const PAGES = [
@@ -67,7 +82,7 @@ export function makeStory(game, ctx) {
   const st = { stage: 0, compass: false, got: [0, 0, 0, 0, 0], put: [0, 0, 0, 0, 0], frag: [0, 0, 0], pages: [], cell: 0, chip: 0, tool: 0, fuel: 0, templeSeen: false, bossDead: false, repaired: false, t: 0, deaths: 0, intro: false, vars: {} };
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s.stage === 'number') Object.assign(st, s); } catch (e) { /* storage unavailable */ } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } }
-  load(); S.st = st; S.save = save;
+  load(); S.st = st; S.save = save; S.gate = () => gate;
   const hint = new Set(); const once = (k, fn) => { if (hint.has(k)) return; hint.add(k); fn(); };
 
   // ------------------------------------------------------------------ locations
@@ -226,11 +241,11 @@ export function makeStory(game, ctx) {
   function spawnGuards() {
     if (!game.animals) return;
     if (!st.got[1] && !st.put[1] && lh) ring(2, P.lighthouse.x, P.lighthouse.z, 13, (x, z, a) => { const w = A().spawnGuard('wolf', x, z, { r: 15, leash: 60, hp: 70, scale: 0.84 + Math.random() * 0.08, yaw: a + Math.PI, cfg: { dmg: 8, aggro: 16 } }); w && guards.wolves.push(w); });
-    if (!st.got[2] && !st.put[2] && cv) [13, 24, 35].forEach((u, i) => { const q = cv.at(u, i === 1 ? 0.8 : -0.5); const t = A().spawnGuard('tiger', q.x, q.z, { r: 7, leash: 30, hp: 230, scale: 1.22, yaw: 0, y: q.y, cfg: { dmg: 24, run: 10.4, aggro: 26 } }); t && guards.tigers.push(t); });
-    if (!st.frag[1] && slots.colossus) ring(2, slots.colossus.x, slots.colossus.z, 10, (x, z, a) => { const b = A().spawnGuard('bear', x, z, { r: 14, leash: 55, hp: 460, scale: 1.12, yaw: a + Math.PI, cfg: { dmg: 52, run: 8.4 } }); b && guards.bears.push(b); });
+    if (!st.got[2] && !st.put[2] && cv) [13, 24, 35].forEach((u, i) => { const q = cv.at(u, i === 1 ? 0.8 : -0.5); const t = A().spawnGuard('tiger', q.x, q.z, { r: 7, leash: 30, hp: 170, scale: 1.22, yaw: 0, y: q.y, cfg: { dmg: 16, run: 9.6, aggro: 22 } }); t && guards.tigers.push(t); });
+    if (!st.frag[1] && slots.colossus) ring(2, slots.colossus.x, slots.colossus.z, 10, (x, z, a) => { const b = A().spawnGuard('bear', x, z, { r: 14, leash: 55, hp: 380, scale: 1.12, yaw: a + Math.PI, cfg: { dmg: 36, run: 8.0 } }); b && guards.bears.push(b); });
     if (!st.got[4] && !st.put[4]) {
-      ring(2, jungle.x, jungle.z, 22, (x, z, a) => { const b = A().spawnGuard('bear', x, z, { r: 26, leash: 70, hp: 440, scale: 1.08, yaw: a, cfg: { dmg: 50, run: 8.4 } }); b && guards.jungle.push(b); });
-      const t = A().spawnGuard('tiger', jungle.x + 14, jungle.z - 10, { r: 30, leash: 75, hp: 360, scale: 1.12, cfg: { dmg: 36, run: 11 } }); t && guards.jungle.push(t);
+      ring(2, jungle.x, jungle.z, 22, (x, z, a) => { const b = A().spawnGuard('bear', x, z, { r: 26, leash: 70, hp: 380, scale: 1.08, yaw: a, cfg: { dmg: 36, run: 8.0 } }); b && guards.jungle.push(b); });
+      const t = A().spawnGuard('tiger', jungle.x + 14, jungle.z - 10, { r: 30, leash: 75, hp: 300, scale: 1.12, cfg: { dmg: 28, run: 10.4 } }); t && guards.jungle.push(t);
     }
     if (W()) {
       if (!st.got[4] && !st.put[4]) zoneRefs.jungle = W().addZone({ x: jungle.x, z: jungle.z, r: 70 }, 8);
@@ -243,7 +258,7 @@ export function makeStory(game, ctx) {
     if (zoneRefs.parts || !game.animals) return; zoneRefs.parts = true;
     if (slots.radio && !st.fuel) {
       ring(3, slots.radio.x, slots.radio.z, 12, (x, z, a) => { const w = A().spawnGuard('wolf', x, z, { r: 14, leash: 70, scale: 0.88, yaw: a + Math.PI }); w && guards.parts.push(w); });
-      const b = A().spawnGuard('bear', slots.radio.x - 6, slots.radio.z + 4, { r: 12, leash: 60, hp: 450, scale: 1.15, cfg: { dmg: 48, run: 8.4 } }); b && guards.parts.push(b);
+      const b = A().spawnGuard('bear', slots.radio.x - 6, slots.radio.z + 4, { r: 12, leash: 60, hp: 380, scale: 1.15, cfg: { dmg: 36, run: 8.0 } }); b && guards.parts.push(b);
     }
     if (slots.mine && !st.tool && W()) { zoneRefs.mine = W().addZone({ x: slots.mine.x, z: slots.mine.z, r: 50 }, 6); darkZones.push({ x: slots.mine.x, z: slots.mine.z, r: 60, w: 0.8, id: 'mine' }); if (game.hauntZones) game.hauntZones.push({ x: slots.mine.x, z: slots.mine.z, r: 60, w: 0.9, night: 1 }); }
   }
@@ -274,10 +289,11 @@ export function makeStory(game, ctx) {
     const go = () => { ui.card('Chapter ' + ROMAN[i], c[0], c[1], 'chapter'); audio.chapter && audio.chapter(); };
     if (delay) setTimeout(go, delay); else go();
   }
-  function advance(to) { if (to > st.stage) { st.stage = to; S.manual = null; save(); S.dirty = true; chapterCard(to); } }
+  function brief(to) { const L = BRIEF[to]; if (!L || !game.radio) return; L.forEach((line, i) => setTimeout(() => { if (st.stage === to && game.radio.has) game.radio.say(line, Math.max(4200, 1400 + line.length * 58)); }, (to === 1 ? 19000 : 7000) + i * 9500)); }
+  function advance(to) { if (to > st.stage) { st.stage = to; S.manual = null; save(); S.dirty = true; chapterCard(to); brief(to); } }
   S.advance = advance;
   function collectCompass() {
-    st.compass = true; audio.page(); game.weapons.give('pistol'); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('med', true); game.weapons.give('med', true); giveJournal('plane'); save();
+    st.compass = true; audio.page(); game.weapons.give('pistol'); game.weapons.give('ammoP', true); game.weapons.give('ammoP', true); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('med', true); game.weapons.give('med', true); giveJournal('plane'); save();
     say('You find a brass compass among the wreckage, the pilot\'s pistol and a first-aid kit.', 3800, 'nar');
     say('Its needle ignores north. It points inland, toward the temple.', 3800, 'think');
     say('A walkie-talkie is clipped to the pilot\'s seat. It crackles as you pick it up.', 3400, 'nar');
@@ -537,6 +553,8 @@ export function makeStory(game, ctx) {
       const dx = gate.x - px, dz = gate.z - pz;
       if (dx * dx + dz * dz < 9 * 9 && Math.abs(py - (gate.y - 1.2)) < 6) {
         st.templeSeen = true; giveJournal('temple'); audio.page();
+        if (!game.weapons.S.have.launcher) { game.weapons.give('launcher', true); game.weapons.give('ammoG', true); game.weapons.give('ammoG', true); }
+        setTimeout(() => { if (game.ui) game.ui.say('Wrapped in oilcloth behind the altar: a 40 mm grenade launcher and a box of shells. Now you can hit them from far away (slot ' + (game.weapons.slotOf ? game.weapons.slotOf('launcher') + 1 : 1) + ').', 5200, 'nar'); }, 21000);
         sayNow('The portal is dead. Cold stone, and five empty sockets in the altar before it.', 4200, 'nar');
         say('Those who fall from the sky never leave the island. They wake as shadows and drift into the dark forest.', 4800, 'Inscription');
         say('Only one road leads away: light the gateway with five Sun Shards, and cross into the other world.', 4800, 'Inscription');

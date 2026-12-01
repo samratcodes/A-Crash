@@ -1,4 +1,5 @@
 import { makeRadio } from './radio.js';
+import { makeShop, KILL_COINS } from './shop.js';
 import * as THREE from 'three';
 import { installFog, U } from './shaderlib.js';
 import { generateWorld, world, groundH, HALF, CELL, W, MAIN } from './world.js';
@@ -229,19 +230,21 @@ async function boot() {
     combat.pushCd = 1.6; combat.slowT = Math.max(combat.slowT, 1.1); game.shakeT = Math.max(game.shakeT || 0, 0.3); audio.thud(1); ui.toast('Pushed back — shoot!');
   }
   const game = { pool, grid, groundH, structures, sites, renderer, scene, camera, sky, terrain, water, world, fields, grass, place, fauna, player, audio, animals, dinos, volcano, dinoWorld, ruins, pos: player.pos, dead: false, dimension: 0, mode: selMode };
-  window.__game = game; game.customStatus = CUSTOM_STATUS;
-  const vehicles = makeVehicles(scene, { pool, structures, grid, audio, camera, player, animals: creatures, game }); game.vehicles = vehicles;
+  window.__game = game; game.customStatus = CUSTOM_STATUS; game.sites = sites;
+  const vehicles = makeVehicles(scene, { pool, structures, grid, audio, camera, player, animals: creatures, game }); game.vehicles = vehicles; vehicles.onCoins = (n, why) => game.shop && game.shop.add(n, why);
   const ui = new UI(game); game.ui = ui; const radio = makeRadio(game); game.radio = radio; game.audio = audio; game.shove = shove; game.combat = combat;
   // a hit shows the animal's health above it for a few seconds; a head hit slows time for a beat and calls it
-  weapons_onHit = (e, head, killed) => { combat.bar = e; combat.barT = 4; if (head) { combat.hsT = killed ? 0.75 : 0.4; const el = $('hsBanner'); if (el) { el.textContent = killed ? 'HEADSHOT KILL' : 'HEADSHOT'; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); } } };
+  weapons_onHit = (e, head, killed) => { lastHead = !!head; combat.bar = e; combat.barT = 4; if (head) { combat.hsT = killed ? 0.75 : 0.4; const el = $('hsBanner'); if (el) { el.textContent = killed ? 'HEADSHOT KILL' : 'HEADSHOT'; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); } } };
   player.onToast = (m) => ui.toast(m);
   const weapons = makeWeapons(scene, camera, { audio, pool, player, toast: (m, ms, f) => ui.toast(m, ms, f), $ }); game.weapons = weapons; weapons.onHit = (e, head, killed) => weapons_onHit && weapons_onHit(e, head, killed);
   const wraiths = makeWraiths(game); game.wraiths = wraiths;
   const tgtCache = [];
   weapons.targets = () => { if (dimension.dim) return dinos.list; tgtCache.length = 0; for (const a of animals.list) tgtCache.push(a); for (const w of wraiths.list) tgtCache.push(w); return tgtCache; };
-  weapons.onKill = (e) => { const nm = e.cfg && e.cfg.name ? e.cfg.name : e.kind[0].toUpperCase() + e.kind.slice(1); const gun = weapons.S.cur && weapons.WEAPONS[weapons.S.cur]; ui.feed('You', nm + (gun ? '  ·  ' + gun.name : '')); ui.toast(nm + ' down', 1600); story.onKill(e); };
+  let lastHead = false;
+  weapons.onKill = (e) => { if (shop) { const c = (KILL_COINS[e.kind] != null ? KILL_COINS[e.kind] : 15) + (lastHead ? 5 : 0); if (c) shop.add(c, lastHead ? 'headshot' : ''); } const nm = e.cfg && e.cfg.name ? e.cfg.name : e.kind[0].toUpperCase() + e.kind.slice(1); const gun = weapons.S.cur && weapons.WEAPONS[weapons.S.cur]; ui.feed('You', nm + (gun ? '  ·  ' + gun.name : '')); ui.toast(nm + ' down', 1600); story.onKill(e); };
   weapons.onShot = () => { if (dimension.dim) dinos.gunshot(player.pos.x, player.pos.z); };
   const pickups = makePickups(scene, { weapons, audio, toast: (m, ms) => ui.toast(m, ms), structures, sites, ruins }); game.pickups = pickups;
+  const shop = makeShop(game, { weapons, ui, audio, $ }); game.shop = shop;
   const bag = makeInventory(game, { weapons, pickups, ui, audio, $ }); game.bag = bag; weapons.icon = (k) => bag.icon(k);
   const dimension = makeDimension(game); game.dim = dimension;
   const hauntZones = world.extras.filter((e) => e.kind === 'graves' || e.kind === 'hamlet' || e.kind === 'well').map((e) => ({ x: e.x, z: e.z, r: e.kind === 'graves' ? 44 : 34, w: e.kind === 'graves' ? 0.6 : 0.2, night: 1 })); game.hauntZones = hauntZones;
@@ -326,7 +329,7 @@ async function boot() {
   player.onTap = () => { if (state !== 'playing') return; weapons.setTrigger(true); setTimeout(() => weapons.setTrigger(false), 95); };
 
   // ------------------------------------------------------------------ state machine
-  let state = 'ready';
+  let state = 'ready'; game.getState = () => state;
   const hideHUD = () => $('hud').classList.toggle('off');
   // Story: mortal, no flying, a fixed clock, supplies are used by hand from the bag, and the quest drives everything.
   // Open World: immortal, fly + time + weather + teleport, a full loadout, no objectives.
@@ -384,13 +387,15 @@ async function boot() {
   }
   function resume() {
     if (state === 'playing') return;
-    if (state === 'map') { ui.toggleMap(false); $('journal').classList.add('hidden'); story.hideEnding(); bag.hide(); }
+    if (state === 'map') { shop.close(); ui.toggleMap(false); $('journal').classList.add('hidden'); story.hideEnding(); bag.hide(); }
     state = 'playing'; player.active = true; $('menu').classList.add('hidden'); audio.suspend(false); document.documentElement.style.cursor = 'none';
     if (!isTouch) player.requestLock();
   }
   game.resume = resume; game.enter = enter; game.pause = pause;
   function openMap() { if (state !== 'playing') return; state = 'map'; player.active = false; player.keys.clear(); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; ui.toggleMap(true); }
   function openJournal() { if (state !== 'playing') return; state = 'map'; player.active = false; player.keys.clear(); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; story.renderJournal(); $('journal').classList.remove('hidden'); }
+  function openShop() { if (state !== 'playing' || game.dead) return; state = 'map'; player.active = false; player.keys.clear(); weapons.setTrigger(false); weapons.setAim(false); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; shop.open(); }
+  game.openShop = openShop;
   function openBag() { if (state !== 'playing' || game.dead) return; state = 'map'; player.active = false; player.keys.clear(); weapons.setTrigger(false); weapons.setAim(false); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; bag.open(); }
   bag.onClose(() => { if (state === 'map') resume(); });
   game.closeOverlay = resume; game.openBag = openBag;
@@ -414,6 +419,7 @@ async function boot() {
     if (!$('shot').classList.contains('hidden')) { if (k === 'Escape' || k === 'KeyP') closeShot(); return; }
     if (k === 'Escape') { if (state === 'playing') pause(); else if (state === 'paused') resume(); else if (state === 'map') resume(); return; }
     if (k === 'Tab') { e.preventDefault(); if (state === 'playing') openBag(); else if (state === 'map' && bag.shown) resume(); return; }
+    if (k === 'KeyU') { if (state === 'playing') openShop(); else if (state === 'map' && shop.isOpen) resume(); return; }
     if (state === 'map') { if (bag.shown) { if (k.startsWith('Digit')) { weapons.key(k, game); bag.render(); } return; } if (k === 'KeyN' || k === 'KeyJ') resume(); return; }
     if (state === 'paused') return;
     if (state !== 'playing') return;

@@ -41,6 +41,8 @@ export default `<canvas id="view" tabindex="0"></canvas>
 <div id="hud" class="off">
   <div id="cross"></div>
   <div id="compass"><canvas width="1040" height="68"></canvas></div>
+  <div id="pillC" title="Coins: press U for an Overwatch supply drop"><i></i><b id="cN">0</b><kbd class="pc-only">U</kbd></div><div id="coinPop"></div>
+  <div id="coinsPanel"><div class="sh"><h3>Overwatch supply drop</h3><span class="bal"><i></i><b id="shopCoins">0</b> coins</span><button id="shopClose" class="x" aria-label="Close">&times;</button></div><p class="sub">Earn coins by killing threats (headshots pay more) and pulling bike stunts. A drone drops what you buy at your feet.</p><div id="shopList"></div><p class="ft"><kbd>U</kbd> or <kbd>Esc</kbd> to close</p></div>
   <div id="pillK" title="Kills"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="7"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/></svg><b id="kN">0</b></div>
   <div id="mini"><canvas width="440" height="440"></canvas><div class="info" id="miniInfo"></div></div>
   <div id="clock"><svg id="clockIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"></svg><div><span id="clockT">08:00</span><small id="clockW">Clear</small></div></div>

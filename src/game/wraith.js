@@ -51,7 +51,7 @@ export function makeWraiths(game) {
     list.push(w); return w;
   }
   function dissolve(w, killed) {
-    w.dead = true; w.respawn = killed ? 26 + rnd() * 16 : 5 + rnd() * 5; w.hp = w.max; w.kx = w.kz = 0; w.downT = 0; w.fallA = 0; w.wind = 0;
+    w.dead = true; w.respawn = killed ? 26 + rnd() * 16 : 5 + rnd() * 5;   // hp is refilled when it rises again, so the kill still counts w.kx = w.kz = 0; w.downT = 0; w.fallA = 0; w.wind = 0;
     w.corpse = killed && w.model ? 7 : 0; if (w.corpse) { w.model.cur = null; w.model.play('Death', 1.5, 0.1); }
     if (killed) { out.kills++; audio.snap((rnd() - 0.5), 0.5); if (out.onKill) out.onKill(w); }
   }

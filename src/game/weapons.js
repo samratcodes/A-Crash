@@ -12,12 +12,12 @@ import { viewmodels } from './weapon_models.js';
 export { viewmodels };
 
 export const AMMO = {
-  p9: { name: '9mm', cap: 180, pick: 24, w: 0.03, pk: 'ammoP' },
-  r556: { name: '5.56', cap: 240, pick: 60, w: 0.04, pk: 'ammoR' },
-  g12: { name: '12 gauge', cap: 48, pick: 8, w: 0.12, pk: 'ammoS' },
+  p9: { name: '9mm', cap: 240, pick: 36, w: 0.03, pk: 'ammoP' },
+  r556: { name: '5.56', cap: 300, pick: 90, w: 0.04, pk: 'ammoR' },
+  g12: { name: '12 gauge', cap: 60, pick: 12, w: 0.12, pk: 'ammoS' },
   m357: { name: '.357', cap: 42, pick: 12, w: 0.07, pk: 'ammoM' },
   r762: { name: '7.62', cap: 40, pick: 10, w: 0.14, pk: 'ammoX' },
-  gren: { name: '40mm', cap: 12, pick: 4, w: 0.9, pk: 'ammoG' },
+  gren: { name: '40mm', cap: 16, pick: 6, w: 0.9, pk: 'ammoG' },
 };
 export const AMMO_BY_PICKUP = Object.fromEntries(Object.entries(AMMO).map(([k, v]) => [v.pk, k]));
 export const WEAPONS = {
@@ -67,7 +67,7 @@ function makeParticles(scene, n, additive) {
 export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
   const S = {
     have: Object.fromEntries(ORDER.map((k) => [k, false])), cur: null, mag: Object.fromEntries(ORDER.map((k) => [k, 0])), ammo: Object.fromEntries(Object.keys(AMMO).map((k) => [k, 0])),
-    med: 0, bandage: 0, armor: 0, armorBag: 0, relics: 0, relicsTotal: 0, kills: 0, cap: 90, using: null,
+    med: 0, bandage: 0, armor: 0, armorBag: 0, relics: 0, relicsTotal: 0, kills: 0, coins: 0, cap: 90, using: null,
     // carried guns: three body slots (1 first weapon, 2 second weapon, 3 pocket sidearm) plus whatever is stowed in the backpack
     slots: [null, null, null], stash: [],
   };
@@ -168,8 +168,8 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
     const was = e.hp > 0; e.damage(dmg, ox, oz, head);
     if (e.push && kb) e.push(dxn * kb, dzn * kb);
     burst(ix, iy, iz, 8, 0.5, 0.04, 0.04, 2.6, 0.5, 8, dxn, 0.4, dzn, false, 0.12);
-    hitT = 0.18; if (was && e.hp <= 0) { S.kills++; killT = 0.5; dirty = true; if (api.onKill) api.onKill(e); }
-    if (was && api.onHit) api.onHit(e, !!head, e.hp <= 0);
+    hitT = 0.18; if (was && api.onHit) api.onHit(e, !!head, e.hp <= 0);
+    if (was && e.hp <= 0) { S.kills++; killT = 0.5; dirty = true; if (api.onKill) api.onKill(e); }
   }
 
   // ---- flying bullets (sniper) and grenades
@@ -262,7 +262,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
     give(kind, quiet) {
       if (WEAPONS[kind]) {
         const w = WEAPONS[kind], had = S.have[kind], first = !api.has();
-        S.ammo[w.ammo] = Math.min(AMMO[w.ammo].cap, S.ammo[w.ammo] + (had ? Math.ceil(w.mag * 0.6) : w.mag * (w.ammo === 'gren' ? 1 : 2)));
+        S.ammo[w.ammo] = Math.min(AMMO[w.ammo].cap, S.ammo[w.ammo] + (had ? Math.ceil(w.mag * 0.8) : w.mag * (w.ammo === 'gren' ? 2 : 4)));
         let where = '';
         if (!had) {
           S.have[kind] = true;
@@ -271,7 +271,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
           if (S.mag[kind] === 0 && S.ammo[w.ammo] > 0) { const n = Math.min(w.mag, S.ammo[w.ammo]); S.mag[kind] = n; S.ammo[w.ammo] -= n; }
         }
         if (api.autoEquip && (first || !S.cur) && slotOf(kind) >= 0) api.equip(kind, true);
-        if (!quiet && had) toast(`${w.name}: spare ammunition +${Math.ceil(w.mag * 0.6)}`);
+        if (!quiet && had) toast(`${w.name}: spare ammunition +${Math.ceil(w.mag * 0.8)}`);
         else if (!quiet && where === 'the backpack') toast(`${w.name} stowed in the backpack: both ${isSide(kind) ? 'sidearm' : 'gun'} slots are taken. Open the bag (Tab) to swap.`, 4200, true);
         else if (!quiet) toast(`${w.name} in slot ${slotOf(kind) + 1}: press ${slotOf(kind) + 1} to draw it`, 3000, true);
       } else if (AMMO_BY_PICKUP[kind]) { const t = AMMO_BY_PICKUP[kind]; S.ammo[t] = Math.min(AMMO[t].cap, S.ammo[t] + AMMO[t].pick); }
@@ -354,12 +354,14 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
     /** absorb part of incoming damage with body armour; returns the damage that goes through */
     absorb(dmg) { if (S.armor <= 0) return dmg; const take = Math.min(S.armor, dmg * 0.65); S.armor -= take; dirty = true; return dmg - take; },
     /** everything the save file needs about the player's gear */
-    snapshot() { return { have: { ...S.have }, mag: { ...S.mag }, ammo: { ...S.ammo }, med: S.med, bandage: S.bandage, armor: S.armor, armorBag: S.armorBag, relics: S.relics, kills: S.kills, cap: S.cap, slots: S.slots.slice(), stash: S.stash.slice(), cur: S.cur }; },
+    markDirty() { dirty = true; },
+    _hurt: (e, dmg, head) => hurt(e, dmg, e.x, e.z, head, 0, e.x, (e.y || 0) + 1, e.z, 0, 0),
+    snapshot() { return { coins: S.coins, have: { ...S.have }, mag: { ...S.mag }, ammo: { ...S.ammo }, med: S.med, bandage: S.bandage, armor: S.armor, armorBag: S.armorBag, relics: S.relics, kills: S.kills, cap: S.cap, slots: S.slots.slice(), stash: S.stash.slice(), cur: S.cur }; },
     restore(o) {
       if (!o) return;
       for (const k of ORDER) { S.have[k] = !!(o.have && o.have[k]); S.mag[k] = Math.max(0, Math.min(WEAPONS[k].mag, (o.mag && o.mag[k]) | 0)); }
       for (const a in AMMO) S.ammo[a] = Math.max(0, Math.min(AMMO[a].cap, (o.ammo && o.ammo[a]) | 0));
-      S.med = Math.max(0, o.med | 0); S.bandage = Math.max(0, o.bandage | 0); S.armor = Math.max(0, Math.min(100, +o.armor || 0)); S.armorBag = Math.max(0, o.armorBag | 0); S.relics = Math.max(0, o.relics | 0); S.kills = Math.max(0, o.kills | 0); if (o.cap) S.cap = o.cap;
+      S.med = Math.max(0, o.med | 0); S.bandage = Math.max(0, o.bandage | 0); S.armor = Math.max(0, Math.min(100, +o.armor || 0)); S.armorBag = Math.max(0, o.armorBag | 0); S.relics = Math.max(0, o.relics | 0); S.kills = Math.max(0, o.kills | 0); S.coins = Math.max(0, o.coins | 0); if (o.cap) S.cap = o.cap;
       S.slots = [0, 1, 2].map((i) => { const k = o.slots && o.slots[i]; return k && S.have[k] && ((i === 2) === isSide(k)) ? k : null; });
       S.stash = (o.stash || []).filter((k) => S.have[k] && !S.slots.includes(k));
       for (const k of ORDER) if (S.have[k] && !S.slots.includes(k) && !S.stash.includes(k)) S.stash.push(k);
@@ -446,7 +448,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
       // bolt / pump cycle sounds and casings
       if (cycMax > 0 && w0 && (w0.bolt || w0.shell) && cycT > 0) { const p = 1 - cycT / cycMax; if (p > 0.32 && !cycSnd) { cycSnd = true; if (w0.bolt) audio.bolt(); else audio.pump(); ejectCasing(kind0, !!w0.shell); } } if (cycT <= 0) cycSnd = false;
       const sprinting = speed > 6.4 && !aimWant;
-      if (active && S.cur && trig && (w0.auto || !firing)) { api.fire(); firing = true; } if (!trig) firing = false;
+      if (active && S.cur && trig && (w0.auto || !firing)) { const m0 = S.mag[S.cur], f0 = fireT; api.fire(); if (S.mag[S.cur] !== m0 || fireT !== f0) firing = true; } if (!trig) firing = false;   // a semi-auto click is only used up once it actually fires (not during the draw or the recovery)
       // ---- aiming
       const aiming = active && !!S.cur && aimWant && reloadT <= 0 && !S.using && switchT < 0.2 && !sprinting;
       aimK += ((aiming ? 1 : 0) - aimK) * (1 - Math.exp(-dt * (w0 && w0.scope ? 9 : 12))); api.aimK = aimK;

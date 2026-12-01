@@ -84,7 +84,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     camA.y = groundH(camA.x, camA.z) + 4.5; camB.y = groundH(camB.x, camB.z) + 1.9;
     const plane = buildPlane(); scene.add(plane.root);
     const smoke = new Cloud(scene, 1500, false), fire = new Cloud(scene, 900, true);
-    const wreck = scene.getObjectByName('plane'); if (wreck) { wreck.visible = false; wreck.userData.hide = true; }
+    const wreck = (site.id && scene.getObjectByName(site.id)) || scene.getObjectByName('plane'); if (wreck) { wreck.visible = false; wreck.userData.hide = true; }
     const debris = [];
     const dbMats = [new THREE.MeshStandardMaterial({ color: 0xc9ced2, roughness: 0.55, metalness: 0.4 }), new THREE.MeshStandardMaterial({ color: 0x8f969c, roughness: 0.6, metalness: 0.4 }), new THREE.MeshStandardMaterial({ color: 0x1b1d1f, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0xd2501c, roughness: 0.6 })];
     const lightFire = pool.add(0xff8a3c, 110, 1.4, plane.root, 10.4, 1.2, 3), lightBoom = pool.add(0xff9a48, 260, 1.15, null, C.x, gC + 8, C.z);
