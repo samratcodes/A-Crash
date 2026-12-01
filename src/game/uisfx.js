@@ -1,34 +1,42 @@
-// Small interface sounds for the title screen: a soft tick when the pointer (or keyboard focus) lands on a button, a low confirm when one is chosen.
-// It has its own tiny AudioContext because the game's audio engine only starts once a game is loaded.
+// Interface sounds for the title screen: an airy swish when the pointer (or keyboard focus) lands on a button and a mechanical click when one
+// is chosen. The samples are recorded game UI sounds from Kenney's "Interface Sounds" pack (CC0, see public/audio/ui/LICENSE.txt).
+// It has its own small AudioContext because the game's audio engine only starts once a game is loaded.
 // Browsers keep audio silent until the first click / key press on the page, so the very first hover before any click makes no sound.
 import { Settings } from './settings.js';
 
-let ctx = null, out = null, lastHover = 0;
+const DIR = '/audio/ui/', FILES = { hover: 'hover.wav', select: 'select.wav', thunk: 'thunk.wav', back: 'back.wav' };
+let ctx = null, out = null, lastHover = 0, loading = false;
+const buf = {};
 const vol = () => { const v = Number(Settings.get('vol', 0.55)); return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) / 0.55 : 1; };
 
 function ensure() {
   if (ctx) return ctx;
   const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return null;
-  try { ctx = new AC(); out = ctx.createGain(); out.gain.value = 1; out.connect(ctx.destination); } catch (e) { ctx = null; }
+  try { ctx = new AC(); out = ctx.createGain(); out.connect(ctx.destination); } catch (e) { ctx = null; return null; }
+  if (!loading) {
+    loading = true;
+    for (const [k, f] of Object.entries(FILES)) fetch(DIR + f).then((r) => { if (!r.ok) throw new Error('HTTP ' + r.status); return r.arrayBuffer(); })
+      .then((b) => new Promise((res, rej) => ctx.decodeAudioData(b, res, rej))).then((d) => { buf[k] = d; }).catch((e) => console.warn('ui sound', f, e && e.message));
+  }
   return ctx;
 }
 function unlock() { const c = ensure(); if (c && c.state === 'suspended') c.resume().catch(() => {}); }
 
-function tone(type, f0, f1, dur, gain, delay = 0) {
-  const t = ctx.currentTime + delay, o = ctx.createOscillator(), g = ctx.createGain();
-  o.type = type; o.frequency.setValueAtTime(f0, t); o.frequency.exponentialRampToValueAtTime(Math.max(20, f1), t + dur);
-  g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(Math.max(0.0002, gain * vol()), t + 0.006); g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
-  o.connect(g); g.connect(out); o.start(t); o.stop(t + dur + 0.02);
+function play(k, gain, rate = 1, delay = 0) {
+  if (!ctx || ctx.state !== 'running' || !buf[k]) return;
+  const s = ctx.createBufferSource(), g = ctx.createGain(); s.buffer = buf[k]; s.playbackRate.value = rate; g.gain.value = gain * vol();
+  s.connect(g); g.connect(out); s.start(ctx.currentTime + delay);
 }
 
 export function hoverSound() {
-  const c = ensure(); if (!c || c.state !== 'running') return;
-  const now = performance.now(); if (now - lastHover < 45) return; lastHover = now;
-  tone('triangle', 1250, 820, 0.055, 0.05); tone('sine', 2500, 1900, 0.03, 0.018);
+  if (!ensure()) return;
+  const now = performance.now(); if (now - lastHover < 70) return; lastHover = now;
+  play('hover', 0.34, 0.8 + Math.random() * 0.1);
 }
-export function selectSound() {
-  const c = ensure(); if (!c) return; unlock();
-  tone('sine', 196, 147, 0.2, 0.16); tone('triangle', 587, 880, 0.12, 0.05, 0.015);
+export function selectSound(back = false) {
+  if (!ensure()) return; unlock();
+  if (back) { play('back', 0.6, 0.95); return; }
+  play('select', 0.75, 1); play('thunk', 0.55, 0.9, 0.004);
 }
 
 /** wire the sounds to every button inside `root` (event delegation, so buttons added later are covered too) */
@@ -39,6 +47,7 @@ export function bindUiSounds(root, selector = 'button') {
   root.addEventListener('pointerover', (e) => { if (e.pointerType === 'touch') return; const b = pick(e); if (b === cur) return; cur = b; if (b) hoverSound(); });
   root.addEventListener('pointerleave', () => { cur = null; });
   root.addEventListener('focusin', (e) => { const b = pick(e); if (b && b.matches(':focus-visible')) hoverSound(); });
-  root.addEventListener('click', (e) => { if (pick(e)) selectSound(); });
+  root.addEventListener('click', (e) => { const b = pick(e); if (b) selectSound(b.classList.contains('back')); });
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, unlock, { passive: true });
+  ensure();
 }

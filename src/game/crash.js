@@ -3,6 +3,7 @@
 // the camera is scripted in two shots and the player is frozen. Space / Enter / click skips it.
 import * as THREE from 'three';
 import { FX } from './fx.js';
+import { buildPlane } from './plane_model.js';
 
 const V3 = THREE.Vector3;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
@@ -55,51 +56,8 @@ export class Cloud {
   dispose(scene) { scene.remove(this.points); this.geo.dispose(); this.points.material.dispose(); }
 }
 
-// ------------------------------------------------------------------ the aeroplane (nose towards +z, up +y, 22 m fuselage like the wreck on the island)
-export function buildPlane() {
-  const root = new THREE.Group(), bank = new THREE.Group(), tail = new THREE.Group(); root.add(bank); bank.add(tail);
-  const M = (c, r, m) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m });
-  const paint = M(0xc9ced2, 0.5, 0.35), paintD = M(0x8f969c, 0.6, 0.4), stripe = M(0xd2501c, 0.55, 0.2), glass = M(0x0b1b26, 0.08, 0.85), black = M(0x1b1d1f, 0.8, 0.3), burnt = M(0x141211, 0.95, 0.1);
-  const add = (p, geo, mat, x, y, z, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); p.add(m); return m; };
-  const cylZ = (r0, r1, len, seg = 20) => new THREE.CylinderGeometry(r0, r1, len, seg).rotateX(Math.PI / 2);
-  add(bank, cylZ(2.2, 2.2, 22, 24), paint, 0, 0, 0);
-  add(bank, new THREE.SphereGeometry(1, 20, 14).scale(2.2, 2.2, 3.7), paint, 0, 0, 11);
-  add(bank, cylZ(2.24, 2.24, 1.7, 24), stripe, 0, 0, 4.5); add(bank, cylZ(2.24, 2.24, 0.5, 24), stripe, 0, 0, 2.4);
-  add(bank, cylZ(2.21, 2.21, 14, 24), paintD, 0, -0.35, -3, 0, 0, 0).scale.set(1, 0.8, 1);
-  for (const s of [-1, 1]) {
-    add(bank, new THREE.BoxGeometry(1.1, 0.65, 0.1), glass, s * 0.62, 1.05, 13.1, -0.75, s * 0.3, 0);
-    for (let k = 0; k < 4; k++) add(bank, new THREE.BoxGeometry(0.06, 0.34, 0.5), glass, s * 2.17, 0.7, 2.4 + k * 2.4);
-    add(bank, new THREE.BoxGeometry(0.06, 0.4, 0.55), glass, s * 2.0, 0.75, 12.0, 0, s * 0.5, 0);
-    // wings (a little dihedral), wing-root fairings
-    add(bank, new THREE.BoxGeometry(19.5, 0.5, 5.8), paint, s * 10.6, 1.75, 2.5, 0, 0, -s * 0.04);
-    add(bank, new THREE.SphereGeometry(1, 12, 8).scale(1.4, 1.25, 4.2), paintD, s * 2.7, -1.0, 0.0);
-  }
-  add(bank, new THREE.BoxGeometry(5, 0.6, 7), paint, 0, 1.9, 2.5);
-  // four turbo-props: the outer engine on the +x side is on fire, the next one is smoking
-  const props = [], eng = [];
-  for (const x of [-13.5, -6.5, 6.5, 13.5]) {
-    const g = new THREE.Group(); g.position.set(x, 0.55, 4.6); bank.add(g);
-    const burning = x === 13.5, hurt = x === 6.5;
-    add(g, cylZ(0.72, 0.78, 5.2, 14), burning ? burnt : paintD, 0, 0, 0); add(g, new THREE.TorusGeometry(0.74, 0.1, 8, 16), black, 0, 0, 2.6);
-    add(g, new THREE.ConeGeometry(0.32, 1.0, 10).rotateX(Math.PI / 2), black, 0, 0, 3.3);
-    add(g, new THREE.BoxGeometry(0.5, 0.75, 4.2), paintD, 0, 0.85, -0.6);
-    const pr = new THREE.Group(); pr.position.z = 3.0; g.add(pr);
-    if (!burning) {
-      for (let b = 0; b < 4; b++) { const bl = add(pr, new THREE.BoxGeometry(0.26, 4.4, 0.07), black, 0, 0, 0); bl.rotation.z = b * Math.PI / 2 + 0.3; }
-      add(pr, new THREE.CircleGeometry(2.2, 24), new THREE.MeshBasicMaterial({ color: 0x1b1d1f, transparent: true, opacity: 0.12, side: THREE.DoubleSide, depthWrite: false }), 0, 0, 0.05);
-      props.push({ g: pr, rate: hurt ? 12 : 55, ph: Math.random() * 6 });
-    } else { for (let b = 0; b < 2; b++) { const bl = add(pr, new THREE.BoxGeometry(0.26, 1.7, 0.07), black, 0, 0.8, 0); bl.rotation.z = b * 2.2 + 0.9; } props.push({ g: pr, rate: 3, ph: 0 }); }
-    eng.push({ x, g, burning, hurt });
-  }
-  // tail assembly: breaks off during the slide
-  tail.position.set(0, 0, -11);
-  add(tail, cylZ(2.2, 0.55, 12, 20), paint, 0, 0.55, -6, 0.1, 0, 0);
-  add(tail, new THREE.BoxGeometry(0.5, 7, 4.8), paint, 0, 4.5, -8.6, -0.34, 0, 0); add(tail, new THREE.BoxGeometry(0.52, 2.2, 3.2), stripe, 0, 7.6, -9.6, -0.34, 0, 0);
-  add(tail, new THREE.BoxGeometry(14, 0.35, 3.4), paint, 0, 8.1, -10.5);
-  add(tail, new THREE.BoxGeometry(5.0, 0.4, 3.0), paintD, 0, 0.5, -3.6);
-  root.traverse((o) => { o.frustumCulled = false; });
-  return { root, bank, tail, props, eng };
-}
+// ------------------------------------------------------------------ the aeroplane: see plane_model.js
+export { buildPlane };
 
 // ------------------------------------------------------------------ the cinematic
 export function makeCrash(game, { yawFix = 0 } = {}) {
@@ -128,7 +86,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     const wreck = scene.getObjectByName('plane'); if (wreck) wreck.visible = false;
     const debris = [];
     const dbMats = [new THREE.MeshStandardMaterial({ color: 0xc9ced2, roughness: 0.55, metalness: 0.4 }), new THREE.MeshStandardMaterial({ color: 0x8f969c, roughness: 0.6, metalness: 0.4 }), new THREE.MeshStandardMaterial({ color: 0x1b1d1f, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0xd2501c, roughness: 0.6 })];
-    const lightFire = pool.add(0xff8a3c, 110, 1.4, plane.root, 13.5, 1.0, 0), lightBoom = pool.add(0xff9a48, 260, 1.15, null, C.x, gC + 8, C.z);
+    const lightFire = pool.add(0xff8a3c, 110, 1.4, plane.root, 10.4, 1.2, 3), lightBoom = pool.add(0xff9a48, 260, 1.15, null, C.x, gC + 8, C.z);
     lightBoom.obj.position.set(C.x, gC + 8, C.z); lightBoom.dynamic = true;
     const hint = document.createElement('div'); hint.textContent = 'Space  skip';
     hint.style.cssText = 'position:fixed;right:22px;bottom:16px;z-index:36;color:#fff;opacity:.55;font:600 12px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;pointer-events:none';
