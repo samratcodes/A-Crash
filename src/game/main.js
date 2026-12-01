@@ -45,6 +45,7 @@ import { makeCrash } from './crash.js';
 import { Settings, ROWS } from './settings.js';
 import { Saves, makeSaver } from './save.js';
 import { makeTitle } from './title.js';
+import { bindUiSounds } from './uisfx.js';
 
 const params = new URLSearchParams(location.search);
 const DBG = new Set((params.get('dbg') || '').split(','));
@@ -80,6 +81,7 @@ function openMode(m) {
   $('bNew').firstElementChild.textContent = 'New game'; showPanel('pMode');
 }
 let armedNew = 0;
+bindUiSounds($('intro'));
 document.querySelectorAll('#tmenu button').forEach((b) => b.addEventListener('click', () => { if (phase !== 'idle') return; const g = b.dataset.go; if (g === 'open' || g === 'story') openMode(g); else showPanel(g === 'settings' ? 'pSettings' : 'pControls'); }));
 document.querySelectorAll('#tsub .back').forEach((b) => b.addEventListener('click', () => showPanel(null)));
 $('bCont').addEventListener('click', () => { if (!$('bCont').disabled) startLoad('continue'); });

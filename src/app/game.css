@@ -249,18 +249,27 @@ body[data-mode=story] .open-only,body[data-mode=open] .story-only{display:none!i
 #intro{position:fixed;inset:0;z-index:50;background:#0a0d14;overflow:hidden}
 #titleCv{position:absolute;inset:0;width:100%;height:100%;display:block}
 #titleFade{position:absolute;inset:0;background:#05070b;opacity:1;pointer-events:none}
-#intro .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#05070bdd 0,#05070b99 30%,#05070b00 64%),linear-gradient(0deg,#05070bcc 0,#05070b00 28%),radial-gradient(130% 110% at 55% 40%,transparent 55%,#000a 100%)}
+#intro .shade{position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#05070bf2 0,#05070bcc 24%,#05070b66 44%,#05070b00 66%),linear-gradient(0deg,#05070bcc 0,#05070b00 28%),radial-gradient(130% 110% at 55% 40%,transparent 55%,#000a 100%)}
 .tmain{position:absolute;left:max(5.5vw,var(--sl));top:0;bottom:0;width:min(560px,90vw);display:flex;flex-direction:column;justify-content:center;padding:3vh 0;overflow:auto;scrollbar-width:none}
 .tmain::-webkit-scrollbar{display:none}
 .ttl small{display:block;letter-spacing:.5em;font-size:11px;color:#f1c27d;text-transform:uppercase;margin:0 0 10px .5em;text-shadow:0 2px 10px #000}
-.ttl h1{margin:0;font:400 clamp(40px,7.2vw,92px)/.98 Georgia,"Times New Roman",serif;letter-spacing:.1em;text-shadow:0 4px 40px #ff7a2a66,0 2px 6px #000a;white-space:nowrap}
+.ttl h1{margin:0;font:400 clamp(40px,7.2vw,92px)/.98 Georgia,"Times New Roman",serif;letter-spacing:.1em;text-shadow:0 1px 0 #0009,0 6px 28px #ff7a2a40;white-space:nowrap}
 .ttl h1 em{display:block;font-style:normal;font-size:.5em;letter-spacing:.42em;color:#f6d9b0;margin-top:6px}
-#tmenu{display:flex;flex-direction:column;margin:clamp(18px,4vh,40px) 0 0;gap:2px;max-width:420px}
-#tmenu button{display:block;text-align:left;padding:13px 18px 13px 20px;background:transparent;border:0;border-left:3px solid transparent;color:var(--ink);transition:.16s;position:relative}
-#tmenu button b{display:block;font:600 clamp(15px,1.55vw,19px) system-ui,sans-serif;letter-spacing:.32em;text-transform:uppercase}
-#tmenu button small{display:block;margin-top:4px;font-size:12px;letter-spacing:.04em;color:var(--dim);opacity:.85}
-#tmenu button:hover,#tmenu button.on,#tmenu button:focus-visible{background:linear-gradient(90deg,#ffffff1c,#ffffff00);border-left-color:#f2a900;transform:translateX(6px);outline:0}
-#tmenu button.on b{color:#ffd88a}
+#intro{-webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;text-rendering:optimizeLegibility}
+.ttl::after{content:"";display:block;width:72px;height:2px;margin-top:clamp(14px,2.6vh,24px);background:linear-gradient(90deg,#f2a900,#f2a90000)}
+#tmenu{display:flex;flex-direction:column;margin:clamp(16px,3.4vh,34px) 0 0;max-width:440px;counter-reset:tm;border-bottom:1px solid #ffffff1f}
+#tmenu button{display:grid;grid-template-columns:34px 1fr 18px;column-gap:6px;align-items:baseline;text-align:left;padding:14px 16px 14px 14px;background:transparent;border:0;border-top:1px solid #ffffff1f;color:var(--ink);position:relative;counter-increment:tm;transition:background .18s,padding-left .18s cubic-bezier(.2,.7,.2,1)}
+#tmenu button::before{content:"0" counter(tm);font:600 11px/1 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;letter-spacing:.08em;color:#f1c27d99;transition:color .18s}
+#tmenu button::after{content:"";grid-column:3;grid-row:1;align-self:center;width:7px;height:7px;border-top:2px solid #f2a900;border-right:2px solid #f2a900;transform:translateX(-8px) rotate(45deg);opacity:0;transition:transform .18s cubic-bezier(.2,.7,.2,1),opacity .18s}
+#tmenu button b{grid-column:2;display:block;font:650 clamp(15px,1.5vw,18px)/1.15 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.26em;text-transform:uppercase;color:#f4f5f7;text-shadow:0 1px 2px #000c;transition:color .18s}
+#tmenu button small{grid-column:2;display:block;margin-top:6px;font-size:12.5px;line-height:1.35;letter-spacing:.02em;color:#eceef2b8;text-shadow:0 1px 2px #000c}
+#tmenu button i.bar{display:none}
+#tmenu button:hover,#tmenu button.on,#tmenu button:focus-visible{background:linear-gradient(90deg,#f2a90026,#f2a90008 55%,#f2a90000);padding-left:22px;outline:0;box-shadow:inset 3px 0 0 #f2a900}
+#tmenu button:hover::before,#tmenu button.on::before,#tmenu button:focus-visible::before{color:#f2a900}
+#tmenu button:hover::after,#tmenu button.on::after,#tmenu button:focus-visible::after{opacity:1;transform:translateX(0) rotate(45deg)}
+#tmenu button:hover b,#tmenu button.on b,#tmenu button:focus-visible b{color:#ffe2a6}
+#tmenu button:active{background:linear-gradient(90deg,#f2a90040,#f2a90010 60%,#f2a90000)}
+@media (prefers-reduced-motion:reduce){#tmenu button,#tmenu button::after{transition:none}}
 #tsub{margin-top:clamp(14px,3vh,28px);max-width:540px;padding:16px 18px 14px;border-radius:0;background:#1a1d21ec;border:1px solid #ffffff22;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);max-height:68vh;overflow:auto;box-shadow:0 20px 60px #000a}
 #tsub h2{margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid #ffffff22;font:700 13px system-ui;letter-spacing:.26em;text-transform:uppercase;color:#fff}
 #tsub p{margin:0 0 14px;font-size:13px;line-height:1.5;color:var(--dim)}

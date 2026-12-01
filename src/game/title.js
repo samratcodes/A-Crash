@@ -51,7 +51,7 @@ function cloudTexture() {
 
 export function makeTitle(canvas, { touch = false } = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: !touch, powerPreference: 'high-performance' });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touch ? 1 : 1.5)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touch ? 1 : 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.0;
   const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(42, 1, 1, 7000), C = (h) => new THREE.Color(h);
   const SUN = new THREE.Vector3(-0.34, 0.085, 1).normalize(), fogCol = C(0x8a5a62), FOGD = 0.00135;
   scene.fog = new THREE.FogExp2(fogCol, FOGD);
