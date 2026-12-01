@@ -1,10 +1,10 @@
-// Interface sounds for the title screen: an airy swish when the pointer (or keyboard focus) lands on a button and one short, plain button click
-// when one is chosen. The samples are recorded game UI sounds by Kenney (CC0, see public/audio/ui/LICENSE.txt).
+// Interface sounds for the title screen: one short, dry tick, played quietly when the pointer (or keyboard focus) lands on a button and at full
+// volume when one is chosen. The samples are recorded game UI sounds by Kenney (CC0, see public/audio/ui/LICENSE.txt).
 // It has its own small AudioContext because the game's audio engine only starts once a game is loaded.
 // Browsers keep audio silent until the first click / key press on the page, so the very first hover before any click makes no sound.
 import { Settings } from './settings.js';
 
-const DIR = '/audio/ui/', FILES = { hover: 'hover.wav', select: 'select.wav', back: 'back.wav' };
+const DIR = '/audio/ui/', FILES = { select: 'select.wav', back: 'back.wav' };
 let ctx = null, out = null, lastHover = 0, loading = false;
 const buf = {};
 const vol = () => { const v = Number(Settings.get('vol', 0.55)); return Number.isFinite(v) ? Math.max(0, Math.min(1, v)) / 0.55 : 1; };
@@ -31,7 +31,7 @@ function play(k, gain, rate = 1, delay = 0) {
 export function hoverSound() {
   if (!ensure()) return;
   const now = performance.now(); if (now - lastHover < 70) return; lastHover = now;
-  play('hover', 0.34, 0.8 + Math.random() * 0.1);
+  play('select', 0.45, 1.12 + Math.random() * 0.06);   // the same tick as a click, quieter and a touch higher
 }
 export function selectSound(back = false) {
   if (!ensure()) return; unlock();

@@ -1,2 +1,2 @@
 UI sounds in this folder are from "Interface Sounds" (1.0) by Kenney (www.kenney.nl), licensed Creative Commons Zero (CC0), http://creativecommons.org/publicdomain/zero/1.0/
-hover.wav = open_002, select.wav = click_003, back.wav = click_002
+select.wav = click_003 (also used, quieter, for hover), back.wav = click_002
