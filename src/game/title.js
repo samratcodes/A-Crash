@@ -186,8 +186,8 @@ export function makeTitle(canvas, { touch = false } = {}) {
   const fireL = new THREE.PointLight(0xff7a2a, 0, 130, 1.4); scene.add(fireL);
   const blastL = new THREE.PointLight(0xff6a1a, 0, 700, 1.1); blastL.position.set(-105, 30, 335); scene.add(blastL);
 
-  // the plane: it comes in low from the left, flares, belly-lands on the beach, slides to a stop and blows up; the wreck stays and burns
-  const SCALE = 2.5, BELLY = 4.7;
+  // the plane: it falls out of the dusk sky in a steepening dive, hits the beach and blows up; the wreck stays where it struck and burns
+  const SCALE = 2.1, BELLY = 4.0;
   const plane = buildPlane(), holder = new THREE.Group(); holder.add(plane.root); holder.scale.setScalar(SCALE); holder.rotation.order = 'YXZ'; scene.add(holder);
   const fire = new Cloud(scene, touch ? 600 : 1500, true), smoke = new Cloud(scene, touch ? 900 : 2200, false); fire.points.renderOrder = 10;   // flames are drawn over the smoke, not buried in it
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), prev = new THREE.Vector3(), vel = new THREE.Vector3();
@@ -196,16 +196,16 @@ export function makeTitle(canvas, { touch = false } = {}) {
   const TD = slideXZ(0, new V3()); TD.y = groundAt(TD.x, TD.z) + BELLY;
   const air = new THREE.CatmullRomCurve3([new V3(400, 104, 190), new V3(270, 56, 244), new V3(150, 22, 280), TD.clone()], false, 'centripetal');
   let slideLen = 0; { const a = new V3(), b = new V3(); slideXZ(0, a); for (let i = 1; i <= 40; i++) { slideXZ(i / 40, b); slideLen += a.distanceTo(b); a.copy(b); } }
-  const T_AIR = 9, SPEED = air.getLength() / T_AIR, T_SLIDE = 2 * slideLen / SPEED, T_STOP = T_AIR + T_SLIDE, T_EXP = T_STOP + 0.5, TOTAL = T_EXP + 15;
+  const T_AIR = 14.5, T_SLIDE = 0.001, T_STOP = T_AIR + T_SLIDE, T_EXP = T_STOP + 0.02, TOTAL = T_EXP + 14;
   const W = slideXZ(1, new V3()); W.y = groundAt(W.x, W.z);                      // where the wreck comes to rest (ground level)
-  /** where the plane is at time x: along the approach at a steady speed, then sliding to a stop with one short bounce */
+  const A0 = new V3(250, 100, 118), IMP = new V3(W.x, W.y + BELLY * 0.55, W.z);
+  /** where the plane is at time x: a long falling line from high on the left down to the beach, steepening all the way */
   const posAt = (x, out) => {
-    if (x < T_AIR) return air.getPointAt(clamp(x / T_AIR, 0, 1), out);
-    const q = clamp((x - T_AIR) / T_SLIDE, 0, 1); slideXZ(1 - (1 - q) * (1 - q), out);
-    out.y = groundAt(out.x, out.z) + BELLY - 0.7 * q + 1.5 * Math.sin(Math.min(q * 5.5, 1) * Math.PI) * (1 - q); return out;
+    const u = clamp(x / T_AIR, 0, 1), e = Math.pow(u, 1.12);
+    return out.set(lerp(A0.x, IMP.x, e), lerp(A0.y, IMP.y, Math.pow(u, 1.55)) + Math.sin(u * 9) * 2.2 * (1 - u), lerp(A0.z, IMP.z, e));
   };
   const burnEng = plane.eng.find((e) => e.burning), hurtEng = plane.eng.find((e) => e.hurt);
-  const camBase = new THREE.Vector3(0, 7, 0), look = new THREE.Vector3(170, 50, 285);
+  const camBase = new THREE.Vector3(0, 7, 0), look = new THREE.Vector3(150, 56, 250);
   const paints = []; plane.root.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial && !paints.some((m) => m.mat === o.material)) paints.push({ mat: o.material, hex: o.material.color.getHex(), rough: o.material.roughness }); });
   let t = 0, fade = 0, flashed = false, landed = false, blast = 0, raf = 0, lastT = 0, aspect = 1, dead = false, ringT = -1, pitch = 0.1, bank = 0.2, yaw = 0, shake = 0;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc890, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
@@ -242,10 +242,10 @@ export function makeTitle(canvas, { touch = false } = {}) {
     if (moving) {
       posAt(Math.min(t + 0.05, T_STOP), tmp2); posAt(Math.max(t - 0.05, 0), prev); vel.copy(tmp2).sub(prev).multiplyScalar(10);
       const hs = Math.hypot(vel.x, vel.z);
-      if (hs > 0.5) yaw += (Math.atan2(vel.x, vel.z) + 0.5 * q * q - yaw) * ease(8);                                   // it slews round as it loses speed
-      const flare = sstep(T_AIR - 3.2, T_AIR, t);
-      pitch += ((flying ? Math.atan2(-vel.y, hs) * 0.6 - 0.09 * flare : 0.035 * (1 - q)) - pitch) * ease(flying ? 4 : 9);
-      bank += ((flying ? (0.22 + Math.sin(t * 0.9) * 0.07) * (1 - flare) + 0.04 : -0.1 * sstep(0, 0.8, q)) - bank) * ease(flying ? 3 : 5);
+      if (hs > 0.5) yaw += (Math.atan2(vel.x, vel.z) + 0.04 - yaw) * ease(8);
+      const u = clamp(t / T_AIR, 0, 1);
+      pitch += (0.14 + 0.5 * u * u * u - pitch) * ease(5);                                                              // the nose drops further and further
+      bank += (0.3 + Math.sin(t * 0.9) * 0.1 + 0.5 * sstep(0.45, 1, u) - bank) * ease(4);                               // and it rolls onto the burning wing
     } else vel.set(0, 0, 0);
     holder.rotation.set(pitch, yaw, 0); plane.bank.rotation.z = bank;
     const spin = flying ? 1 : Math.max(0, 1 - q * 1.15); for (const p of plane.props) p.g.rotation.z += p.rate * dt * spin;
@@ -269,7 +269,7 @@ export function makeTitle(canvas, { touch = false } = {}) {
       burnEng.g.getWorldPosition(fireL.position); fireL.intensity = (55 + Math.sin(t * 40) * 14 + rnd() * 10);
     } else {
       if (!flashed) {
-        flashed = true; blast = 1; shake = 1.6;
+        flashed = true; blast = 1; shake = 1.6; pitch = 0.36; bank = 0.42;                                                      // it lies nose-down where it struck
         for (const p of paints) { p.mat.color.multiplyScalar(0.16); p.mat.roughness = 1; }                               // what is left is scorched black
         plane.tail.rotation.set(-0.22, 0.12, 0.5); plane.tail.position.y = -0.9;                                         // and the tail has broken its back
         const B = touch ? 0.5 : 1, at = (sp, up0) => tmp.set(W.x + (rnd() - 0.5) * sp * 1.7, W.y + up0 + rnd() * sp * 0.6, W.z + (rnd() - 0.5) * sp * 1.7);
@@ -295,7 +295,7 @@ export function makeTitle(canvas, { touch = false } = {}) {
     // camera: it follows the plane in from the left and settles with the wreck right of centre; a hit shakes it
     const k = sstep(0, T_STOP, t), cam = camBase; shake *= Math.exp(-dt * 2.6);
     camera.position.set(cam.x + Math.sin(t * 0.21) * 2.4 + (rnd() - 0.5) * shake, cam.y + Math.sin(t * 0.33) * 0.6 + (rnd() - 0.5) * shake, cam.z + Math.sin(t * 0.17) * 1.6 - k * 5);
-    tmp.set(lerp(170, W.x + 112, k), lerp(50, 27, k), 285); look.lerp(tmp, 1 - Math.exp(-dt * 1.8)); camera.lookAt(look); camera.rotateZ(Math.sin(t * 0.27) * 0.01);
+    tmp.set(lerp(150, W.x + 112, k), lerp(56, 27, k), lerp(250, 285, k)); look.lerp(tmp, 1 - Math.exp(-dt * 1.8)); camera.lookAt(look); camera.rotateZ(Math.sin(t * 0.27) * 0.01);
     // loop: fade out the last two seconds, back in at the start
     fade = t > TOTAL - 2 ? clamp((t - (TOTAL - 2)) / 1.6, 0, 1) : clamp(1 - t / 1.2, 0, 1);
     if (fadeEl) fadeEl.style.opacity = fade.toFixed(3);
