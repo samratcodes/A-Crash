@@ -226,11 +226,10 @@ async function boot() {
     best.cd = Math.max(best.cd || 0, 2.2); best.speed = 0;                                 // staggered: it cannot strike again for a moment
     combat.pushCd = 1.6; combat.slowT = Math.max(combat.slowT, 1.1); game.shakeT = Math.max(game.shakeT || 0, 0.3); audio.thud(1); ui.toast('Pushed back — shoot!');
   }
-  game.shove = shove; game.combat = combat;
   const game = { pool, grid, groundH, structures, sites, renderer, scene, camera, sky, terrain, water, world, fields, grass, place, fauna, player, audio, animals, dinos, volcano, dinoWorld, ruins, pos: player.pos, dead: false, dimension: 0, mode: selMode };
   window.__game = game; game.customStatus = CUSTOM_STATUS;
   const vehicles = makeVehicles(scene, { pool, structures, grid, audio, camera, player, animals: creatures, game }); game.vehicles = vehicles;
-  const ui = new UI(game); game.ui = ui;
+  const ui = new UI(game); game.ui = ui; game.shove = shove; game.combat = combat;
   player.onToast = (m) => ui.toast(m);
   const weapons = makeWeapons(scene, camera, { audio, pool, player, toast: (m, ms, f) => ui.toast(m, ms, f), $ }); game.weapons = weapons;
   const wraiths = makeWraiths(game); game.wraiths = wraiths;
