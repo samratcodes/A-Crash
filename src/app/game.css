@@ -256,8 +256,8 @@ body.cine #hud>*{visibility:hidden!important}body.cine #hud>#bars,body.cine #hud
 #intro #tsub .back:hover,#intro #tsub .back:focus-visible{color:#f2a900;border-color:#f2a900;background:#0a0c11e6;outline:0}
 #intro #tsub .back:hover i{transform:translateX(-4px)}
 #intro.full .ttl,#intro.full .tfoot{display:none}
-#intro.full .tmain{left:0;right:0;width:auto;padding:0;justify-content:flex-start}
-#intro.full #tsub{box-sizing:border-box;max-width:none;min-height:100%;padding:clamp(18px,4vh,40px) max(5.5vw,var(--sl)) clamp(22px,5vh,44px);background:linear-gradient(180deg,#06080cf5,#06080ce0);backdrop-filter:blur(16px) saturate(1.1);-webkit-backdrop-filter:blur(16px) saturate(1.1);animation:tfull .26s cubic-bezier(.2,.8,.2,1)}
+#intro.full .tmain{left:0;right:0;width:auto;padding:0;justify-content:flex-start;background:linear-gradient(180deg,#06080cf5,#06080ce0);backdrop-filter:blur(16px) saturate(1.1);-webkit-backdrop-filter:blur(16px) saturate(1.1)}
+#intro.full #tsub{box-sizing:border-box;max-width:none;min-height:100%;padding:clamp(18px,4vh,40px) max(5.5vw,var(--sl)) clamp(22px,5vh,44px);animation:tfull .26s cubic-bezier(.2,.8,.2,1)}
 @keyframes tfull{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
 #intro.full #tsub>div:not(.hidden){display:flex;flex-direction:column;max-width:940px;margin:0 auto}
 #intro.full #tsub .back{order:-1;align-self:flex-start;margin:0 0 clamp(10px,2vh,20px);padding:7px 12px 7px 10px;font-size:11px}
