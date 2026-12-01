@@ -138,6 +138,7 @@ export class Vehicle {
   }
 
   step(h, inp) {
+    if (this.wantUp) { this.wantUp = false; this.place(this.p.x, this.p.z, this.heading); }      // a dropped bike being stood back up
     const c = this.cfg, m = this.m, p = this.p, v = this.v, w = this.w, up = this.up, fwd = this.fwd, rgt = this.rgt, isBike = this.kind === 'bike';
     this.refreshBasis();
     const F = _a.set(0, -m * G, 0), T = _b.set(0, 0, 0);
@@ -269,10 +270,19 @@ export class Vehicle {
     // ---- bike balance (virtual lean control: keeps it upright and leans it into turns) + wheelie / stoppie assist
     if (isBike) {
       const lean = this.leanAngle; this.lean = lean;
-      if (Math.abs(lean) > 1.25 || up.y < 0.25) this.fallen = true; else if (Math.abs(lean) < 0.35 && up.y > 0.85 && this.occupied === false) this.fallen = false;
-      const cf = this.fallen ? 0 : (nContact ? 1 : 0.0), tgt = clamp(Math.atan2(vf * vf * Math.tan(this.steer) / c.wb, G) * 0.8, -0.75, 0.75);
+      // It only counts as dropped once it is nearly flat on its side. A dropped bike does not stay down: as soon as it has come to rest
+      // the rider (or, parked, its stand) picks it up again, so it can never be left lying there with no way to right it.
+      if (Math.abs(lean) > 1.38 || up.y < 0.18) this.fallen = true;
+      if (this.fallen) {
+        if (Math.abs(lean) < 0.5 && up.y > 0.8) { this.fallen = false; this.downT = 0; }
+        else { this.downT = this.speed < 3 && w.length() < 2 ? (this.downT || 0) + h : 0; if (this.downT > (this.occupied ? 0.8 : 1.8)) { this.downT = 0; this.wantUp = true; } }
+      }
+      // balance: at walking pace the rider's feet do most of the work (much firmer, and able to catch a deep lean); at speed the bike leans
+      // into the turn, but never further than a tyre could hold
+      const slow = 1 - clamp(Math.abs(vf) / 6, 0, 1), deep = clamp((Math.abs(lean) - 0.7) / 0.5, 0, 1);
+      const cf = this.fallen ? 0 : (nContact ? 1 : 0.0), tgt = clamp(Math.atan2(vf * vf * Math.tan(this.steer) / c.wb, G) * 0.8, -0.62, 0.62);
       if (cf > 0) {
-        const roll = w.dot(fwd), kp = 4300 * (this.occupied ? 1 : 1.3), kd = 780, tq = clamp(kp * (tgt - lean) - kd * roll, -2800, 2800) * cf;
+        const roll = w.dot(fwd), kp = 4300 * (this.occupied ? 1 : 1.3) * (1 + 0.9 * slow + 0.8 * deep), kd = 780 * (1 + 0.5 * slow), lim = 2800 + 2600 * slow + 3200 * deep, tq = clamp(kp * (tgt - lean) - kd * roll, -lim, lim) * cf;
         T.addScaledVector(fwd, tq);
       }
       // Q: pull the front wheel up and balance it near the tipping point; X: front brake + nose-down, rear wheel up.
@@ -767,7 +777,7 @@ export function makeVehicles(scene, ctx) {
       // HUD
       hudT += dt; if (hudT > 0.05) { hudT = 0;
         drawSpeed(cur); if (hud.trick) hud.trick.textContent = trickText(cur); if (hud.score) hud.score.textContent = out.score ? 'Stunt score ' + fmt(out.score) : '';
-        if (cur.up.y < 0.25 && cur.speed < 2) { recoverT += 0.05; if (recoverT > 2.0 && recoverT < 2.06) toast('Press R to flip the vehicle upright'); } else recoverT = 0; }
+        if ((cur.up.y < 0.25 || cur.fallen) && cur.speed < 2) { recoverT += 0.05; if (recoverT > 2.0 && recoverT < 2.06) toast('Press R to flip the vehicle upright'); } else recoverT = 0; }
     } else {
       if (game) game.vehicleAudio = null; out.audio = null;
       // prompt
