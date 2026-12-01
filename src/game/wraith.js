@@ -46,11 +46,11 @@ export function makeWraiths(game) {
     let near = 1e9, act = 0;
     for (const z of zones) {
       const inside = !z.off && !dim && st.alive && Math.hypot(px - z.x, pz - z.z) < z.r;
-      z.inside = inside;
+      z.inside = inside; let up = 0; for (const w of z.ws) if (!w.dead) up++;          // no more than four on their feet at once
       for (const w of z.ws) {
         if (w.dead) {
           w.vis = Math.max(0, w.vis - dt * 2); if (w.vis <= 0.01) w.fig.set(0); else w.fig.set(w.vis * 0.85);
-          if (inside && (w.respawn -= dt) <= 0 && placeNear(w, z)) { w.dead = false; w.hp = w.max; w.vis = 0; w.cd = 1.5; }
+          if (inside && (w.respawn -= dt) <= 0 && up < 4 && placeNear(w, z)) { up++; w.dead = false; w.hp = w.max; w.vis = 0; w.cd = 1.5; }
           continue;
         }
         act++;
@@ -68,7 +68,7 @@ export function makeWraiths(game) {
         w.y += (groundH(w.x, w.z) - w.y) * Math.min(1, dt * 8);
         // it winds up before it claws: that is the moment time slows and a shove knocks it over
         if (!down && d < 2.3 && w.cd <= 0 && !(w.wind > 0) && st.alive) { w.wind = 0.5; if (out.onAttack) out.onAttack(w); }
-        if (w.wind > 0) { if (down) w.wind = 0; else if ((w.wind -= dt) <= 0) { w.cd = 1.6; if (d < 2.7 && game.hurt) { game.hurt(12, w.x, w.z, 'wraith'); if (audio.thud) audio.thud(0.6); } } }
+        if (w.wind > 0) { if (down) w.wind = 0; else if ((w.wind -= dt) <= 0) { w.cd = 1.6; if (d < 2.7 && game.hurt) { game.hurt(9, w.x, w.z, 'wraith'); if (audio.thud) audio.thud(0.6); } } }
         if ((w.groan = (w.groan == null ? rnd() * 4 : w.groan) - dt) <= 0 && d < 32) { w.groan = 4 + rnd() * 5; audio.call('growl', d, -(dx * -f1 + dz * f0) / d); }
         const sway = Math.sin(st.t * 2.4 + w.ph);
         w.fig.root.position.set(w.x, w.y + 0.05 + Math.abs(sway) * 0.05 - w.fallA * 0.2, w.z);
