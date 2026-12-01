@@ -139,6 +139,7 @@ export function makeTitle(canvas, { touch = false } = {}) {
     const m = new THREE.Matrix4(), q = new THREE.Quaternion(), up = new THREE.Vector3(0, 1, 0), sc = new THREE.Vector3(), cc = new THREE.Color();
     for (let t = 0, n = 0; t < N * 10 && n < N; t++) {
       const x = (rnd() - 0.5) * 2500, z = 215 + Math.pow(rnd(), 1.5) * 820, h = landH(x, z); if (h < 3.5 || h > 92) continue;
+      if (x < 80 && x > -100 && Math.abs(z - (shore(x) + lerp(44, 70, clamp((30 - x) / 85, 0, 1)))) < 36) continue;   // the strip the plane slides along
       const stand = fbm(x * 0.007 + 3, z * 0.007); if (stand < 0.36 + rnd() * 0.2) continue;               // trees grow in stands, with clearings between
       const low = h < 16 && rnd() < 0.55, k = low ? 3 : Math.floor(rnd() * 3), s = (low ? 0.75 : 0.8) + rnd() * (low ? 0.7 : 1.5) * (0.5 + stand);
       sc.set(s * (0.85 + rnd() * 0.3), s * (0.9 + rnd() * 0.6), s * (0.85 + rnd() * 0.3));
@@ -185,16 +186,30 @@ export function makeTitle(canvas, { touch = false } = {}) {
   const fireL = new THREE.PointLight(0xff7a2a, 0, 130, 1.4); scene.add(fireL);
   const blastL = new THREE.PointLight(0xff6a1a, 0, 700, 1.1); blastL.position.set(-105, 30, 335); scene.add(blastL);
 
-  // the plane
-  const plane = buildPlane(), holder = new THREE.Group(); holder.add(plane.root); holder.scale.setScalar(1.9); holder.rotation.order = 'YXZ'; scene.add(holder);
-  const fire = new Cloud(scene, touch ? 500 : 900, true), smoke = new Cloud(scene, touch ? 900 : 1500, false);
+  // the plane: it comes in low from the left, flares, belly-lands on the beach, slides to a stop and blows up; the wreck stays and burns
+  const SCALE = 1.35, BELLY = 2.5;
+  const plane = buildPlane(), holder = new THREE.Group(); holder.add(plane.root); holder.scale.setScalar(SCALE); holder.rotation.order = 'YXZ'; scene.add(holder);
+  const fire = new Cloud(scene, touch ? 600 : 1500, true), smoke = new Cloud(scene, touch ? 900 : 2200, false);
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), prev = new THREE.Vector3(), vel = new THREE.Vector3();
-  const A = new THREE.Vector3(210, 78, 105), I = new THREE.Vector3(-105, 16, 335), FLIGHT = 15.5, TOTAL = 27;
+  const V3 = THREE.Vector3, groundAt = (x, z) => Math.max(landH(x, z), 0.2);
+  const slideXZ = (k, out) => { const x = lerp(30, -55, k); return out.set(x, 0, shore(x) + lerp(44, 70, k)); };
+  const TD = slideXZ(0, new V3()); TD.y = groundAt(TD.x, TD.z) + BELLY;
+  const air = new THREE.CatmullRomCurve3([new V3(340, 92, 196), new V3(215, 46, 246), new V3(110, 17, 281), TD.clone()], false, 'centripetal');
+  let slideLen = 0; { const a = new V3(), b = new V3(); slideXZ(0, a); for (let i = 1; i <= 40; i++) { slideXZ(i / 40, b); slideLen += a.distanceTo(b); a.copy(b); } }
+  const T_AIR = 10.5, SPEED = air.getLength() / T_AIR, T_SLIDE = 2 * slideLen / SPEED, T_STOP = T_AIR + T_SLIDE, T_EXP = T_STOP + 0.5, TOTAL = T_EXP + 15;
+  const W = slideXZ(1, new V3()); W.y = groundAt(W.x, W.z);                      // where the wreck comes to rest (ground level)
+  /** where the plane is at time x: along the approach at a steady speed, then sliding to a stop with one short bounce */
+  const posAt = (x, out) => {
+    if (x < T_AIR) return air.getPointAt(clamp(x / T_AIR, 0, 1), out);
+    const q = clamp((x - T_AIR) / T_SLIDE, 0, 1); slideXZ(1 - (1 - q) * (1 - q), out);
+    out.y = groundAt(out.x, out.z) + BELLY - 0.7 * q + 1.5 * Math.sin(Math.min(q * 5.5, 1) * Math.PI) * (1 - q); return out;
+  };
   const burnEng = plane.eng.find((e) => e.burning), hurtEng = plane.eng.find((e) => e.hurt);
-  const camBase = new THREE.Vector3(0, 7, 0), look = new THREE.Vector3(95, 40, 230);
-  let t = 0, fade = 0, flashed = false, blast = 0, raf = 0, lastT = 0, aspect = 1, dead = false, ringT = -1;
+  const camBase = new THREE.Vector3(0, 7, 0), look = new THREE.Vector3(120, 48, 285);
+  const paints = []; plane.root.traverse((o) => { if (o.isMesh && o.material.isMeshStandardMaterial && !paints.some((m) => m.mat === o.material)) paints.push({ mat: o.material, hex: o.material.color.getHex(), rough: o.material.roughness }); });
+  let t = 0, fade = 0, flashed = false, landed = false, blast = 0, raf = 0, lastT = 0, aspect = 1, dead = false, ringT = -1, pitch = 0.1, bank = 0.2, yaw = 0, shake = 0;
   const ring = new THREE.Mesh(new THREE.RingGeometry(0.86, 1, 64).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ color: 0xffc890, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false }));
-  ring.position.set(I.x, Math.max(1.5, landH(I.x, I.z) + 2), I.z); ring.visible = false; scene.add(ring);
+  ring.position.set(W.x, W.y + 1.2, W.z); ring.visible = false; scene.add(ring); blastL.position.set(W.x, W.y + 14, W.z);
   const fadeEl = canvas.parentElement && canvas.parentElement.querySelector('#titleFade');
 
   function resize() {
@@ -205,16 +220,15 @@ export function makeTitle(canvas, { touch = false } = {}) {
   }
   addEventListener('resize', resize); resize();
 
-  const flightPos = (u, out) => {
-    const e = Math.pow(u, 1.12);
-    return out.set(lerp(A.x, I.x, e), lerp(A.y, I.y, Math.pow(u, 1.55)) + Math.sin(u * 9) * 2.2 * (1 - u), lerp(A.z, I.z, e));
-  };
   function emitFire(p) { fire.emit(p.x + (rnd() - 0.5) * 1.2, p.y + (rnd() - 0.5) * 1.2, p.z + (rnd() - 0.5) * 1.2, (rnd() - 0.5) * 4 - vel.x * 0.15, rnd() * 3 + 1, (rnd() - 0.5) * 4 - vel.z * 0.15, { life: 0.4 + rnd() * 0.5, s0: 3.2, s1: 0.9, a: 0.95, drag: 1.2, c0: [1.0, 0.82, 0.38], c1: [0.9, 0.18, 0.03] }); }
   function emitSmoke(p, big, grey) { smoke.emit(p.x + (rnd() - 0.5) * 1.5, p.y + (rnd() - 0.5) * 1.5, p.z + (rnd() - 0.5) * 1.5, (rnd() - 0.5) * 3 - vel.x * 0.08, rnd() * 2 + (big ? 6 : 1), (rnd() - 0.5) * 3 - vel.z * 0.08, { life: big ? 7 + rnd() * 5 : 4 + rnd() * 3.5, s0: big ? 12 : 3.5, s1: big ? 70 + rnd() * 40 : 18 + rnd() * 14, a: big ? 0.6 : 0.5, drag: 0.35, grav: -0.5, c0: grey ? [0.14, 0.13, 0.13] : [0.05, 0.045, 0.045], c1: grey ? [0.34, 0.27, 0.26] : [0.22, 0.15, 0.14] }); }
 
   function restart() {
-    t = 0; flashed = false; blast = 0; ringT = -1; ring.visible = false; for (const c of [fire, smoke]) { c.age.fill(1e9); c.size.fill(0); for (let i = 0; i < c.n; i++) c.col[i * 4 + 3] = 0; }
-    holder.visible = true; prev.copy(A);
+    t = 0; flashed = false; landed = false; blast = 0; ringT = -1; ring.visible = false; shake = 0;
+    for (const c of [fire, smoke]) { c.age.fill(1e9); c.size.fill(0); for (let i = 0; i < c.n; i++) c.col[i * 4 + 3] = 0; }
+    for (const p of paints) { p.mat.color.setHex(p.hex); p.mat.roughness = p.rough; }
+    plane.tail.position.set(0, 0, -5); plane.tail.rotation.set(0, 0, 0); plane.bank.rotation.set(0, 0, 0);
+    holder.visible = true; posAt(0, prev); posAt(0.05, tmp); yaw = Math.atan2(tmp.x - prev.x, tmp.z - prev.z); pitch = 0.1; bank = 0.22;
   }
   restart();
 
@@ -223,39 +237,65 @@ export function makeTitle(canvas, { touch = false } = {}) {
     raf = requestAnimationFrame(frame); if (dead) return;
     const dt = clamp((now - (lastT || now)) / 1000, 0, 0.05); lastT = now; t += dt; seaU.uT.value += dt; grassU.uT.value += dt;
     // plane
-    const u = clamp(t / FLIGHT, 0, 1);
-    if (u < 1) {
-      flightPos(u, tmp); vel.copy(tmp).sub(prev).divideScalar(Math.max(dt, 1e-3)); prev.copy(tmp); holder.position.copy(tmp);
-      const yaw = Math.atan2(vel.x, vel.z) + 0.04, pitch = 0.14 + 0.5 * u * u * u + (vel.y < -4 ? 0.1 : 0);
-      holder.rotation.set(pitch, yaw, 0); plane.bank.rotation.z = 0.3 + Math.sin(t * 0.9) * 0.1 + 0.5 * sstep(0.45, 1, u);
-      for (const p of plane.props) p.g.rotation.z += p.rate * dt;
-      acc += dt; const n = Math.min(6, Math.floor(acc * 90)); acc -= n / 90;
+    const ease = (r) => 1 - Math.exp(-dt * r), q = clamp((t - T_AIR) / T_SLIDE, 0, 1), flying = t < T_AIR, moving = t < T_STOP;
+    posAt(Math.min(t, T_STOP), tmp); holder.position.copy(tmp);
+    if (moving) {
+      posAt(Math.min(t + 0.05, T_STOP), tmp2); posAt(Math.max(t - 0.05, 0), prev); vel.copy(tmp2).sub(prev).multiplyScalar(10);
+      const hs = Math.hypot(vel.x, vel.z);
+      if (hs > 0.5) yaw += (Math.atan2(vel.x, vel.z) + 0.5 * q * q - yaw) * ease(8);                                   // it slews round as it loses speed
+      const flare = sstep(T_AIR - 3.2, T_AIR, t);
+      pitch += ((flying ? Math.atan2(-vel.y, hs) * 0.6 - 0.09 * flare : 0.035 * (1 - q)) - pitch) * ease(flying ? 4 : 9);
+      bank += ((flying ? (0.22 + Math.sin(t * 0.9) * 0.07) * (1 - flare) + 0.04 : -0.1 * sstep(0, 0.8, q)) - bank) * ease(flying ? 3 : 5);
+    } else vel.set(0, 0, 0);
+    holder.rotation.set(pitch, yaw, 0); plane.bank.rotation.z = bank;
+    const spin = flying ? 1 : Math.max(0, 1 - q * 1.15); for (const p of plane.props) p.g.rotation.z += p.rate * dt * spin;
+    const belly = tmp.copy(holder.position); belly.y -= BELLY * 0.8;
+    if (!flying && !landed) {                                                                                           // touchdown: a burst of sand, sparks and a lick of flame
+      landed = true; shake = 0.5;
+      for (let i = 0; i < (touch ? 20 : 46); i++) smoke.emit(belly.x + (rnd() - 0.5) * 14, belly.y + rnd() * 2, belly.z + (rnd() - 0.5) * 14, vel.x * 0.25 + (rnd() - 0.5) * 16, 4 + rnd() * 12, vel.z * 0.25 + (rnd() - 0.5) * 16, { life: 2.6 + rnd() * 2.4, s0: 6, s1: 30 + rnd() * 16, a: 0.55, drag: 1.0, grav: -0.3, c0: [0.5, 0.4, 0.29], c1: [0.62, 0.52, 0.42] });
+      for (let i = 0; i < (touch ? 30 : 70); i++) fire.emit(belly.x + (rnd() - 0.5) * 8, belly.y + rnd(), belly.z + (rnd() - 0.5) * 8, vel.x * (0.3 + rnd() * 0.6) + (rnd() - 0.5) * 14, 4 + rnd() * 20, vel.z * (0.3 + rnd() * 0.6) + (rnd() - 0.5) * 14, { life: 0.5 + rnd() * 1.1, s0: 1.3, s1: 0.4, a: 1, drag: 0.4, grav: 18, c0: [1.0, 0.9, 0.6], c1: [1.0, 0.35, 0.05] });
+    }
+    acc += dt;
+    if (t < T_EXP) {                                                                                                    // the burning engine trails fire and smoke until the tanks go up
+      const n = Math.min(6, Math.floor(acc * 90)); acc -= n / 90;
       for (let i = 0; i < n; i++) {
-        burnEng.g.getWorldPosition(tmp2); emitFire(tmp2); if (rnd() < 0.8) { emitSmoke(tmp2, false, false); }
+        burnEng.g.getWorldPosition(tmp2); emitFire(tmp2); if (rnd() < 0.8) emitSmoke(tmp2, false, false);
         if (rnd() < 0.35) { hurtEng.g.getWorldPosition(tmp2); emitSmoke(tmp2, false, true); }
+        if (!flying && moving) {                                                                                        // the slide: a wake of sand and a shower of sparks from the belly
+          const k = 1 - q; if (rnd() < 0.75 * k + 0.1) smoke.emit(belly.x + (rnd() - 0.5) * 9, belly.y + rnd(), belly.z + (rnd() - 0.5) * 9, vel.x * 0.12 + (rnd() - 0.5) * 6, 2 + rnd() * 6, vel.z * 0.12 + (rnd() - 0.5) * 6, { life: 2.4 + rnd() * 2.6, s0: 5, s1: 24 + rnd() * 14, a: 0.42, drag: 0.9, grav: -0.25, c0: [0.5, 0.4, 0.29], c1: [0.62, 0.52, 0.42] });
+          if (rnd() < 0.9 * k) fire.emit(belly.x + (rnd() - 0.5) * 6, belly.y + 0.3, belly.z + (rnd() - 0.5) * 6, vel.x * (0.2 + rnd() * 0.5) + (rnd() - 0.5) * 8, 2 + rnd() * 12, vel.z * (0.2 + rnd() * 0.5) + (rnd() - 0.5) * 8, { life: 0.4 + rnd() * 0.8, s0: 1.1, s1: 0.3, a: 1, drag: 0.4, grav: 18, c0: [1.0, 0.9, 0.6], c1: [1.0, 0.35, 0.05] });
+        }
       }
-      burnEng.g.getWorldPosition(fireL.position); fireL.intensity = (55 + Math.sin(t * 40) * 14 + rnd() * 10) * (1 - u * 0.4);
+      burnEng.g.getWorldPosition(fireL.position); fireL.intensity = (55 + Math.sin(t * 40) * 14 + rnd() * 10);
     } else {
       if (!flashed) {
-        flashed = true; holder.visible = false; fireL.intensity = 0; blast = 1;
-        const B = touch ? 0.5 : 1, at = (sp, up0) => tmp.set(I.x + (rnd() - 0.5) * sp, I.y + up0 + rnd() * sp * 0.5, I.z + (rnd() - 0.5) * sp);
-        for (let i = 0; i < 36 * B; i++) { at(16, 2); fire.emit(tmp.x, tmp.y, tmp.z, (rnd() - 0.5) * 20, rnd() * 14, (rnd() - 0.5) * 20, { life: 0.22 + rnd() * 0.22, s0: 34, s1: 70, a: 1, drag: 2, c0: [1.0, 0.96, 0.82], c1: [1.0, 0.62, 0.2] }); }                       // white-hot flash
-        for (let i = 0; i < 240 * B; i++) { at(22, 0); const a = rnd() * 6.283, sp = Math.pow(rnd(), 0.6) * 26; fire.emit(tmp.x, tmp.y, tmp.z, Math.cos(a) * sp, 10 + rnd() * 34, Math.sin(a) * sp, { life: 1.2 + rnd() * 1.7, s0: 10 + rnd() * 12, s1: 26 + rnd() * 12, a: 0.95, drag: 1.5, grav: -3.5, c0: [1.0, 0.78, 0.32], c1: [0.32, 0.045, 0.01] }); }   // rolling fireball
-        for (let i = 0; i < 130 * B; i++) { at(10, 2); const a = rnd() * 6.283, sp = 12 + rnd() * 42; fire.emit(tmp.x, tmp.y, tmp.z, Math.cos(a) * sp, 18 + rnd() * 44, Math.sin(a) * sp, { life: 1.8 + rnd() * 2.6, s0: 1.5, s1: 0.5, a: 1, drag: 0.3, grav: 16, c0: [1.0, 0.85, 0.5], c1: [1.0, 0.28, 0.04] }); }                    // embers
-        for (let i = 0; i < 70 * B; i++) { at(26, 3); const a = rnd() * 6.283, sp = rnd() * 16; smoke.emit(tmp.x, tmp.y, tmp.z, Math.cos(a) * sp, 6 + rnd() * 16, Math.sin(a) * sp, { life: 6 + rnd() * 6, s0: 14, s1: 80 + rnd() * 50, a: 0.72, drag: 0.6, grav: -1.1, c0: [0.03, 0.028, 0.028], c1: [0.2, 0.14, 0.13] }); }               // black smoke
+        flashed = true; blast = 1; shake = 1.6;
+        for (const p of paints) { p.mat.color.multiplyScalar(0.16); p.mat.roughness = 1; }                               // what is left is scorched black
+        plane.tail.rotation.set(-0.22, 0.12, 0.5); plane.tail.position.y = -0.9;                                         // and the tail has broken its back
+        const B = touch ? 0.5 : 1, at = (sp, up0) => tmp.set(W.x + (rnd() - 0.5) * sp, W.y + up0 + rnd() * sp * 0.4, W.z + (rnd() - 0.5) * sp);
+        for (let i = 0; i < 40 * B; i++) { at(18, 3); fire.emit(tmp.x, tmp.y, tmp.z, (rnd() - 0.5) * 22, rnd() * 14, (rnd() - 0.5) * 22, { life: 0.2 + rnd() * 0.22, s0: 30, s1: 66, a: 1, drag: 2, c0: [1.0, 0.96, 0.82], c1: [1.0, 0.62, 0.2] }); }                                          // white-hot flash
+        for (let i = 0; i < 320 * B; i++) { at(24, 1); const a = rnd() * 6.283, sp = Math.pow(rnd(), 0.6) * 24; fire.emit(tmp.x, tmp.y, tmp.z, Math.cos(a) * sp, 8 + rnd() * 30, Math.sin(a) * sp, { life: 1.3 + rnd() * 2.0, s0: 9 + rnd() * 10, s1: 22 + rnd() * 12, a: 0.95, drag: 1.5, grav: -4, c0: [1.0, 0.76, 0.3], c1: [0.3, 0.04, 0.01] }); }   // fuel fireball, rolling upward
+        for (let i = 0; i < 70 * B; i++) { at(34, 0.5); const a = rnd() * 6.283, sp = 14 + rnd() * 22; fire.emit(tmp.x, W.y + 1 + rnd() * 2, tmp.z, Math.cos(a) * sp, 1 + rnd() * 5, Math.sin(a) * sp, { life: 0.9 + rnd() * 1.2, s0: 7, s1: 15, a: 0.8, drag: 1.8, grav: -1, c0: [1.0, 0.7, 0.26], c1: [0.4, 0.06, 0.01] }); }           // fire racing out along the ground
+        for (let i = 0; i < 150 * B; i++) { at(10, 2); const a = rnd() * 6.283, sp = 10 + rnd() * 40; fire.emit(tmp.x, tmp.y, tmp.z, Math.cos(a) * sp, 16 + rnd() * 42, Math.sin(a) * sp, { life: 1.8 + rnd() * 2.8, s0: 1.4, s1: 0.45, a: 1, drag: 0.3, grav: 16, c0: [1.0, 0.85, 0.5], c1: [1.0, 0.28, 0.04] }); }                      // burning fragments
+        for (let i = 0; i < 90 * B; i++) { at(28, 3); const a = rnd() * 6.283, sp = rnd() * 16; smoke.emit(tmp.x, tmp.y, tmp.z, Math.cos(a) * sp, 6 + rnd() * 16, Math.sin(a) * sp, { life: 6 + rnd() * 6, s0: 14, s1: 70 + rnd() * 44, a: 0.74, drag: 0.6, grav: -1.1, c0: [0.03, 0.028, 0.028], c1: [0.2, 0.14, 0.13] }); }                 // black smoke
         ringT = 0; ring.visible = true;
       }
-      if (ringT >= 0) { ringT += dt; const r = ringT / 1.5; ring.scale.setScalar(6 + 230 * (1 - Math.pow(1 - Math.min(r, 1), 2.4))); ring.material.opacity = 0.55 * Math.max(0, 1 - r); if (r >= 1) { ringT = -1; ring.visible = false; } }
-      blast = Math.max(0, blast - dt * 0.12); blastL.intensity = 4200 * blast * blast * (0.85 + Math.sin(t * 23) * 0.15);
-      acc += dt; const n = Math.min(5, Math.floor(acc * 22)); acc -= n / 22;
-      for (let i = 0; i < n; i++) { tmp.set(I.x + (rnd() - 0.5) * 20, I.y + 2 + rnd() * 4, I.z + (rnd() - 0.5) * 20); emitSmoke(tmp, true, rnd() < 0.5); if (rnd() < 0.7) { tmp.y += rnd() * 4; fire.emit(tmp.x, tmp.y, tmp.z, (rnd() - 0.5) * 5, 4 + rnd() * 9, (rnd() - 0.5) * 5, { life: 0.7 + rnd() * 0.9, s0: 8, s1: 2, a: 0.8, drag: 0.8, c0: [1.0, 0.7, 0.28], c1: [0.8, 0.14, 0.02] }); } }
+      if (ringT >= 0) { ringT += dt; const r = ringT / 1.4; ring.scale.setScalar(6 + 200 * (1 - Math.pow(1 - Math.min(r, 1), 2.4))); ring.material.opacity = 0.5 * Math.max(0, 1 - r); if (r >= 1) { ringT = -1; ring.visible = false; } }
+      blast = Math.max(0, blast - dt * 0.1); blastL.intensity = 4200 * blast * blast * (0.85 + Math.sin(t * 23) * 0.15);
+      fireL.position.set(W.x, W.y + 6, W.z); fireL.intensity = 70 + Math.sin(t * 31) * 18 + rnd() * 16;
+      const n = Math.min(6, Math.floor(acc * 46)); acc -= n / 46;                                                        // the wreck burns: flames along the hull and wings, a column of smoke above
+      for (let i = 0; i < n; i++) {
+        tmp2.set((rnd() - 0.5) * 26, 0.5 + rnd() * 1.5, (rnd() - 0.5) * (rnd() < 0.6 ? 6 : 24) + 1); holder.localToWorld(tmp2);
+        fire.emit(tmp2.x, tmp2.y, tmp2.z, (rnd() - 0.5) * 3, 5 + rnd() * 9, (rnd() - 0.5) * 3, { life: 0.6 + rnd() * 0.9, s0: 5 + rnd() * 4, s1: 1.6, a: 0.85, drag: 0.8, grav: -2, c0: [1.0, 0.72, 0.28], c1: [0.75, 0.12, 0.02] });
+        if (rnd() < 0.55) { tmp2.y += 3 + rnd() * 4; emitSmoke(tmp2, true, rnd() < 0.4); }
+      }
     }
     fire.update(dt); smoke.update(dt);
     for (const c of clouds) { c.position.x += c.userData.v * dt * 3; if (c.position.x > 2400) c.position.x = -2400; }
-    // camera: slow drift to the right with the plane, then a settle on the fire
-    const k = sstep(0, FLIGHT + 4, t), cam = camBase;
-    camera.position.set(cam.x + Math.sin(t * 0.21) * 3, cam.y + Math.sin(t * 0.33) * 0.7, cam.z + Math.sin(t * 0.17) * 2 - k * 6);
-    tmp.set(lerp(95, -10, k), lerp(52, 30, k), lerp(240, 300, k)); look.lerp(tmp, 1 - Math.exp(-dt * 2.2)); camera.lookAt(look); camera.rotateZ(Math.sin(t * 0.27) * 0.012);
+    // camera: it follows the plane in from the left and settles with the wreck right of centre; a hit shakes it
+    const k = sstep(0, T_STOP, t), cam = camBase; shake *= Math.exp(-dt * 2.6);
+    camera.position.set(cam.x + Math.sin(t * 0.21) * 2.4 + (rnd() - 0.5) * shake, cam.y + Math.sin(t * 0.33) * 0.6 + (rnd() - 0.5) * shake, cam.z + Math.sin(t * 0.17) * 1.6 - k * 5);
+    tmp.set(lerp(120, W.x + 58, k), lerp(48, 25, k), 285); look.lerp(tmp, 1 - Math.exp(-dt * 1.8)); camera.lookAt(look); camera.rotateZ(Math.sin(t * 0.27) * 0.01);
     // loop: fade out the last two seconds, back in at the start
     fade = t > TOTAL - 2 ? clamp((t - (TOTAL - 2)) / 1.6, 0, 1) : clamp(1 - t / 1.2, 0, 1);
     if (fadeEl) fadeEl.style.opacity = fade.toFixed(3);
