@@ -36,7 +36,7 @@ export function hoverSound() {
 export function selectSound(back = false) {
   if (!ensure()) return; unlock();
   if (back) { play('back', 0.6, 0.95); return; }
-  play('select', 0.9, 1);
+  play('select', 1.0, 0.92);
 }
 
 /** wire the sounds to every button inside `root` (event delegation, so buttons added later are covered too) */
