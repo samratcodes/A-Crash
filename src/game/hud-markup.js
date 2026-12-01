@@ -17,8 +17,8 @@ export default `<canvas id="view" tabindex="0"></canvas>
         <div id="pMode" class="hidden"><h2 id="pmT"></h2><p id="pmD"></p>
           <button class="opt" id="bCont"><b>Continue</b><small id="bContS"></small></button>
           <button class="opt" id="bNew"><b>New game</b><small id="bNewS"></small></button>
-          <button class="back">Back</button></div>
-        <div id="pSettings" class="hidden"><h2>Settings</h2><div id="tsRows"></div><button class="back">Back</button></div>
+          <button class="back"><i>&larr;</i> Back <kbd class="pc-only">Esc</kbd></button></div>
+        <div id="pSettings" class="hidden"><h2>Settings</h2><div id="tsRows"></div><button class="back"><i>&larr;</i> Back <kbd class="pc-only">Esc</kbd></button></div>
         <div id="pControls" class="hidden"><h2>Controls</h2>
           <div class="ctl pc-only">
             <h4>Move</h4><div><kbd>W A S D</kbd> walk</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Space</kbd> jump / swim up</div><div><kbd>C</kbd> crouch / dive</div><div><kbd>Mouse</kbd> look</div><div><kbd>F</kbd> flashlight</div>
@@ -29,7 +29,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
             <h4>Open World only</h4><div><kbd>G</kbd> fly</div><div><kbd>T</kbd> freeze time</div><div><kbd>[</kbd> <kbd>]</kbd> change time</div><div><kbd>K</kbd> rain</div>
           </div>
           <div class="ctl touch-only"><h4>Touch</h4><div style="grid-column:1/3">Left stick to walk, drag the right side to look. FIRE shoots, tap a weapon card to switch, tap the cross or the bandage to heal (stand still). BAG opens the inventory, tap the minimap to switch goal.</div></div>
-          <button class="back">Back</button></div>
+          <button class="back"><i>&larr;</i> Back <kbd class="pc-only">Esc</kbd></button></div>
       </section>
     </div>
     <div id="tload" class="hidden"><div class="lt" id="tLoadT"></div><div class="bar"><i id="bar"></i></div><p class="st" id="status"></p><button id="go" class="hidden">Enter the island</button></div>

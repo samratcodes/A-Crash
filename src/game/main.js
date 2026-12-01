@@ -67,7 +67,7 @@ const stopTitle = () => { if (titleScene) { titleScene.dispose(); titleScene = n
 if (isTouch) document.querySelectorAll('.pc-only').forEach((n) => n.classList.add('hidden')); else document.querySelectorAll('.touch-only').forEach((n) => n.classList.add('hidden'));
 const PANELS = ['pMode', 'pSettings', 'pControls'];
 function showPanel(id) {
-  $('tsub').classList.toggle('hidden', !id); $('tmenu').classList.toggle('hidden', !!id); PANELS.forEach((p) => $(p).classList.toggle('hidden', p !== id));
+  $('tsub').classList.toggle('hidden', !id); $('tmenu').classList.toggle('hidden', !!id); $('intro').classList.toggle('full', id === 'pSettings' || id === 'pControls'); if (id) document.querySelector('.tmain').scrollTop = 0; PANELS.forEach((p) => $(p).classList.toggle('hidden', p !== id));
   document.querySelectorAll('#tmenu button').forEach((b) => b.classList.toggle('on', (b.dataset.go === 'settings' && id === 'pSettings') || (b.dataset.go === 'controls' && id === 'pControls') || (b.dataset.go === selMode && id === 'pMode')));
 }
 function openMode(m) {
