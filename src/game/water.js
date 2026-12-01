@@ -51,10 +51,11 @@ void main(){
   vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.01;
   vec3 sky = skyColor(normalize(R), uZen, uHor, uGlowCol, uSunDir);
   // the banks, hills and trees mirror in the water: step along the reflected ray and see whether it runs into land
-  { vec3 Rn = normalize(R); float hit = 0.0, s = 4.0;
-    for (int i = 0; i < 6; i++) { vec2 p = xz + Rn.xz * s; float gh = groundHeight(p); gh += 5.0 * smoothstep(1.5, 4.0, gh - uLevel); hit = max(hit, smoothstep(0.0, 1.2 + s * 0.04, gh - (uLevel + Rn.y * s))); s *= 2.0; }
-    vec3 land = vec3(0.05, 0.095, 0.04) * (uAmbient * 0.7 + uLightCol * max(uLightDir.y, 0.0) * 0.3);
-    sky = mix(sky, land, hit * 0.88); }
+  { vec3 Rn = normalize(R); float hit = 0.0, s = 2.5;
+    // finer steps (2.5 m growing to ~95 m) and a soft edge, so the mirrored shoreline is a smooth band instead of hard patches
+    for (int i = 0; i < 10; i++) { vec2 p = xz + Rn.xz * s; float gh = groundHeight(p); gh += 5.0 * smoothstep(1.5, 4.0, gh - uLevel); hit = max(hit, smoothstep(-0.5, 2.0 + s * 0.08, gh - (uLevel + Rn.y * s))); s *= 1.5; }
+    vec3 land = vec3(0.075, 0.12, 0.055) * (uAmbient * 0.75 + uLightCol * max(uLightDir.y, 0.0) * 0.35);
+    sky = mix(sky, land, hit * 0.8); }
   // faint cloud/sky variation in reflection
   sky *= 0.92 + 0.16 * vn(R.xz / (R.y + 0.2) * 1.6 + t * 0.01);
   vec3 H = normalize(uLightDir + V);
@@ -112,7 +113,7 @@ export function makeWater(scene, normalMap) {
   };
   const ocean = mk(0, 16000, { amp: 0.26, absorb: 0.36, foam: 0.6, deep: [0.008, 0.06, 0.105], shallow: [0.04, 0.24, 0.22] });
   const lakes = world.lakes.map((lk) => {
-    const m = mk(lk.L, lk.R * 3.6, { amp: 0.028, absorb: 1.7, foam: 0.08, deep: [0.01, 0.055, 0.09], shallow: [0.045, 0.2, 0.19], cx: lk.x, cz: lk.z, r: lk.R * 1.65, maskTex: lk.mask ? maskTexture(lk.mask) : null, maskI: lk.mask ? new THREE.Vector4(lk.mask.i0, lk.mask.j0, lk.mask.nx, lk.mask.nz) : null });
+    const m = mk(lk.L, lk.R * 3.6, { amp: 0.028, absorb: 2.6, foam: 0.05, deep: [0.01, 0.055, 0.09], shallow: [0.045, 0.2, 0.19], cx: lk.x, cz: lk.z, r: lk.R * 1.65, maskTex: lk.mask ? maskTexture(lk.mask) : null, maskI: lk.mask ? new THREE.Vector4(lk.mask.i0, lk.mask.j0, lk.mask.nx, lk.mask.nz) : null });
     m.position.x = lk.x; m.position.z = lk.z; return m;
   });
   return {
