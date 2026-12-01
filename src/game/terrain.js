@@ -98,9 +98,11 @@ vec3 tAlb(float layer, vec2 p){
         ash = mix(ash, rockA * 0.3, rockW * 0.6);
         col = mix(col, ash, wv);
         float cr = abs(vn(xz * 0.11 + 7.0) - 0.5) + 0.35 * abs(vn(xz * 0.31) - 0.5);
-        float vein = (1.0 - smoothstep(0.012, 0.05, cr)) * (1.0 - smoothstep(V.w * 1.3, V.z * 0.55, dv)) * wv;
+        // thin, broken fissures, only close to the crater rim (long glowing stripes down the cone looked painted on)
+        float brk = smoothstep(0.45, 0.7, vn(xz * 0.07 + 31.0));
+        float vein = (1.0 - smoothstep(0.006, 0.026, cr)) * (1.0 - smoothstep(V.w * 1.05, V.w * 1.9, dv)) * wv * brk;
         float pulse = 0.65 + 0.35 * sin(uTime * 0.9 + n1 * 6.0);
-        vEmit += vec3(1.6, 0.42, 0.07) * vein * pulse * 1.8;
+        vEmit += vec3(1.6, 0.42, 0.07) * vein * pulse * 1.1;
       }
     }
     diffuseColor.rgb = col;

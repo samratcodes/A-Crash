@@ -41,7 +41,7 @@ function signTexture(text, w = 1024, h = 256) {
 
 // ---------------------------------------------------------------- baked stone textures (cut sandstone blocks + rough cave rock)
 function bakeStone(mode, seed) {
-  const N = 256, hgt = new Float32Array(N * N), cv = document.createElement('canvas'); cv.width = cv.height = N;
+  const N = mode === 'blocks' ? 512 : 256, hgt = new Float32Array(N * N), cv = document.createElement('canvas'); cv.width = cv.height = N;
   const c = cv.getContext('2d'), img = c.createImageData(N, N), d = img.data;
   const n1 = (x, y, f, sd) => vnoise(x * f, y * f, sd);
   const tn = (u, v, f, sd) => (1 - u) * (1 - v) * n1(u, v, f, sd) + u * (1 - v) * n1(u - 1, v, f, sd) + (1 - u) * v * n1(u, v - 1, f, sd) + u * v * n1(u - 1, v - 1, f, sd);
@@ -60,14 +60,27 @@ function bakeStone(mode, seed) {
     const u = x / N, v = y / N, i = y * N + x, g = fb(u, v, 5, seed), g2 = fb(u, v, 11, seed + 7);
     let h, r, gg, b;
     if (mode === 'blocks') {
-      const rows = 4, cols = 2, row = Math.floor(v * rows), off = (row % 2) * 0.5, uu = u * cols + off, col = Math.floor(uu), fu = uu - col, fv = v * rows - row;
-      const du = Math.min(fu, 1 - fu) * 0.9, dv = Math.min(fv, 1 - fv) * 0.45, e = Math.min(du, dv), m = sm(0.012, 0.05, e);
-      const hs = Math.abs(Math.sin(row * 12.9898 + (col % cols) * 78.233) * 43758.5453) % 1, k = (0.8 + 0.3 * hs) * (0.72 + 0.5 * g) * (0.9 + 0.2 * g2);
-      const moss = sm(0.58, 0.78, fb(u, v, 4, seed + 20)) * (0.4 + 0.6 * (1 - fv)) * 0.85;
-      r = 200 * k; gg = 184 * k; b = 150 * k;
-      r += (84 - r) * moss; gg += (112 - gg) * moss; b += (56 - b) * moss;
-      const mortar = 1 - m; r = r * (1 - mortar * 0.55); gg = gg * (1 - mortar * 0.55); b = b * (1 - mortar * 0.5);
-      h = m * 0.85 + 0.15 * g2 - (e < 0.03 ? 0.0 : 0) + 0.05 * hs;
+      // weathered limestone ashlar: rows of uneven blocks, chipped edges, rain streaks running down from the joints, lichen, fine grain
+      const rows = 4, row = Math.floor(v * rows), fv = v * rows - row;
+      const rh = (k) => Math.abs(Math.sin(row * 12.9898 + k * 78.233 + seed) * 43758.5453) % 1;
+      const nb = 2 + Math.floor(rh(0.5) * 2), off = rh(1.7);                       // two or three blocks per row, shifted
+      const uu = (u + off) * nb, col = Math.floor(uu), fu = uu - col;
+      const wob = (fb(u, v, 22, seed + 3) - 0.5) * 0.06;                           // chipped, irregular joints
+      const du = Math.min(fu, 1 - fu) / nb * rows * 0.9 + wob, dv = Math.min(fv, 1 - fv) * 0.45 + wob * 0.6, e = Math.min(du, dv), m = sm(0.006, 0.03, e);
+      const hs = Math.abs(Math.sin(row * 12.9898 + (((col % nb) + nb) % nb) * 78.233 + seed) * 43758.5453) % 1;
+      const grain = tn(u, v, 64, seed + 9) * 0.6 + tn(u, v, 128, seed + 10) * 0.4;
+      const k = (0.84 + 0.22 * hs) * (0.8 + 0.32 * g) * (0.88 + 0.24 * grain);
+      r = 176 * k; gg = 168 * k; b = 150 * k;
+      // a warm or a grey cast per block
+      const tint = (hs - 0.5) * 0.12; r *= 1 + tint; b *= 1 - tint;
+      // rain streaks: dark vertical runs, strongest just under each joint
+      const streak = sm(0.55, 0.9, tn(u * 3, v * 0.25, 9, seed + 30)) * (0.35 + 0.65 * sm(0.0, 0.6, fv)) * 0.32;
+      r *= 1 - streak; gg *= 1 - streak; b *= 1 - streak * 0.9;
+      // lichen and moss, mostly on the upper edge of each block
+      const lich = sm(0.62, 0.82, fb(u, v, 7, seed + 20)) * (0.25 + 0.75 * sm(0.4, 0.0, fv)) * 0.8;
+      r += (96 - r) * lich; gg += (112 - gg) * lich; b += (70 - b) * lich;
+      const mortar = 1 - m; r = r * (1 - mortar * 0.38); gg = gg * (1 - mortar * 0.38); b = b * (1 - mortar * 0.34);
+      h = m * 0.7 + 0.18 * g2 + 0.12 * grain + 0.05 * hs - 0.2 * (1 - sm(0.0, 0.06, e));
     } else {
       const vo = vor(u, v, 6, seed), edge = vo[1] - vo[0], cr = 1 - sm(0.0, 0.09, edge), plate = 0.8 + 0.35 * vo[2], strata = 0.5 + 0.5 * Math.sin(v * 38 + g * 6);
       const k = (0.62 + 0.55 * g) * plate * (0.92 + 0.14 * strata) * (1 - cr * 0.42);

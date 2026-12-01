@@ -57,7 +57,6 @@ export function makeRadio(game) {
       if (!R.has) return;
       ms = ms || Math.max(2600, 1300 + text.length * 55);
       if (game.audio && game.audio.radio) game.audio.radio();
-      if (game.ui && game.ui.say) game.ui.say(text, ms, 'Overwatch');
       if (el) { txt.textContent = text; el.classList.add('talk'); showT = ms / 1000 + 0.4; }
       try {
         pickVoice(); const vol = Math.max(0, Math.min(1, Number(Settings.get('vol', 0.55)) / 0.55));

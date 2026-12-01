@@ -78,9 +78,13 @@ export default {
   // ---- 4. YOUR OWN 3D MODEL (optional) ------------------------------------------------------------------------
   // Put a .glb in  public/models/  and type its file name here. If the file is missing or broken the built-in wolf above is used.
   // Every option (facing, size, animation names ...) is explained in  src/game/creatures/README.md ; preview a file at  /lab
- model: {
-    file: 'fantasy_wolf_animation.glb',
+  // "Grey Wolf Rebuilt" by kenchoo, from "Grey Wolf" by Xfdfgd (Sketchfab, CC-BY 4.0), via github.com/miskibin/warbell - see public/models/README.txt
+  model: {
+    file: 'wolf_grey.glb',
     fit: 'height',
-    scale: 2.3,
+    size: 1.15,          // ~0.95 m at the head after the per-wolf size; nose-to-tail then matches the built-in hit spheres
+    facing: '+x',
+    anim: { idle: 'Idle', walk: 'Walk', run: ['Run', 'Trot'], attack: 'Attack' },
+    walkSpeed: 1.7, runSpeed: 9.0,
   },
 };

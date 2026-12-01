@@ -29,3 +29,8 @@ zombie.glb — "Male City Zombie" by Rikindle3D, CC0 1.0 (public domain).
   https://opengameart.org/content/male-city-zombie-ready-for-use-in-game-engines
   GLB conversion with the 11 animation clips merged taken from github.com/bumbeishvili/green-diamond (assets/models/zombies/zombie_city_male.glb);
   textures re-encoded to WebP and animations resampled here.
+
+wolf_grey.glb — "Grey Wolf Rebuilt" by kenchoo (https://sketchfab.com/3d-models/grey-wolf-rebuilt-c0fd1738fa31413b906e2914f5a332b9),
+  based on "Grey Wolf" by Xfdfgd (https://sketchfab.com/3d-models/grey-wolf-6a9f281a9fb344f3a7b8bcab3c6f4c9a). Licensed CC BY 4.0
+  (https://creativecommons.org/licenses/by/4.0/). Animated GLB taken from github.com/miskibin/warbell (assets/animals/wolf.glb);
+  textures resized to 1024 px WebP and animations resampled here.
