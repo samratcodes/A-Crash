@@ -91,6 +91,8 @@ export function makeRadio(game) {
       if (zombies) for (const w of zombies) { if (w.dead || !(w.vis > 0.5)) continue; const d = Math.hypot(w.x - px, w.z - pz); if (d < 40) danger = Math.max(danger, 1 - d / 40); if (d < 22 && d < zd) { zd = d; zn = w; } }
       R.threat += (danger - R.threat) * 0.35;
       if (!R.has || cool > 0 || (game.cine)) return;
+      const hp = game.health ? game.health.hp : 100;
+      if (hp > 0 && hp < 35 && t - (seen.get('hp') || -1e9) > 75 && !game.dead) { seen.set('hp', t); R.say(pick(['You are hurt, Captain. Get somewhere safe and patch up. B for a bandage, M for a medkit.', 'Your vitals are dropping. Bandage up, now.', 'Captain, you are bleeding. Fall back and use a medkit.'])); return; }
       if (hunt) {
         seen.set(hunt.pack || hunt, t); const d = dirOf(hunt.x, hunt.z);
         let line = hunt.kind === 'wolf' && pack > 1 ? pick(RLINES.pack)(NAMES[hunt.kind], d) : pick(RLINES.hunt)(NAMES[hunt.kind], d);

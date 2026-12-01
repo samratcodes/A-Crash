@@ -230,7 +230,7 @@ async function boot() {
     combat.pushCd = 1.6; combat.slowT = Math.max(combat.slowT, 1.1); game.shakeT = Math.max(game.shakeT || 0, 0.3); audio.thud(1); ui.toast('Pushed back — shoot!');
   }
   const game = { pool, grid, groundH, structures, sites, renderer, scene, camera, sky, terrain, water, world, fields, grass, place, fauna, player, audio, animals, dinos, volcano, dinoWorld, ruins, pos: player.pos, dead: false, dimension: 0, mode: selMode };
-  window.__game = game; game.customStatus = CUSTOM_STATUS; game.sites = sites;
+  window.__game = game; game.customStatus = CUSTOM_STATUS; game.sites = sites; game.structures = structures;
   const vehicles = makeVehicles(scene, { pool, structures, grid, audio, camera, player, animals: creatures, game }); game.vehicles = vehicles; vehicles.onCoins = (n, why) => game.shop && game.shop.add(n, why);
   const ui = new UI(game); game.ui = ui; const radio = makeRadio(game); game.radio = radio; game.audio = audio; game.shove = shove; game.combat = combat;
   // a hit shows the animal's health above it for a few seconds; a head hit slows time for a beat and calls it

@@ -82,7 +82,7 @@ export function makeStory(game, ctx) {
   const st = { stage: 0, compass: false, got: [0, 0, 0, 0, 0], put: [0, 0, 0, 0, 0], frag: [0, 0, 0], pages: [], cell: 0, chip: 0, tool: 0, fuel: 0, templeSeen: false, bossDead: false, repaired: false, t: 0, deaths: 0, intro: false, vars: {} };
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s.stage === 'number') Object.assign(st, s); } catch (e) { /* storage unavailable */ } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } }
-  load(); S.st = st; S.save = save; S.gate = () => gate;
+  load(); S.st = st; S.save = save; S.gate = () => gate; S.getThings = () => things; S.getSlots = () => slots; S.ruins = ruins;
   const hint = new Set(); const once = (k, fn) => { if (hint.has(k)) return; hint.add(k); fn(); };
 
   // ------------------------------------------------------------------ locations
