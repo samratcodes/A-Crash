@@ -4,6 +4,7 @@
 import * as THREE from 'three';
 import { FX } from './fx.js';
 import { buildPlane } from './plane_model.js';
+import { maydayCall } from './radio.js';
 
 const V3 = THREE.Vector3;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
@@ -98,6 +99,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     S = { t: 0, plane, smoke, fire, debris, tailOff: null, shake: 0, exploded: false, small: false, cut: false, look: new V3(), nextRoar: 0, nextScr: 0, spt: 0, sputT: [3.2, 5.6, 7.3, 9.1], hint, fading: false, wreck, lightFire, lightBoom, done: false, onDone, dbMats, C, D, N, camA, camB, startLoc, flash: 0, finished: false };
     const skip = (e) => { if (e.type === 'keydown' && e.code !== 'Space' && e.code !== 'Enter') return; if (e.type === 'keydown') e.preventDefault(); finish(); };
     S.skip = skip; window.addEventListener('keydown', skip, true); window.addEventListener('mousedown', skip, true);
+    S.radio = maydayCall(game);                 // the cockpit's last call, over the approach
     S.look.copy(P(S0)); S.look.y = gC + 190;
     S.gOf = gOf; S.P = P; S.V0 = V0; S.S0 = S0; S.STD = STD; S.ACC = ACC; S.T_TD = T_TD; S.T_SL = T_SL; S.T_STOP = T_STOP; S.T_CUT = T_CUT; S.T_EXP = T_EXP; S.T_FADE = T_FADE; S.T_END = T_END; S.gC = gC;
     audio.alarm && audio.alarm();
@@ -254,6 +256,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
   }
 
   function finish() {
+    if (S && S.radio) { S.radio(); S.radio = null; }
     if (!S || S.finished) return; S.finished = true;
     window.removeEventListener('keydown', S.skip, true); window.removeEventListener('mousedown', S.skip, true);
     const f = $('fade'); if (f) f.classList.add('on');
