@@ -62,13 +62,14 @@ export function makeRadio(game) {
         pickVoice(); const vol = Math.max(0, Math.min(1, Number(Settings.get('vol', 0.55)) / 0.55));
         if (synth && vol > 0) { synth.cancel(); const u = new SpeechSynthesisUtterance(text); if (voice) { u.voice = voice; u.lang = voice.lang; } u.rate = 1.04; u.pitch = 0.92; u.volume = Math.min(1, vol * 0.75); setTimeout(() => synth.speak(u), 260); }
       } catch (e) { /* speech not available */ }
-      cool = 20;
+      cool = ms / 1000 + 2;   // never talk over itself; repeats are stopped per animal / per pack (45 s) and for walkers (90 s)
     },
     /** the player now carries the radio; first = play the hello from Overwatch */
     give(first) {
       R.has = true; if (el) el.classList.add('on');
       if (first && !greeted) { greeted = true; setTimeout(() => R.say('Captain, this is Overwatch. We have drones over you. We will call it if anything gets close.', 5200), 600); }
     },
+    _dbg() { return { cool: +cool.toFixed(1), t: +t.toFixed(1), scanT: +scanT.toFixed(2), threat: +R.threat.toFixed(2), has: R.has }; },
     reset() { R.has = false; greeted = false; pushTold = false; seen.clear(); if (el) el.classList.remove('on', 'talk'); },
     /** threat: 0..1, how much danger is on the player right now (ducks the music) */
     threat: 0,

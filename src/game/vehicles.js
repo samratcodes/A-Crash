@@ -828,6 +828,6 @@ export function makeVehicles(scene, ctx) {
   out.knock = (ax, az, k) => { const v = out.current; if (!v) return; const dx = v.p.x - ax, dz = v.p.z - az, d = Math.hypot(dx, dz) || 1; v.v.x += dx / d * k; v.v.z += dz / d * k; v.v.y += 1.2; v.w.y += (Math.random() - 0.5) * 1.5; shake = Math.max(shake, 1.0); };
   out.shake = (k) => { shake = Math.max(shake, k); };
   out.debug = () => list.map((v) => ({ kind: v.kind, x: +v.p.x.toFixed(1), y: +v.p.y.toFixed(2), z: +v.p.z.toFixed(1), speed: +v.speed.toFixed(2), sleep: v.sleep, up: +v.up.y.toFixed(2), contacts: v.contacts, rpm: +v.rpm.toFixed(2) }));
-  out.enter = enter; out.exit = exit; out.nearest = nearestVehicle; out.reset = reset;
+  out.enter = enter; out.exit = exit; out.nearest = nearestVehicle; out.reset = reset; out._handleEvents = handleEvents;
   return out;
 }

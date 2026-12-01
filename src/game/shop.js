@@ -32,7 +32,7 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
     get coins() { return S.coins; },
     add(n, why) {
       if (!n) return; const first = !S.coinTip; S.coins += n; paint();
-      if (first) { S.coinTip = 1; setTimeout(() => { if (game.radio && game.radio.has) game.radio.say('Nice work, Captain. We are crediting you for every threat you take down. Press U and we will drone you supplies.', 6000); else ui.toast('Coins! Press U to buy supplies from an Overwatch drone.', 4200); }, 1800); }
+      if (first) { S.coinTip = 1; setTimeout(() => { if (game.radio && game.radio.has) game.radio.say('Nice work, Captain. Every threat you take down and every stunt earns you credit with us. Press U and we will drone you supplies.', 6000); else ui.toast('Coins! Press U to buy supplies from an Overwatch drone.', 4200); }, 1800); }
       if (pop) { shown = popT > 0 ? shown + n : n; pop.textContent = '+' + shown + (why ? '  ' + why : ''); pop.classList.remove('on'); void pop.offsetWidth; pop.classList.add('on'); popT = 1.6; }
       if (audio.coin) audio.coin();
     },
