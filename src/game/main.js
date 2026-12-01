@@ -1,7 +1,7 @@
 import { makeRadio } from './radio.js';
 import { makeShop, KILL_COINS } from './shop.js';
 import * as THREE from 'three';
-import { installFog, U } from './shaderlib.js';
+import { installFog, installGrade, U } from './shaderlib.js';
 import { generateWorld, world, groundH, HALF, CELL, W, MAIN } from './world.js';
 import { makeTerrainArrays, makeMacroTexture, makeWaterNormals, makeBarks, makeFoliage, makeBuildingTex, TEX } from './textures.js';
 import { makeWorldTextures, makeTerrainMaterial, Terrain } from './terrain.js';
@@ -150,7 +150,7 @@ if (params.has('auto') || params.has('start')) {
 
 // ------------------------------------------------------------------ boot
 async function boot() {
-  installFog();
+  installFog(); installGrade();
   const canvas = $('view');
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' });
   let userPR = Math.min(window.devicePixelRatio || 1, parseFloat(params.get('pr') || Q.pr)), autoScale = 1;

@@ -25,7 +25,7 @@ void main(){
   if (uFlow > 0.5) { float ch = 0.16 + 0.1 * sin(vUv.y * 40.0 + n * 5.0); crust = max(smoothstep(0.02, 0.09, cr) * smoothstep(0.0, 0.25, side - ch * 0.4), smoothstep(ch, ch + 0.25, side)); }   // a narrow, wandering open channel; crust plates float in it and cover the rest
   vec3 hot = mix(vec3(1.5, 0.3, 0.04), vec3(2.6, 0.95, 0.16), smoothstep(0.0, 0.02, 0.04 - cr) + 0.25 * n);
   vec3 dark = vec3(0.045, 0.03, 0.026) * (0.5 + 1.1 * n);         // basalt crust: near-black with a little warmth
-  vec3 col = mix(hot, dark, crust * (0.6 + 0.4 * uFlow * smoothstep(0.55, 1.0, vUv.y)));
+  vec3 col = mix(hot, dark, crust * (uFlow > 0.5 ? 0.97 : 0.62));
   col += vec3(0.9, 0.22, 0.03) * (1.0 - crust) * 0.0 + vec3(0.35, 0.08, 0.01) * smoothstep(0.2, 0.0, cr) * crust;   // glow bleeding through thin crust
   col *= uGlow * (0.8 + 0.2 * sin(uTime * 1.3 + n * 9.0));
   float a = 1.0;

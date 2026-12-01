@@ -19,6 +19,25 @@ export const U = {
   uVolc: { value: [new THREE.Vector4(0, 0, 1, 1), new THREE.Vector4(0, 0, 1, 1)] },   // volcano vents: x, z, base radius, rim radius
 };
 
+// Film-style colour grade applied right after the tone mapping, inside every material (no extra render pass):
+// a gentle S-curve for contrast, cool shadows / warm highlights and slightly richer colour, the look of a modern open-world game.
+export function installGrade() {
+  if (THREE.ShaderChunk.__graded) return; THREE.ShaderChunk.__graded = true;
+  THREE.ShaderChunk.tonemapping_fragment = `
+#if defined( TONE_MAPPING )
+  gl_FragColor.rgb = toneMapping( gl_FragColor.rgb );
+  {
+    vec3 c = clamp(gl_FragColor.rgb, 0.0, 1.0);
+    float l = dot(c, vec3(0.2126, 0.7152, 0.0722));
+    c = mix(vec3(l), c, 1.1);                                              // a little more colour
+    c = mix(c, c * c * (3.0 - 2.0 * c), 0.22);                             // soft S-curve: deeper shadows, brighter mids
+    c += vec3(-0.008, 0.0, 0.014) * (1.0 - smoothstep(0.0, 0.45, l));      // cool shadows
+    c += vec3(0.016, 0.008, -0.012) * smoothstep(0.45, 1.0, l);            // warm highlights
+    gl_FragColor.rgb = clamp(c, 0.0, 1.0);
+  }
+#endif
+`;
+}
 export function installFog() {
   THREE.ShaderChunk.fog_pars_vertex = /* glsl */`
 #ifdef USE_FOG
