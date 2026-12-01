@@ -121,7 +121,7 @@ export const SOUNDS = {
   music: 'calm.mp3',          // AMBIENT only: your own ambient music track (a seamless loop); empty = the built-in soft pad
 };
 // default loudness of each loop before your own `vol` (files are usually much louder than the built-in noise beds)
-const LOOP_BASE = { music: 0.5, rain: 0.6, wind: 0.5, lake: 0.5, fire: 0.6, crickets: 0.35, volcano: 0.8, lava: 0.4, dimension: 0.4, helicopter: 0.6, engine_car: 0.5, engine_bike: 0.5, engine_truck: 0.5, tyre: 0.4, rumble: 0.5, horror: 0.5 };
+const LOOP_BASE = { music: 0.2, rain: 0.6, wind: 0.5, lake: 0.5, fire: 0.6, crickets: 0.35, volcano: 0.8, lava: 0.4, dimension: 0.4, helicopter: 0.6, engine_car: 0.5, engine_bike: 0.5, engine_truck: 0.5, tyre: 0.4, rumble: 0.5, horror: 0.5 };
 // pitch range of the loops whose pitch follows revs
 const LOOP_RATE = { engine_car: [0.6, 1.8], engine_bike: [0.6, 1.8], engine_truck: [0.6, 1.8], helicopter: [0.85, 1.2] };
 // chord voices (Hz) of the ambient pad: Cmaj7, Am9, Fmaj7, G6

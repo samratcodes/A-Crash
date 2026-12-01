@@ -24,3 +24,8 @@ Guide: src/game/custom/README.md
 
 The sample_car / sample_bike / sample_truck / sample_bird / sample_rock / sample_tuft .glb files are tiny test models.
 Try one: in src/game/custom/vehicles.js set the car's   file: 'sample_car.glb'   and drive it. You can delete these files whenever you like.
+
+zombie.glb — "Male City Zombie" by Rikindle3D, CC0 1.0 (public domain).
+  https://opengameart.org/content/male-city-zombie-ready-for-use-in-game-engines
+  GLB conversion with the 11 animation clips merged taken from github.com/bumbeishvili/green-diamond (assets/models/zombies/zombie_city_male.glb);
+  textures re-encoded to WebP and animations resampled here.

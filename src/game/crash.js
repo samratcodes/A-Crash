@@ -84,7 +84,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     camA.y = groundH(camA.x, camA.z) + 4.5; camB.y = groundH(camB.x, camB.z) + 1.9;
     const plane = buildPlane(); scene.add(plane.root);
     const smoke = new Cloud(scene, 1500, false), fire = new Cloud(scene, 900, true);
-    const wreck = scene.getObjectByName('plane'); if (wreck) wreck.visible = false;
+    const wreck = scene.getObjectByName('plane'); if (wreck) { wreck.visible = false; wreck.userData.hide = true; }
     const debris = [];
     const dbMats = [new THREE.MeshStandardMaterial({ color: 0xc9ced2, roughness: 0.55, metalness: 0.4 }), new THREE.MeshStandardMaterial({ color: 0x8f969c, roughness: 0.6, metalness: 0.4 }), new THREE.MeshStandardMaterial({ color: 0x1b1d1f, roughness: 0.9 }), new THREE.MeshStandardMaterial({ color: 0xd2501c, roughness: 0.6 })];
     const lightFire = pool.add(0xff8a3c, 110, 1.4, plane.root, 10.4, 1.2, 3), lightBoom = pool.add(0xff9a48, 260, 1.15, null, C.x, gC + 8, C.z);
@@ -99,7 +99,6 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     S = { t: 0, plane, smoke, fire, debris, tailOff: null, shake: 0, exploded: false, small: false, cut: false, look: new V3(), nextRoar: 0, nextScr: 0, spt: 0, sputT: [3.2, 5.6, 7.3, 9.1], hint, fading: false, wreck, lightFire, lightBoom, done: false, onDone, dbMats, C, D, N, camA, camB, startLoc, flash: 0, finished: false };
     const skip = (e) => { if (e.type === 'keydown' && e.code !== 'Space' && e.code !== 'Enter') return; if (e.type === 'keydown') e.preventDefault(); finish(); };
     S.skip = skip; window.addEventListener('keydown', skip, true); window.addEventListener('mousedown', skip, true);
-    S.radio = maydayCall(game);                 // the cockpit's last call, over the approach
     S.look.copy(P(S0)); S.look.y = gC + 190;
     S.gOf = gOf; S.P = P; S.V0 = V0; S.S0 = S0; S.STD = STD; S.ACC = ACC; S.T_TD = T_TD; S.T_SL = T_SL; S.T_STOP = T_STOP; S.T_CUT = T_CUT; S.T_EXP = T_EXP; S.T_FADE = T_FADE; S.T_END = T_END; S.gC = gC;
     audio.alarm && audio.alarm();
@@ -204,7 +203,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, sp = rr(24, 48); smoke.emit(ex + Math.cos(a) * 3, ey, ez + Math.sin(a) * 3, Math.cos(a) * sp, rr(0, 3), Math.sin(a) * sp, { life: rr(2, 3.6), s0: 5, s1: 24, a: 0.6, drag: 2.0, grav: 0, c0: [0.5, 0.42, 0.3], c1: [0.46, 0.41, 0.34] }); }
       spawnDebris(36, ex, ey, ez, 0, 0, 32, 30);
       audio.explosion && audio.explosion(1.5, 0); audio.thud && audio.thud(1.4); S.nextRoar = 1e9;
-      if (S.wreck) S.wreck.visible = true;
+      if (S.wreck) { S.wreck.userData.hide = false; S.wreck.visible = true; }
     }
     if (S.exploded) {
       const te = t - S.T_EXP, lvl = Math.max(0, 1 - te / 7);
@@ -267,7 +266,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     for (const d of S.debris) { scene.remove(d.m); d.m.geometry.dispose(); }
     S.dbMats.forEach((m) => m.dispose());
     pool.remove(S.lightFire); pool.remove(S.lightBoom);
-    if (S.wreck) S.wreck.visible = true;
+    if (S.wreck) { S.wreck.userData.hide = false; S.wreck.visible = true; }
     document.body.classList.remove('cine'); { const b = $('bars'); b && b.classList.remove('on'); }
     player.cine = false; game.cine = false;
     const od = S.onDone; S = null; out.active = false;

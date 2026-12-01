@@ -6,7 +6,7 @@ export function makeOut() {
     items: [], loot: [], slots: {}, sites: [],
     update(t, st) {
       for (const s of this.sites) {
-        const d = Math.hypot(st.x - s.x, st.z - s.z), v = d < 520;
+        const d = Math.hypot(st.x - s.x, st.z - s.z), v = d < 520 && !s.g.userData.hide;
         if (s.g.visible !== v) s.g.visible = v;
         if (v && d < 260) for (const f of s.tick) f(t, st.night, d);
       }
