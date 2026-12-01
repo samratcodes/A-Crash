@@ -507,6 +507,7 @@ async function boot() {
     U.uTime.value += sdt; setPlayerTime(U.uTime.value);
     const psdt = game.dead ? 0 : sdt;
     player.update(psdt);
+    if (psdt > 0 && !player.seated && player._collideCreatures) player._collideCreatures(player.pos);   // an animal that walks into you stops at your body too
     if (game.cine) game.crash.update(sdt);
     vehicles.update(psdt, U.uTime.value, envV);        // after the player so a driven camera is final before the sky, water and terrain follow it
     heli.update(psdt, U.uTime.value);
