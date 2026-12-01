@@ -395,7 +395,7 @@ async function boot() {
   function openMap() { if (state !== 'playing') return; state = 'map'; player.active = false; player.keys.clear(); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; ui.toggleMap(true); }
   function openJournal() { if (state !== 'playing') return; state = 'map'; player.active = false; player.keys.clear(); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; story.renderJournal(); $('journal').classList.remove('hidden'); }
   function openShop() { if (state !== 'playing' || game.dead) return; state = 'map'; player.active = false; player.keys.clear(); weapons.setTrigger(false); weapons.setAim(false); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; shop.open(); }
-  game.openShop = openShop;
+  game.openShop = openShop; game.resume = () => resume();
   function openBag() { if (state !== 'playing' || game.dead) return; state = 'map'; player.active = false; player.keys.clear(); weapons.setTrigger(false); weapons.setAim(false); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; bag.open(); }
   bag.onClose(() => { if (state === 'map') resume(); });
   game.closeOverlay = resume; game.openBag = openBag;

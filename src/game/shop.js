@@ -50,8 +50,8 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
     if (audio.radio) audio.radio(); if (audio.pickup) audio.pickup();
     ui.toast('Overwatch drone drop: ' + it.name, 2200);
   });
-  const x = $('shopClose'); if (x) x.addEventListener('click', () => out.close());
-  if (pill) pill.addEventListener('click', () => out.toggle());
+  const x = $('shopClose'); if (x) x.addEventListener('click', () => { if (game.resume) game.resume(); else out.close(); });
+  if (pill) pill.addEventListener('click', () => { if (out.isOpen) { if (game.resume) game.resume(); else out.close(); } else if (game.openShop) game.openShop(); else out.open(); });
   paint();
   return out;
 }
