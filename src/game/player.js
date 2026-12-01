@@ -165,8 +165,8 @@ export class Player {
   _collideTrees(p, feetY) { this.grid.resolve(p, RADIUS, feetY); this._collideCreatures(p); }
   /** living animals and dinosaurs are solid: each is treated as a short row of circles along its body, and the player is pushed out of them */
   _collideCreatures(p) {
-    const L = this.creatures; if (!L) return;
-    for (const a of L) {
+    const LL = this.creatures; if (!LL) return;
+    for (const L of LL) for (const a of L) {
       if (a.dead || a.dormant || !a.circ) continue;
       const far = Math.abs(p.x - a.x) + Math.abs(p.z - a.z); if (far > 14) continue;
       const sc = a.scale || 1, r0 = (a.radius || a.cfg.r * sc) * 0.85, hit = a.cfg.hit || [], cx = Math.cos(a.h), cz = Math.sin(a.h);

@@ -206,7 +206,7 @@ async function boot() {
   const animals = makeAnimals(scene, { grid, structures, audio, camera });
   const dinos = makeDinos(scene, { grid, structures, audio, camera, volcano });
   const creatures = { circles: animals.circles.concat(dinos.circles), list: animals.list.concat(dinos.list) };
-  player.creatures = creatures.list;
+  player.creatures = [animals.list, dinos.list];   // the live lists: story guards are added to them after start-up
   // ---- close combat: the moment an animal winds up to strike, time slows (once every few seconds) and Q shoves it back, which breaks the
   // attack and leaves it staggered and open to a shot. Very heavy animals (elephant, the big dinosaurs) cannot be shoved.
   const combat = { slowT: 0, slowCd: 0, pushCd: 0, scale: 1, target: null };
@@ -216,7 +216,7 @@ async function boot() {
   function shove() {
     if (game.dead || game.cine || player.seated || combat.pushCd > 0) return;
     let best = null, bd = 1e9;
-    for (const a of creatures.list) { if (a.dead || a.dormant || !a.push) continue; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < bd && facing(a, 4.6 + (a.radius || 0), 0.25)) { bd = d; best = a; } }
+    for (const a of (dimension.dim ? dinos.list : animals.list)) { if (a.dead || a.dormant || !a.push) continue; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < bd && facing(a, 4.6 + (a.radius || 0), 0.25)) { bd = d; best = a; } }
     combat.pushCd = 0.9;
     if (!best) { ui.toast('Nothing close enough to push'); return; }
     if ((best.mass || 1) > 5) { ui.toast('Too heavy to push — move!'); return; }
