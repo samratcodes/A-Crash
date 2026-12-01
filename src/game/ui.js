@@ -65,6 +65,13 @@ export function buildMapImage() {
     }
   }
   ctx.putImageData(img, 0, 0);
+  // roads
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  for (const [col, lw] of [['rgba(40,28,16,0.75)', 3.4], ['rgba(226,200,150,0.95)', 1.7]]) {
+    ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath();
+    for (const r of world.roads || []) r.forEach(([x, z], i) => { const px = (x + world.HALF) / world.CELL, pz = (z + world.HALF) / world.CELL; if (i) ctx.lineTo(px, pz); else ctx.moveTo(px, pz); });
+    ctx.stroke();
+  }
   return cv;
 }
 

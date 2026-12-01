@@ -24,6 +24,8 @@ export const world = {
   clearZones: [],                    // {x,z,r} where vegetation is cleared
   extras: [],                        // extra ruins / buildings {id,kind,name,dim,x,z,y,yaw,R}
   paths: [],                         // polylines
+  roads: [],                         // dirt roads between the story's places: polylines [[x, z], ...] (drawn on the ground and on the map)
+  roadMask: null,                    // Uint8Array(W * W): how much of each cell is road (0..255)
   volcanoes: [],                     // {x,z,Rb,Rr,Rl,rimH,b0,lavaY,flows:[[x,z]...]}
   dino: {},                          // dinosaur island landmarks
 };
@@ -157,8 +159,9 @@ export function sampleH(x, z) {
   return a + (b - a) * tx + (c - a) * tz + (a - b - c + d) * tx * tz;
 }
 
-function poiFlatness(x, z) {   // 0 near plateaus (suppress micro detail), 1 elsewhere
+function poiFlatness(x, z) {   // 0 near plateaus and on roads (suppress micro detail), 1 elsewhere
   let m = 1;
+  if (world.roadMask) { const i = clamp(Math.round((x + HALF) / CELL), 0, W - 1), j = clamp(Math.round((z + HALF) / CELL), 0, W - 1); m = 1 - world.roadMask[j * W + i] / 255; if (m <= 0) return 0; }
   for (const c of world.clearZones) {
     if (!c.flat) continue;
     const d = Math.hypot(x - c.x, z - c.z);
@@ -508,6 +511,15 @@ export async function generateWorld(progress = () => { }) {
     if (!best) best = { x: J.x + 56, z: J.z, };
     world.pois.jungleDeep = best; world.groves = [{ x: best.x, z: best.z, r: 46, hole: 2.4 }];
   }
+  // ---- roads: a dirt track from each place the story sends you to the next, so the vehicles have somewhere to drive.
+  // Each leg is routed over the heightmap (cheapest climb, never through water, a lake or a volcano, and happy to share a track that is
+  // already there), then smoothed, cut gently into the ground and painted into the control map.
+  buildRoads(hm, [
+    [PL.plane, tp], [tp, cabin], [cabin, lh], [lh, cv], [cv, PL.graves], [PL.graves, PL.colossus], [PL.colossus, PL.colonnade], [PL.colonnade, PL.jungle], [PL.jungle, tp], [tp, PL.mine], [PL.mine, PL.radio], [PL.radio, cabin],
+    [world.dino.portal, world.planD.lab], [world.planD.lab, world.planD.pod], [world.planD.pod, world.planD.tarpit], [world.planD.tarpit, world.dino.nests], [world.dino.nests, world.dino.portal],
+  ].filter((l) => l[0] && l[1]));
+  progress(0.53, 'Cutting roads'); await yieldUI();
+
   // paths (cabin door -> campfire -> pier)
   const doorX = cabin.x + Math.cos(toLake) * 6, doorZ = cabin.z + Math.sin(toLake) * 6;
   world.paths = [
@@ -571,9 +583,76 @@ export async function generateWorld(progress = () => { }) {
       }
     }
   }
+  // roads: bare earth down the middle, no grass, flowers or forest on them, and the trees kept back from the verge
+  if (world.roadMask) for (let k = 0; k < W * W; k++) {
+    const m = world.roadMask[k]; if (!m) continue;
+    const v = m / 255, id = k * 4, core = smoothstep(0.35, 0.8, v);
+    if (core * 255 > ctrl[id + 2]) ctrl[id + 2] = core * 255;
+    ctrl[id] *= 1 - smoothstep(0.02, 0.3, v); ctrl[id + 1] *= 1 - core * 0.97; ctrl[id + 3] *= 1 - core;
+  }
   world.dirtyCtrl = true;
   progress(0.75, 'World ready');
   return world;
 }
 const sm01 = (t) => clamp((t - 0.25) / 0.5, 0, 1);
+
+function buildRoads(hm, legs) {
+  const G = 8, N = Math.floor(S / G), at = (i) => i * G - HALF + G / 2, hAt = new Float32Array(N * N), ok = new Uint8Array(N * N), used = new Uint8Array(N * N);
+  for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
+    const x = at(i), z = at(j), h = sampleH(x, z), k = j * N + i; hAt[k] = h; let good = h > 1.8;
+    if (good) for (const lk of world.lakes) if (Math.hypot(x - lk.x, z - lk.z) < lk.R * 1.6 && h < lk.L + 0.9) { good = false; break; }
+    if (good) for (const v of world.volcanoes) if (Math.hypot(x - v.x, z - v.z) < v.Rb * 0.84) { good = false; break; }
+    ok[k] = good ? 1 : 0;
+  }
+  const cell = (p) => { const i = clamp(Math.floor((p.x + HALF) / G), 1, N - 2), j = clamp(Math.floor((p.z + HALF) / G), 1, N - 2); return j * N + i; };
+  const nearestOk = (k0) => { if (ok[k0]) return k0; const i0 = k0 % N, j0 = (k0 / N) | 0; for (let r = 1; r < 9; r++) for (let dj = -r; dj <= r; dj++) for (let di = -r; di <= r; di++) { const i = i0 + di, j = j0 + dj; if (i < 1 || j < 1 || i >= N - 1 || j >= N - 1) continue; if (ok[j * N + i]) return j * N + i; } return -1; };
+  const DIRS = [[1, 0, 1], [-1, 0, 1], [0, 1, 1], [0, -1, 1], [1, 1, 1.4142], [1, -1, 1.4142], [-1, 1, 1.4142], [-1, -1, 1.4142]];
+  const gCost = new Float32Array(N * N), from = new Int32Array(N * N), closed = new Uint8Array(N * N);
+  function route(a, b) {
+    gCost.fill(Infinity); closed.fill(0); from.fill(-1);
+    const heap = [], bi = b % N, bj = (b / N) | 0, hx = (k) => { const dx = Math.abs(k % N - bi), dz = Math.abs(((k / N) | 0) - bj); return (Math.max(dx, dz) + 0.4142 * Math.min(dx, dz)) * G * 0.4; };
+    const push = (k, f) => { heap.push([f, k]); let c = heap.length - 1; while (c > 0) { const p = (c - 1) >> 1; if (heap[p][0] <= heap[c][0]) break; [heap[p], heap[c]] = [heap[c], heap[p]]; c = p; } };
+    const pop = () => { const top = heap[0], last = heap.pop(); if (heap.length) { heap[0] = last; let c = 0; for (;;) { const l = c * 2 + 1, r = l + 1; let m = c; if (l < heap.length && heap[l][0] < heap[m][0]) m = l; if (r < heap.length && heap[r][0] < heap[m][0]) m = r; if (m === c) break; [heap[m], heap[c]] = [heap[c], heap[m]]; c = m; } } return top; };
+    gCost[a] = 0; push(a, hx(a));
+    while (heap.length) {
+      const [, k] = pop(); if (closed[k]) continue; closed[k] = 1; if (k === b) break;
+      const i = k % N, j = (k / N) | 0;
+      for (const [di, dj, w] of DIRS) {
+        const ni = i + di, nj = j + dj; if (ni < 1 || nj < 1 || ni >= N - 1 || nj >= N - 1) continue;
+        const n = nj * N + ni; if (closed[n] || !ok[n]) continue;
+        const d = w * G, sl = Math.abs(hAt[n] - hAt[k]) / d; if (sl > 0.7) continue;
+        const c = gCost[k] + d * (1 + 12 * sl + 240 * sl * sl) * (used[n] ? 0.4 : 1);
+        if (c < gCost[n]) { gCost[n] = c; from[n] = k; push(n, c + hx(n)); }
+      }
+    }
+    if (from[b] < 0 && a !== b) return null;
+    const out = []; for (let k = b; k >= 0; k = from[k]) { out.push(k); if (k === a) break; } return out.reverse();
+  }
+  const rw = new Float32Array(W * W), rh = new Float32Array(W * W);
+  const plateau = (x, z) => { for (const c of world.clearZones) if (c.flat && Math.hypot(x - c.x, z - c.z) < c.flat + 6) return true; return false; };
+  world.roads = [];
+  for (const [A, B] of legs) {
+    const a = nearestOk(cell(A)), b = nearestOk(cell(B)); if (a < 0 || b < 0 || a === b) continue;
+    const ks = route(a, b); if (!ks || ks.length < 2) continue;
+    for (const k of ks) used[k] = 1;
+    let pts = [[A.x, A.z], ...ks.slice(1, -1).map((k) => [at(k % N), at((k / N) | 0)]), [B.x, B.z]];
+    for (let it = 0; it < 3; it++) { const q = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const p0 = pts[i], p1 = pts[i + 1]; q.push([p0[0] * 0.75 + p1[0] * 0.25, p0[1] * 0.75 + p1[1] * 0.25], [p0[0] * 0.25 + p1[0] * 0.75, p0[1] * 0.25 + p1[1] * 0.75]); } q.push(pts[pts.length - 1]); pts = q; }
+    // resample every 2 m, smooth the height along the track, then press it into the ground
+    const sm = [[pts[0][0], pts[0][1]]];
+    for (let i = 1; i < pts.length; i++) { let [px, pz] = sm[sm.length - 1]; const [qx, qz] = pts[i]; let d = Math.hypot(qx - px, qz - pz); while (d >= 2) { px += (qx - px) / d * 2; pz += (qz - pz) / d * 2; sm.push([px, pz]); d = Math.hypot(qx - px, qz - pz); } }
+    let hs = sm.map(([x, z]) => sampleH(x, z));
+    for (let it = 0; it < 3; it++) { const o = hs.slice(); for (let i = 0; i < hs.length; i++) { let t = 0, n = 0; for (let d = -5; d <= 5; d++) { const q = i + d; if (q >= 0 && q < hs.length) { t += o[q]; n++; } } hs[i] = t / n; } }
+    for (let i = 0; i < sm.length; i++) {
+      const [x, z] = sm[i], flat = plateau(x, z), ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL);
+      for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) {
+        const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= W || jj >= W) continue;
+        const d = Math.hypot(ii * CELL - HALF - x, jj * CELL - HALF - z), w = 1 - smoothstep(2.6, 7.2, d), id = jj * W + ii;
+        if (w > rw[id]) { rw[id] = w; rh[id] = flat ? hm[id] : hs[i]; }
+      }
+    }
+    world.roads.push(sm.filter((_, i) => i % 3 === 0 || i === sm.length - 1));
+  }
+  world.roadMask = new Uint8Array(W * W);
+  for (let k = 0; k < W * W; k++) if (rw[k] > 0) { if (hm[k] > 0.8) hm[k] += (rh[k] - hm[k]) * rw[k]; world.roadMask[k] = rw[k] * 255; }
+}
 function lerpv(a, b, t) { return a + (b - a) * t; }

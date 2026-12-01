@@ -28,7 +28,7 @@ export async function placeAll(treeMeta, q, progress = () => { }) {
   for (let gz = -HALF + 24; gz < HALF - 24; gz += 5.5) {
     for (let gx = -HALF + 24; gx < HALF - 24; gx += 5.5) {
       const x = gx + (rng() - 0.5) * 3.8, z = gz + (rng() - 0.5) * 3.8;
-      const c = ctrlAt(x, z);
+      const c = ctrlAt(x, z); if (c[2] > 0.45) continue;   // nothing grows or lies on a road
       let p = Math.pow(c[0], 1.1) * 0.95 * dens;
       p = Math.max(p, c[1] * 0.0055);
       let inGrove = false; for (const gv of world.groves) { const gd = Math.hypot(x - gv.x, z - gv.z); if (gd < gv.hole) { p = 0; } else if (gd < gv.r) { inGrove = true; p = Math.max(p, 0.93 * Math.min(1, (gv.r - gd) / (gv.r * 0.4))); } }
@@ -64,7 +64,7 @@ export async function placeAll(treeMeta, q, progress = () => { }) {
     const x = gx + (rng() - 0.5) * 6, z = gz + (rng() - 0.5) * 6;
     const h = groundH(x, z);
     if (h < -0.5 || inClear(x, z, 2)) continue;
-    const c = ctrlAt(x, z);
+    const c = ctrlAt(x, z); if (c[2] > 0.45) continue;   // nothing grows or lies on a road
     let p = 0, s = 0.5 + rng() * 0.9;
     const steep = 1 - normalAt(x, z, 2, nrm)[1];
     // boulders come in loose clusters (rock falls, outcrops) instead of a uniform sprinkle over every slope
@@ -82,7 +82,7 @@ export async function placeAll(treeMeta, q, progress = () => { }) {
   // ---- bushes
   for (let gz = -HALF + 20; gz < HALF - 20; gz += 4.5) for (let gx = -HALF + 20; gx < HALF - 20; gx += 4.5) {
     const x = gx + (rng() - 0.5) * 4, z = gz + (rng() - 0.5) * 4;
-    const c = ctrlAt(x, z);
+    const c = ctrlAt(x, z); if (c[2] > 0.45) continue;   // nothing grows or lies on a road
     const p = (c[0] * 0.2 + c[1] * 0.012) * dens;
     if (rng() > p) continue;
     const h = groundH(x, z);
@@ -93,7 +93,7 @@ export async function placeAll(treeMeta, q, progress = () => { }) {
   // ---- ferns
   for (let gz = -HALF + 20; gz < HALF - 20; gz += 2.6) for (let gx = -HALF + 20; gx < HALF - 20; gx += 2.6) {
     const x = gx + (rng() - 0.5) * 2.6, z = gz + (rng() - 0.5) * 2.6;
-    const c = ctrlAt(x, z);
+    const c = ctrlAt(x, z); if (c[2] > 0.45) continue;   // nothing grows or lies on a road
     const dnF = x > 0;
     if (c[0] < (dnF ? 0.12 : 0.25)) continue;
     const clump = fbm(x * 0.07 + 11, z * 0.07 - 3, 2, 8);
@@ -107,7 +107,7 @@ export async function placeAll(treeMeta, q, progress = () => { }) {
   // ---- logs & stumps
   for (let gz = -HALF + 20; gz < HALF - 20; gz += 17) for (let gx = -HALF + 20; gx < HALF - 20; gx += 17) {
     const x = gx + (rng() - 0.5) * 15, z = gz + (rng() - 0.5) * 15;
-    const c = ctrlAt(x, z);
+    const c = ctrlAt(x, z); if (c[2] > 0.45) continue;   // nothing grows or lies on a road
     if (rng() > c[0] * 0.3) continue;
     const h = groundH(x, z);
     if (h < 3 || nearWater(x, z, h) || inClear(x, z, 3)) continue;

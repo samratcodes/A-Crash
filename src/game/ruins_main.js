@@ -1,4 +1,5 @@
 // Extra ruins, camps and artifacts on Verdant Isle. Each builder gets (kit, extra, out) and works in the site's local frame (+x points toward the cabin).
+import { buildWreck } from './plane_model.js';
 import * as THREE from 'three';
 import { makeOut, begin, end, pillar } from './ruins_common.js';
 import { boxG, cylG, TAU } from './kit.js';
@@ -92,20 +93,18 @@ function graves(kit, e, out) {
 // ------------------------------------------------------------------ Crashed cargo plane (walk in through the broken tail)
 function plane(kit, e, out) {
   const c = begin(kit, e, out), { st, g, tick, H, R, y0 } = c, gh = y0, AX = gh + 2.0, FL = gh + 0.9;
-  st.put('paintD', new THREE.CylinderGeometry(2.2, 2.2, 22, 20, 1, true, Math.PI / 2, Math.PI * 1.5), 0, AX, 0, 0, 0, Math.PI / 2);
-  st.put('paintD', new THREE.SphereGeometry(2.2, 14, 10, 0, TAU, 0, Math.PI / 2).rotateZ(-Math.PI / 2).scale(1.5, 1, 1), 11, AX, 0);                    // nose
-  st.put('glass', boxG(0.1, 0.8, 2.4, 1), 12.4, AX + 0.5, 0, 0, 0, -0.5);
-  st.put('woodDark', boxG(22, 0.14, 3.9, 1.5), 0, FL - 0.07, 0);                                                                                      // cabin floor
+  // the aircraft itself is the same model as the plane in the crash (plane_model.js): its nose points along the site's +x and the open
+  // break behind the wing (x = -11) is the way in. Everything below is what stands inside and around it.
+  { const [wx, wz] = st.W(0, 0), w = buildWreck(); w.position.set(wx, AX, wz); w.rotation.y = Math.PI / 2 - st.phi; g.add(w); }
+  st.put('woodDark', boxG(19.4, 0.14, 3.5, 1.5), -1.3, FL - 0.07, 0); st.put('woodDark', boxG(2.9, 0.14, 2.5, 1.5), 9.8, FL - 0.07, 0);              // cabin floor
   st.floor(-0.5, 0, 10.5, 1.85, FL);
   st.colBox(0, 2.05, 11, 0.2, gh + 5.2); st.colBox(0, -2.05, 11, 0.2, gh + 5.2); st.colBox(12, 0, 1.8, 2.3, gh + 5.2);
   H.slab(st, -16, -10.8, 0, 1.2, gh + 0.05, FL, 'metal', 0.18);
-  // wings, engines
-  st.put('paintD', boxG(4.2, 0.3, 10.5, 2), 0.5, gh + 1.2, 7.8, 0, 0.1, 0.02); st.colBox(0.5, 7.8, 2.1, 5.2, gh + 1.6);
-  st.put('paintD', boxG(4.2, 0.3, 6.0, 2), 0.5, gh + 0.5, -6.3, 0, -0.3, -0.07); st.colBox(0.5, -6.0, 2.1, 3.0, gh + 1.0);
-  for (const [lx, lz] of [[1.2, 6.5], [1.0, 11.4]]) { st.put('rust', cylG(0.55, 0.62, 2.3, 12, 1).rotateZ(Math.PI / 2), lx + 0.6, gh + 1.0, lz); st.colCirc(lx + 0.6, lz, 0.9, gh + 1.6); for (let k = 0; k < 3; k++) st.put('metal', boxG(0.08, 0.2, 2.2, 1), lx + 1.8, gh + 1.0, lz, 0, k * 2.1, 0); }
-  // broken tail section lying beside the wreck
-  st.put('paintD', new THREE.CylinderGeometry(1.0, 1.9, 7, 14, 1, true).rotateZ(Math.PI / 2), -16.5, gh + 1.1, -6, 0.5, 0, 0.12); st.colBox(-16.5, -6, 3.6, 1.6, gh + 2.2, -0.5);
-  st.put('paintD', boxG(0.25, 3.6, 2.6, 1), -19.4, gh + 3.4, -7.3, 0.5, 0, 0.12); st.put('paintD', boxG(2.0, 0.2, 6, 1), -19, gh + 1.4, -7.1, 0.5, 0, 0.1);
+  st.colBox(-17.5, -8.9, 5.6, 2.0, gh + 3.2, 0.45);                                                                                                  // the tail section lying beside the wreck
+  st.colBox(-3.5, 13.5, 2.4, 6.0, gh + 0.9, -0.5);                                                                                                   // the wing that broke off
+  // light inside, so what is in there can be seen from the break
+  tick.push(H.lantern(st, g, -6.5, 0, FL + 2.5, { glow: 'glowOrange', color: 0xffb060, base: 7, dist: 15, day: 0.9, size: 0.07 }));
+  tick.push(H.lantern(st, g, 1.5, 0, FL + 2.5, { glow: 'glowOrange', color: 0xffb060, base: 7, dist: 15, day: 0.9, size: 0.07 }));
   // interior
   for (let i = 0; i < 4; i++) for (const sz of [-1, 1]) { const lx = -3 + i * 2.2, lz = sz * 1.3; st.put('cloth2', boxG(0.7, 0.45, 0.6, 1), lx, FL + 0.25, lz); st.put('cloth2', boxG(0.14, 0.7, 0.6, 1), lx - 0.3, FL + 0.7, lz); st.colBox(lx, lz, 0.38, 0.32, FL + 0.5); }
   for (const [lx, lz, s] of [[-8, 1.2, 0.9], [-8, -1.2, 0.9], [-7.9, 0, 0.7], [-6.5, 1.3, 0.8]]) { const top = H.crate(st, lx, lz, s, R(), 'crate2'); void top; }
@@ -116,7 +115,7 @@ function plane(kit, e, out) {
   st.put('bone', new THREE.SphereGeometry(0.17, 8, 6), 8.4, FL + 0.95, 0.7); st.put('bone', boxG(0.2, 0.5, 0.14, 1), 8.45, FL + 0.55, 0.7);   // the pilot
   H.rubble(st, -22, 0, 12, 7, { mat: 'metal', s: 0.9 }); H.rubble(st, 5, -9, 6, 3, { mat: 'metal', s: 0.8 });
   st.put('ash', new THREE.CircleGeometry(7, 18).rotateX(-Math.PI / 2), -2, gh + 0.04, 0);
-  end(c, out, [10.4, 0, FL + 1.0], [['rifle', -4.5, 0.8, FL + 0.2], ['ammoR', -7, 0, FL + 0.2], ['med', 5, -1, FL + 0.2], ['armor', 7, 1, FL + 0.2]]);
+  end(c, out, [10.4, 0, FL + 1.0], [['rifle', -4.5, 0.8, FL + 0.2], ['ammoR', -9.5, 0.9, FL + 0.2], ['med', 5, -1, FL + 0.2], ['armor', 7, 1, FL + 0.2], ['med', -14.5, 2.4], ['ammoP', -13.5, -2.2]]);
 }
 
 // ------------------------------------------------------------------ Sunken colonnade

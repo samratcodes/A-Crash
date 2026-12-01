@@ -146,20 +146,79 @@ export function buildPlane() {
     }
   }
 
-  // ---- tail section: upswept rear hull with the loading ramp, fin and tailplane (breaks off during the slide)
+  // ---- tail section: upswept rear hull with the loading ramp, fin and tailplane (breaks off in the crash)
   tail.position.set(0, 0, BREAK_Z);
-  const T = -BREAK_Z;   // add to a world z to get the tail-local z
+  tailParts(tail, { paint, paintD, stripe }, add);
+
+  root.traverse((o) => { o.frustumCulled = false; });
+  return { root, bank, tail, props, eng };
+}
+
+/** the rear hull, fin and tailplane, built around the break (local z = 0 at the break, running back to -11.2) */
+function tailParts(tail, { paint, paintD, stripe }, add) {
+  const T = -BREAK_Z;   // add to a plane z to get the tail-local z
   add(tail, loft(HULL, BREAK_Z, -16.2, { zOff: BREAK_Z }), paint);
   add(tail, loft(HULL, BREAK_Z, -13.6, { a0: 222, a1: 318, seg: 10, grow: 0.012, zOff: BREAK_Z }), paintD);                       // ramp and door
   for (const [a0, a1] of [[-7, 5], [175, 187]]) add(tail, loft(HULL, BREAK_Z, -9.5, { a0, a1, seg: 3, grow: 0.02, zOff: BREAK_Z }), stripe);
   const finAt = (h, grow = 0) => ({ x: h, le: lerp(-8.2, -12.4, h / 7) + grow, chord: lerp(6.4, 2.9, h / 7) + grow * 2, y: 0, th: 0.11 * (grow ? 1.1 : 1) });
-  const upright = (geo, mat) => { const m = add(tail, geo.rotateZ(Math.PI / 2), mat, 0, 1.7, T); return m; };
+  const upright = (geo, mat) => add(tail, geo.rotateZ(Math.PI / 2), mat, 0, 1.7, T);
   upright(surface([finAt(0), finAt(7)], 0), paint);
   upright(surface([finAt(4.5, 0.02), finAt(5.9, 0.02)], 0), stripe);                                                               // tail band
   upright(surface([{ x: -0.1, le: -4.6, chord: 4.6, y: 0, th: 0.05 }, { x: 1.7, le: -8.6, chord: 0.5, y: 0, th: 0.05 }], 0), paint);   // dorsal fin
   for (const s of [-1, 1]) add(tail, surface([{ x: 0, le: -11.6, chord: 4.4, y: 1.95, th: 0.11 }, { x: 8.0, le: -13.2, chord: 2.1, y: 1.95, th: 0.1 }], 0), paint, 0, 0, T).scale.x = s;
-  add(tail, new THREE.SphereGeometry(0.1, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffffff }), 0, 1.72, -16.25 + T);          // tail light
+}
 
-  root.traverse((o) => { o.frustumCulled = false; });
-  return { root, bank, tail, props, eng };
+/** The same aircraft after the crash, for the wreck on the island: belly on the ground (y = -2 is ground level), the hull intact from the nose
+ *  back to an open break 11 m behind the wing (the way in), a gash torn in one shoulder, one wing snapped off and lying beside it, the outer
+ *  engine burnt out, and the tail section thrown clear with its fin still standing. Same frame as buildPlane: nose +z, up +y. */
+export function buildWreck() {
+  const g = new THREE.Group();
+  const M = (c, r, m, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, side: THREE.DoubleSide, ...o });
+  const paint = M(0xbfc3c4, 0.72, 0.2), paintD = M(0x6d7378, 0.75, 0.3), stripe = M(0xa5461f, 0.7, 0.15), glass = M(0x0a141b, 0.25, 0.7);
+  const black = M(0x1b1d1f, 0.85, 0.2), burnt = M(0x191614, 1, 0.05), propM = M(0x232527, 0.7, 0.4), metal = M(0x8d9093, 0.5, 0.6), inner = M(0x4b5054, 0.9, 0.2);
+  const add = (p, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; p.add(m); return m; };
+  const WH = HULL.filter((k) => k[0] >= BREAK_Z).concat([[-11, 2.15, 2.15, 0]]), END = -11;
+
+  // hull: whole at the nose and the rear frame, torn open along one shoulder between them
+  add(g, loft(WH, 14.0, 4), paint); add(g, loft(WH, 4, -9, { a0: 165, a1: 455, seg: 28 }), paint); add(g, loft(WH, -9, END), paint);
+  add(g, loft(WH, 13.9, END, { grow: -0.05 }), inner).material.side = THREE.BackSide;                                       // darker lining seen from inside
+  add(g, loft(WH, 14.0, 13.15, { grow: 0.012 }), black);
+  add(g, loft(WH, 11.5, END, { a0: 205, a1: 335, seg: 14, grow: 0.012 }), paintD);
+  for (const [a0, a1] of [[-7, 5], [175, 187]]) add(g, loft(WH, 10.2, END, { a0, a1, seg: 3, grow: 0.02 }), stripe);
+  add(g, loft(WH, 12.45, 11.55, { a0: 22, a1: 158, seg: 16, grow: 0.02, step: 0.3 }), glass);
+  for (const [a0, a1] of [[20, 56], [124, 160]]) add(g, loft(WH, 11.55, 10.5, { a0, a1, seg: 5, grow: 0.02, step: 0.3 }), glass);
+  add(g, loft(WH, END + 0.9, END, { grow: 0.02 }), burnt);                                                                    // scorched rim of the break
+  add(g, loft(WH, 4.4, 3.4, { a0: 60, a1: 200, seg: 10, grow: 0.02 }), burnt); add(g, loft(WH, -8.4, -9.4, { a0: 60, a1: 200, seg: 10, grow: 0.02 }), burnt);
+  for (const s of [-1, 1]) {
+    for (const z of [6.4, 0.2, -3.6, -7.4]) { const w = add(g, new THREE.CircleGeometry(0.2, 14), glass, s * 2.158, 0.55, z); w.rotation.y = s * Math.PI / 2; }
+    add(g, loft(POD, 4.2, -4.6, { seg: 14, flat: 1 }), paintD, s * 2.0, -1.42, -1.0);
+  }
+  add(g, loft([[7.2, 0.3, 0.1, 2.0], [6.2, 2.0, 0.42, 2.02], [1.0, 2.1, 0.46, 2.02], [-1.6, 0.5, 0.12, 2.0]], 7.2, -1.6, { seg: 16, flat: 1 }), paint);
+
+  // wings: the port wing is whole and sags, its outer engine burnt out; the starboard wing has snapped outboard of the inner engine
+  const wingY = (x) => 2.05 + Math.max(0, x - 6.6) / 13.6 * 0.4;
+  const nacelle = (x, s, dead, blades) => {
+    const e = new THREE.Group(); e.position.set(s * x, wingY(x) - 1.05, 4.9); g.add(e);
+    add(e, loft(NACELLE, 3.3, -4.0, { seg: 16, flat: 1 }), dead ? burnt : paintD); add(e, new THREE.TorusGeometry(0.31, 0.03, 6, 16), black, 0, 0, 3.3);
+    add(e, loft(SCOOP, 3.25, 0.7, { seg: 10, flat: 1 }), dead ? burnt : paintD); add(e, loft(SPINNER, 4.15, 3.3, { seg: 14, flat: 1, step: 0.15 }), dead ? burnt : metal);
+    const bg = bladeGeo(0.22, dead ? 1.0 : 2.05); blades.forEach((a, i) => { const b = add(e, bg, dead ? burnt : propM, 0, 0, 3.6); b.rotation.z = a; b.rotation.x = dead ? 0 : (i % 2 ? -0.35 : 0.25); });   // bent back by the ground
+    return e;
+  };
+  const port = new THREE.Group(); port.rotation.z = -0.045; g.add(port);
+  add(port, surface([{ x: 0, le: 5.3, chord: 5.0, y: 2.05, th: 0.16 }, { x: 6.6, le: 5.3, chord: 5.0, y: 2.05, th: 0.16 }, { x: 20.2, le: 4.75, chord: 2.6, y: 2.45, th: 0.13 }]), paint);
+  add(port, surface([{ x: 8.6, le: 5.25, chord: 4.72, y: 2.12, th: 0.168 }, { x: 13.4, le: 5.05, chord: 3.8, y: 2.26, th: 0.156 }]), burnt);        // soot around the dead engine
+  add(port, loft(TANK, 3.4, -3.4, { seg: 14, flat: 1 }), paint, 7.8, 0.92, 3.0); add(port, new THREE.BoxGeometry(0.14, 0.62, 2.8), paintD, 7.8, 1.6, 3.0);
+  nacelle(5.2, 1, false, [0.3, 1.9, 3.4, 5.0]); nacelle(10.4, 1, true, [0.9, 3.1]);
+  const stb = add(g, surface([{ x: 0, le: 5.3, chord: 5.0, y: 2.05, th: 0.16 }, { x: 6.6, le: 5.3, chord: 5.0, y: 2.05, th: 0.16 }, { x: 8.3, le: 5.25, chord: 4.72, y: 2.1, th: 0.16 }]), paint); stb.scale.x = -1;
+  add(g, new THREE.BoxGeometry(0.5, 0.9, 4.6), burnt, -8.3, 2.1, 3.0);                                                           // torn spar where the wing let go
+  nacelle(5.2, -1, false, [0.6, 2.2, 3.7, 5.3]);
+  const lost = new THREE.Group(); lost.position.set(-13.5, -1.72, -3.5); lost.rotation.set(0.05, 0.5, -0.04); g.add(lost);          // the outer starboard wing, on the ground
+  add(lost, surface([{ x: 0, le: 2.3, chord: 4.72, y: 0, th: 0.16 }, { x: 11.9, le: 1.75, chord: 2.6, y: 0, th: 0.13 }]), paint).scale.x = -1;
+  add(lost, loft(NACELLE, 3.3, -4.0, { seg: 14, flat: 1 }), burnt, -2.1, -0.1, 1.9);
+
+  // the tail section, thrown clear and leaning on one tailplane
+  const tail = new THREE.Group(); tail.position.set(6.5, -0.25, -12.5); tail.rotation.set(0, -0.45, 0.42); g.add(tail);
+  tailParts(tail, { paint, paintD, stripe }, add);
+  add(tail, loft(HULL, BREAK_Z, BREAK_Z - 0.8, { grow: 0.02, zOff: BREAK_Z }), burnt);
+  return g;
 }
