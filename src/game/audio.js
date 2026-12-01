@@ -35,33 +35,33 @@ const BUILTIN_CRICKETS = true;   // the generated night crickets (a high chirpin
 export const AUDIO_DIR = '/audio/';
 export const SOUNDS = {
   // ---- animals & dinosaurs (the game asks for these names; the calls get quieter / duller with distance) ----
- moo: 'moo2.wav',            // cow
-  moo2: 'moo1.wav',           // cow, short (hurt / dying)
+ moo: 'moo2.mp3',            // cow
+  moo2: 'moo1.mp3',           // cow, short (hurt / dying)
   whinny: 'horse1.wav',         // horse
-  snort: 'horse2.wav',          // horse, scared / hurt
+  snort: 'horse2.mp3',          // horse, scared / hurt
   trumpet: 'elephant.wav',        // elephant
   roar: 'tiger.wav',           // tiger
-  growl: 'growl.wav',          // tiger / wolf / bear warning
-  bear: 'bear.wav',           // bear
-  howl: 'wolf.wav',           // wolf
-  trex: 'trex.wav',           // Tyrannosaurus
-  raptor: 'raptor.wav',         // raptor
-  brachio: 'brachiosaurus.wav',        // Brachiosaurus
+  growl: 'growl.mp3',          // tiger / wolf / bear warning
+  bear: 'bear.mp3',           // bear
+  howl: 'wolf.mp3',           // wolf
+  trex: 'trex.mp3',           // Tyrannosaurus
+  raptor: 'raptor.mp3',         // raptor
+  brachio: 'brachiosaurus.mp3',        // Brachiosaurus
   trike: 'trike.wav',          // Triceratops
-  para: 'para.wav',           // Parasaurolophus
+  para: 'para.mp3',           // Parasaurolophus
   steg: 'steg.mp3',           // Stegosaurus
 
   // ---- the player: footsteps, landing, water, damage ----
-  step_grass: 'grass.wav', step_dirt: '', step_sand: 'sand.wav', step_rock: '', step_wood: '', step_water: 'water.wav',
+  step_grass: 'grass.wav', step_dirt: '', step_sand: 'sand.wav', step_rock: '', step_wood: '', step_water: 'water.mp3',
   land: '',           // landing from a jump (replaces the footstep + thump)
   splash: 'splash.mp3',         // jumping into water
   hurt: '',           // player takes damage
-  crash: 'crash.wav',          // body / vehicle crash
+  crash: 'crash.mp3',          // body / vehicle crash
   thud: '',           // heavy hit, big animal or dinosaur stomp, vehicle bump
 
   // ---- guns (the shot) ----
-  gun_pistol: 'pistol.wav', gun_rifle: 'rifle.wav', gun_smg: 'smg.wav', gun_revolver: 'rev.wav', gun_shotgun: 'shotgun.wav', gun_sniper: 'sniper.wav', gun_launcher: 'launch.wav',
-  explosion: 'explosion.wav',      // rocket / grenade / vehicle blast
+  gun_pistol: 'pistol.wav', gun_rifle: 'rifle.mp3', gun_smg: 'smg.wav', gun_revolver: 'rev.wav', gun_shotgun: 'shotgun.wav', gun_sniper: 'sniper.mp3', gun_launcher: 'launch.mp3',
+  explosion: 'explosion.mp3',      // rocket / grenade / vehicle blast
 
   // ---- guns (handling) ----
   pump: '',           // shotgun pump
@@ -71,16 +71,16 @@ export const SOUNDS = {
 
   // ---- items & bag ----
   pickup_item: 'pickup.wav', pickup_gun: 'pickup2.wav', pickup_med: 'med.wav',
-  bandage: 'bandage.wav', inject: '', armorOn: 'armor.wav',
+  bandage: 'bandage.mp3', inject: '', armorOn: 'armor.wav',
   thunk: 'down.wav',          // putting an item down / dull impact
   page: 'page.mp3',           // journal page
   door: '',           // (available for your own use)
-  sizzle: 'lava.wav',         // lava / burning
+  sizzle: 'lava.mp3',         // lava / burning
 
   // ---- world ----
-  thunder: 'thunder.wav',
+  thunder: 'thunder.mp3',
   crackle: '',        // one campfire pop - it plays many times a second near a fire, so keep it tiny
-  bird: 'bird.wav', owl: 'owl.wav',  // only heard when AMBIENT (top of this file) is switched on
+  bird: 'bird.mp3', owl: 'owl.mp3',  // only heard when AMBIENT (top of this file) is switched on
   portal: '',         // dinosaur-world portal
 
   // ---- story, interface and horror ----
@@ -91,15 +91,15 @@ export const SOUNDS = {
   ping: '',           // objective updated
   ring: '',           // waking up dazed
   altarHum: '',
-  stinger: 'scare.wav',        // jump scare
-  heartbeat: 'heart.wav',
-  whisper: 'whisper.wav', shriek: '', snap: '', foot: '', breath: '',   // ghosts and haunting
+  stinger: 'scare.mp3',        // jump scare
+  heartbeat: 'heart.mp3',
+  whisper: 'whisper.mp3', shriek: '', snap: '', foot: '', breath: '',   // ghosts and haunting
 
   // ---- plane-crash intro ----
   planeRoar: '', sputter: '', scrape: '', alarm: '',
 
   // ---- vehicles ----
-  engineStart_car: 'carstart.wav', engineStart_bike: 'bikestart.wav', engineStart_truck: 'carstart.wav',   // key turn / start-up
+  engineStart_car: 'carstart.mp3', engineStart_bike: 'bikestart.mp3', engineStart_truck: 'carstart.mp3',   // key turn / start-up
 
   // ---- LOOPS (seamless loops; the game sets their volume and, for engines, their pitch) ----
   engine_car: '',     // jeep / car   e.g. { file: 'car-engine.wav', minRate: 0.6, maxRate: 1.8 }
@@ -110,12 +110,12 @@ export const SOUNDS = {
   helicopter: '',     // e.g. { file: 'heli.wav', minRate: 0.85, maxRate: 1.2 }
   rain: '',
   fire: '',           // campfire, louder as you get close
-  volcano: 'volcano.wav',
-  lava: 'lava.wav',
-  horror: 'scary.wav',         // the dread drone that swells when something is hunting you
-  wind: 'wind.wav',           // AMBIENT only
+  volcano: 'volcano.mp3',
+  lava: 'lava.mp3',
+  horror: 'scary.mp3',         // the dread drone that swells when something is hunting you
+  wind: 'wind.mp3',           // AMBIENT only
   lake: 'lake.mp3',           // AMBIENT only
-  crickets: 'cricket.wav',       // AMBIENT only
+  crickets: 'cricket.mp3',       // AMBIENT only
   dimension: 'another.mp3',     // AMBIENT only (dinosaur world air)
   music: '',          // AMBIENT only: your own ambient music track (a seamless loop); empty = the built-in soft pad
 };
