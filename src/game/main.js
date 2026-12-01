@@ -549,6 +549,7 @@ async function boot() {
       const sv = player.seated, tgt = sv ? { x: sv.p.x, z: sv.p.z, y: sv.p.y, speed: sv.speed, crouch: 0, inVehicle: true, vx: sv.v.x, vz: sv.v.z } : { x: pos.x, z: pos.z, y: pos.y, speed: player.speed, crouch: player.crouch, inVehicle: false, vx: player.vel.x, vz: player.vel.z };
       alertCool -= sdt;
       if (dimension.dim) dinos.update(t, sdt, tgt, { dead: game.dead, indoors }); else { animals.update(t, sdt, tgt, { dead: game.dead, indoors }); wraiths.update(sdt, { alive: !game.dead, night, t }); }
+      if (psdt > 0 && !player.seated) player._collideCreatures(player.pos);   // and again once they have moved, so nothing ends the frame inside you
       darkfx.update(t, camPos, dimension.mix != null ? dimension.mix : (dimension.dim ? 1 : 0), pos);
       { const sp = player.seated ? player.seated.p : pos, fy = player.seated ? sp.y : pos.y - player.eye; pickups.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead }); game.nightK = night; story.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead });
         haunt.update(sdt, t, { night, weather: wth, caveAmt, seated: !!player.seated, dead: game.dead, dim: dimension.dim, paused: state !== 'playing', zones: dimension.dim ? null : hauntZones, boss: false });
