@@ -81,6 +81,13 @@ function openMode(m) {
   $('bNew').firstElementChild.textContent = 'New game'; showPanel('pMode');
 }
 let armedNew = 0;
+{
+  const d = document, el = d.documentElement, can = !!(el.requestFullscreen || el.webkitRequestFullscreen), isFull = () => !!(d.fullscreenElement || d.webkitFullscreenElement);
+  const btns = [...d.querySelectorAll('#tFull,#bFull')], label = () => btns.forEach((b) => { b.lastChild.textContent = isFull() ? ' Exit full screen' : ' Full screen'; });
+  const toggle = () => { try { if (isFull()) (d.exitFullscreen || d.webkitExitFullscreen).call(d); else { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (r && r.catch) r.catch(() => {}); } } catch (e) { /* not allowed here */ } };
+  btns.forEach((b) => { if (!can) b.classList.add('hidden'); b.addEventListener('click', toggle); });
+  d.addEventListener('fullscreenchange', label); d.addEventListener('webkitfullscreenchange', label);
+}
 bindUiSounds($('intro'));
 // the title menu always has one selected item (Story Mode to begin with). Hovering an item or pressing up / down (or W / S) moves the
 // selection and it stays there when the pointer leaves; Enter opens whatever is selected. Escape closes a panel.
@@ -199,6 +206,27 @@ async function boot() {
   const animals = makeAnimals(scene, { grid, structures, audio, camera });
   const dinos = makeDinos(scene, { grid, structures, audio, camera, volcano });
   const creatures = { circles: animals.circles.concat(dinos.circles), list: animals.list.concat(dinos.list) };
+  player.creatures = creatures.list;
+  // ---- close combat: the moment an animal winds up to strike, time slows (once every few seconds) and Q shoves it back, which breaks the
+  // attack and leaves it staggered and open to a shot. Very heavy animals (elephant, the big dinosaurs) cannot be shoved.
+  const combat = { slowT: 0, slowCd: 0, pushCd: 0, scale: 1, target: null };
+  const facing = (a, maxD, cosMin) => { const dx = a.x - player.pos.x, dz = a.z - player.pos.z, d = Math.hypot(dx, dz); if (d > maxD) return false; if (d < 1.6) return true; return (-Math.sin(player.yaw) * dx - Math.cos(player.yaw) * dz) / d > cosMin; };
+  const onAttack = (a) => { if (game.dead || game.cine || player.seated || state !== 'playing') return; combat.target = a; if (combat.slowCd <= 0) { combat.slowT = 1.5; combat.slowCd = 5; } };
+  animals.onAttack = onAttack; dinos.onAttack = onAttack;
+  function shove() {
+    if (game.dead || game.cine || player.seated || combat.pushCd > 0) return;
+    let best = null, bd = 1e9;
+    for (const a of creatures.list) { if (a.dead || a.dormant || !a.push) continue; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < bd && facing(a, 4.6 + (a.radius || 0), 0.25)) { bd = d; best = a; } }
+    combat.pushCd = 0.9;
+    if (!best) { ui.toast('Nothing close enough to push'); return; }
+    if ((best.mass || 1) > 5) { ui.toast('Too heavy to push — move!'); return; }
+    const dx = best.x - player.pos.x, dz = best.z - player.pos.z, d = Math.hypot(dx, dz) || 1, m = best.mass || 1;
+    best.push(dx / d * 21 * Math.sqrt(m), dz / d * 21 * Math.sqrt(m));                    // push() divides by the mass: lighter animals fly further
+    if (best.state === 'attack' || best.state === 'chase' || best.state === 'charge') { best.state = 'chase'; best.windup = 0; best.hitDone = true; best.rear = 0; }
+    best.cd = Math.max(best.cd || 0, 2.2); best.speed = 0;                                 // staggered: it cannot strike again for a moment
+    combat.pushCd = 1.6; combat.slowT = Math.max(combat.slowT, 1.1); game.shakeT = Math.max(game.shakeT || 0, 0.3); audio.thud(1); ui.toast('Pushed back — shoot!');
+  }
+  game.shove = shove; game.combat = combat;
   const game = { pool, grid, groundH, structures, sites, renderer, scene, camera, sky, terrain, water, world, fields, grass, place, fauna, player, audio, animals, dinos, volcano, dinoWorld, ruins, pos: player.pos, dead: false, dimension: 0, mode: selMode };
   window.__game = game; game.customStatus = CUSTOM_STATUS;
   const vehicles = makeVehicles(scene, { pool, structures, grid, audio, camera, player, animals: creatures, game }); game.vehicles = vehicles;
@@ -391,6 +419,7 @@ async function boot() {
     else if (k === 'KeyK' && !player.seated && game.mode === 'open') { sky.setWeather(sky.weatherTarget < 0.5 ? 1 : 0); ui.toast(sky.weatherTarget > 0.5 ? 'Rain rolling in…' : 'Skies clearing…'); }
     else if (k === 'KeyH') hideHUD();
     else if (k === 'KeyP') photo();
+    else if (k === 'KeyQ' && !player.seated) shove();
     else if (k === 'KeyJ' && game.mode === 'story') openJournal();
     else if (k === 'KeyY' && game.mode === 'story') story.cycle();
   });
@@ -471,7 +500,11 @@ async function boot() {
     return Math.abs(lx) < 2.7 && Math.abs(lz) < 3.4 && player.pos.y - groundH(cabI.x, cabI.z) < 3.2;
   }
   function frame(dt, force) {
-    const sdt = state === 'playing' ? dt : 0;
+    combat.slowT -= dt; combat.slowCd -= dt; combat.pushCd -= dt;
+    { const near = combat.target && !combat.target.dead && Math.hypot(combat.target.x - player.pos.x, combat.target.z - player.pos.z) < 9, on = combat.slowT > 0 && near && !game.dead && state === 'playing';
+      combat.scale += ((on ? 0.28 : 1) - combat.scale) * Math.min(1, dt * (on ? 14 : 6));
+      if (on !== combat.on) { combat.on = on; document.body.classList.toggle('slowmo', on); } }
+    const sdt = state === 'playing' ? dt * combat.scale : 0;
     U.uTime.value += sdt; setPlayerTime(U.uTime.value);
     const psdt = game.dead ? 0 : sdt;
     player.update(psdt);

@@ -185,7 +185,7 @@ export function makeDinos(scene, ctx) {
           if (!alive || d > 120 || a.angry <= 0) { a.state = 'idle'; a.st = 8; a.cd = 6; }
           else if (a.state === 'chase') {
             a.stam -= dt; steer(a, dt, toward, cfg.run * (a.stam < 1.5 ? 0.5 : 1)); a.hpT = a.kind === 'trike' ? -0.45 : 0.1;
-            if (d < cfg.reach + a.radius * 0.5 && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; }
+            if (d < cfg.reach + a.radius * 0.5 && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; if (out.onAttack) out.onAttack(a); }
             if (a.stuck > 2.5 || a.stam < -4) { a.state = 'idle'; a.st = 6; a.cd = 8; a.angry = 0; }
           } else {
             a.speed *= Math.pow(0.001, dt); a.windup += dt; let dh = toward - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += clamp(dh, -cfg.turn * 1.5 * dt, cfg.turn * 1.5 * dt);
@@ -231,7 +231,7 @@ export function makeDinos(scene, ctx) {
             const sp = cfg.run * (a.stam < 1.5 ? (a.kind === 'trex' ? 0.5 : 0.55) : 1) * (a.kind === 'trex' && d > 30 ? 0.92 : 1);
             steer(a, dt, aim, sp, 1.0);
             a.hpT = a.kind === 'trex' ? 0.25 : 0.1; a.tail = 0.35;
-            if (d < cfg.reach + a.radius * 0.45 && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; }
+            if (d < cfg.reach + a.radius * 0.45 && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; if (out.onAttack) out.onAttack(a); }
             if (a.guard && Math.hypot(a.x - a.guard.x, a.z - a.guard.z) > a.guard.leash) { a.state = 'return'; a.stuck = 0; a.cd = 6; break; }
             if (d > cfg.lose || a.stam < -6 || a.stuck > 2.5) { a.state = a.guard ? 'return' : 'idle'; a.st = 8; a.cd = 12; a.warned = false; a.stuck = 0; }
             a.nextCall -= dt; if (a.nextCall <= 0) { audio.call(cfg.snd, d, pan); a.nextCall = a.kind === 'trex' ? 6 + rs() * 4 : 2.5 + rs() * 2.5; }

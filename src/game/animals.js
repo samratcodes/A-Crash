@@ -227,7 +227,7 @@ export function makeAnimals(scene, ctx) {
             const aim = Math.atan2(dz + (tgt.vz || 0) * 0.25, dx + (tgt.vx || 0) * 0.25), sp = cfg.run * (a.stam < 1.5 ? 0.55 : 1);
             steer(a, dt, aim, sp, 1.0);
             a.hpT = a.kind === 'elephant' ? -0.15 : 0.12; if (a.kind === 'elephant') { a.ear += (0.8 - a.ear) * Math.min(1, dt * 6); a.trunk += (0.7 - a.trunk) * Math.min(1, dt * 4); }
-            if (d < cfg.reach && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; }
+            if (d < cfg.reach && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; if (out.onAttack) out.onAttack(a); }
             if (a.guard && Math.hypot(a.x - a.guard.x, a.z - a.guard.z) > a.guard.leash) { a.state = 'return'; a.stuck = 0; break; }
             if (d > cfg.lose || a.stam < -5 || a.stuck > 2.5) { a.state = a.guard ? 'return' : 'idle'; a.st = 8; a.cd = 10; a.warned = false; a.stuck = 0; }
             a.nextCall -= dt; if (a.nextCall <= 0) { audio.call(cfg.snd, d, (camR.x * dx + camR.z * dz) / Math.max(1, d)); a.nextCall = 4 + rs() * 3; }

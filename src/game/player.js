@@ -162,7 +162,21 @@ export class Player {
   }
 
   // ------------------------------------------------------------------ collisions
-  _collideTrees(p, feetY) { this.grid.resolve(p, RADIUS, feetY); }
+  _collideTrees(p, feetY) { this.grid.resolve(p, RADIUS, feetY); this._collideCreatures(p); }
+  /** living animals and dinosaurs are solid: each is treated as a short row of circles along its body, and the player is pushed out of them */
+  _collideCreatures(p) {
+    const L = this.creatures; if (!L) return;
+    for (const a of L) {
+      if (a.dead || a.dormant || !a.circ) continue;
+      const far = Math.abs(p.x - a.x) + Math.abs(p.z - a.z); if (far > 14) continue;
+      const sc = a.scale || 1, r0 = (a.radius || a.cfg.r * sc) * 0.85, hit = a.cfg.hit || [], cx = Math.cos(a.h), cz = Math.sin(a.h);
+      let fr = 0, bk = 0; for (const h of hit) { if (h[0] > fr) fr = h[0]; if (h[0] < bk) bk = h[0]; }
+      for (const o of [0, fr * 0.55 * sc, fr * 0.95 * sc, bk * 0.55 * sc]) {
+        const x = a.x + cx * o, z = a.z + cz * o, r = r0 * (o === 0 ? 1 : 0.8) + RADIUS, dx = p.x - x, dz = p.z - z, d2 = dx * dx + dz * dz;
+        if (d2 < r * r && d2 > 1e-6) { const d = Math.sqrt(d2); p.x = x + dx / d * r; p.z = z + dz / d * r; }
+      }
+    }
+  }
   _surface(x, z, g, onFloor) {
     if (this.depth > 0.12) return 'water';
     if (onFloor) return 'wood';

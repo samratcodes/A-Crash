@@ -21,7 +21,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
         <div id="pSettings" class="hidden"><h2>Settings</h2><div id="tsRows"></div><button class="back"><i>&larr;</i> Back <kbd class="pc-only">Esc</kbd></button></div>
         <div id="pControls" class="hidden"><h2>Controls</h2>
           <div class="ctl pc-only">
-            <h4>Move</h4><div><kbd>W A S D</kbd> walk</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Space</kbd> jump / swim up</div><div><kbd>C</kbd> crouch / dive</div><div><kbd>Mouse</kbd> look</div><div><kbd>F</kbd> flashlight</div>
+            <h4>Move</h4><div><kbd>W A S D</kbd> walk</div><div><kbd>Shift</kbd> sprint</div><div><kbd>Space</kbd> jump / swim up</div><div><kbd>C</kbd> crouch / dive</div><div><kbd>Mouse</kbd> look</div><div><kbd>F</kbd> flashlight</div><div><kbd>Q</kbd> push back an attacker</div>
             <h4>Weapons</h4><div><kbd>Click</kbd> fire</div><div><kbd>Right-click</kbd> aim</div><div><kbd>1</kbd> first weapon</div><div><kbd>2</kbd> second weapon</div><div><kbd>3</kbd> pistol / revolver</div><div><kbd>R</kbd> reload</div><div><kbd>Wheel</kbd> next weapon</div><div><kbd>Tab</kbd> bag: arrange guns</div>
             <h4>Healing</h4><div><kbd>M</kbd> use a medkit</div><div><kbd>B</kbd> use a bandage</div><div style="grid-column:1/3">Stand still while it works. Moving, shooting or being hit stops it, and you have to start again.</div>
             <h4>World</h4><div><kbd>N</kbd> map</div><div><kbd>J</kbd> journal (story)</div><div><kbd>Y</kbd> switch goal (story)</div><div><kbd>P</kbd> photo</div><div><kbd>H</kbd> hide HUD</div><div><kbd>Esc</kbd> pause menu</div>
@@ -34,6 +34,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
     </div>
     <div id="tload" class="hidden"><div class="lt" id="tLoadT"></div><div class="bar"><i id="bar"></i></div><p class="st" id="status"></p><button id="go" class="hidden">Enter the island</button></div>
   </div>
+  <button id="tFull" class="tfull" type="button"><i>&#x26F6;</i> Full screen</button>
   <div class="tfoot"><span class="pc-only"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> Navigate <i>/</i> <kbd>Enter</kbd> Select <i>/</i></span><span>Use headphones</span></div>
 </div>
 
@@ -46,6 +47,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
   <div id="place"></div>
   <div id="feed"></div>
   <div id="toast"></div>
+  <div id="slowFx"></div><div id="pushHint"><kbd>Q</kbd> Push back</div>
   <div id="prompt" class="hidden"></div>
   <div id="xh"></div>
   <div id="jz"></div>
@@ -122,7 +124,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
       <div class="row sg"><label>Shadows</label><div class="seg" id="segShadow"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     </section>
     <section class="mp wide"><h4>Actions</h4>
-      <div class="actions"><button id="bJournal" class="story-only">Journal (J)</button><button id="bBag">Bag (Tab)</button><button id="bStory" class="story-only">Restart story</button><button id="bTele" class="open-only">Teleport to cabin</button><button id="bPhoto">Take photo</button><button id="bMode">Main menu</button><button class="primary" id="bResume">Resume</button></div>
+      <div class="actions"><button id="bJournal" class="story-only">Journal (J)</button><button id="bBag">Bag (Tab)</button><button id="bStory" class="story-only">Restart story</button><button id="bTele" class="open-only">Teleport to cabin</button><button id="bPhoto">Take photo</button><button id="bFull" type="button"><i></i> Full screen</button><button id="bMode">Main menu</button><button class="primary" id="bResume">Resume</button></div>
     </section>
     <section class="mp wide"><h4>Keys</h4>
       <div class="help"><div><b>WASD</b>move</div><div><b>Arrows</b>look if no mouse lock</div><div><b>Shift</b>sprint</div><div><b>Space</b>jump</div><div><b>C</b>crouch</div><div><b>F</b>torch</div><div class="open-only"><b>G</b>fly</div><div><b>Tab</b>bag</div><div><b>N</b>map</div><div><b>H</b>hide HUD</div><div class="story-only"><b>J</b>journal</div><div class="story-only"><b>Y</b>switch goal</div><div><b>1 2 3</b>weapons</div><div><b>RMB</b>aim</div><div><b>R</b>reload</div><div><b>M</b>medkit</div><div><b>B</b>bandage</div><div><b>P</b>photo</div><div><b>E</b>drive / exit</div><div><b>V</b>view</div><div><b>Space</b>handbrake</div><div><b>Shift</b>boost</div><div><b>R</b>flip upright</div></div>

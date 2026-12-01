@@ -354,6 +354,16 @@ body[data-mode=story] .open-only,body[data-mode=open] .story-only{display:none!i
 .tfoot i{font-style:normal;opacity:.5;margin:0 4px}
 @media (max-width:760px){#tmenu button small{display:none}.tmain{left:0;right:0;width:auto;padding:3vh 22px;justify-content:flex-end}.ttl h1{white-space:normal}#tsub{max-height:44vh}#tsub .row{grid-template-columns:110px 1fr 48px}#tsub .ctl{grid-template-columns:1fr}#tsub .ctl h4{grid-column:1}.tfoot{display:none}}
 @media (max-height:540px){.tmain{padding:2vh 0;justify-content:flex-start}.ttl small{display:none}.ttl h1{font-size:clamp(30px,8vh,48px)}.ttl h1 em{margin-top:2px}#tmenu button{padding:4px 40px 1px 14px}#tmenu button small{display:none}#tmenu button b{font-size:clamp(26px,9vh,40px)}.ttl{margin-bottom:8px}.ttl::after{display:none}#tsub{margin-top:8px;padding:12px 16px;max-height:calc(100vh - 110px)}#tsub p{margin-bottom:8px}#tsub .opt{padding:9px 14px;margin-bottom:6px}.tfoot{display:none}}
+.tfull{position:absolute;right:max(22px,var(--sr));top:calc(18px + var(--st));display:inline-flex;align-items:center;gap:8px;padding:8px 13px;border:1px solid #ffffff38;background:#0a0c11a6;font:700 11px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.18em;text-transform:uppercase;color:#fff;z-index:3;transition:color .14s,border-color .14s,background .14s}
+.tfull i{font-style:normal;font-size:15px;line-height:1}
+.tfull:hover,.tfull:focus-visible{color:#f2a900;border-color:#f2a900;background:#0a0c11e6;outline:0}
+#bFull i{display:none}
+/* close combat: a dark vignette and a prompt while time is slowed */
+#slowFx{position:fixed;inset:0;pointer-events:none;opacity:0;transition:opacity .18s;background:radial-gradient(ellipse at 50% 50%,transparent 42%,#00000099 100%);box-shadow:inset 0 0 120px #7a0d0d55;z-index:6}
+#pushHint{position:fixed;left:50%;top:62%;transform:translate(-50%,8px);padding:10px 18px 9px;border:1px solid #f2a900;background:#0a0c11d9;font:700 14px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.2em;text-transform:uppercase;color:#fff;opacity:0;pointer-events:none;transition:opacity .15s,transform .2s cubic-bezier(.2,.8,.2,1);z-index:7}
+#pushHint kbd{display:inline-block;min-width:26px;margin-right:10px;padding:3px 8px;border-radius:5px;background:#f2a900;color:#161000;font:800 14px system-ui;text-align:center}
+body.slowmo #slowFx{opacity:1}
+body.slowmo #pushHint{opacity:1;transform:translate(-50%,0)}
 body[data-mode=story] .open-only,body[data-mode=open] .story-only{display:none!important}
 
 /* ================= in-game HUD (shooter layout) ================= */

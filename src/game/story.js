@@ -23,7 +23,7 @@ export const PAGES = [
   { id: 'colonnade', title: 'Carved Tablet: The Fifth Fragment', by: 'Unknown', text: 'The Fallen Shard was broken in three and sealed in the old ruins: among the graves, in the stone giant\'s grasp, and behind a trial of runes that will not wait for the slow.' },
   { id: 'well', title: 'Moonwell Inscription', by: 'Unknown', text: 'What the sun cannot keep, the moon will keep. Those who die on this island are drawn into the dark forest. On the darkest nights the dark itself feels crowded.' },
   { id: 'hut', title: "Hermit's Letter", by: 'The Hermit', text: 'I have seen it at the edge of my lantern light: a tall one, peeking from behind the pines. It only comes when the woods are dark. Keep to open fields and firelight.' },
-  { id: 'tower', title: 'Lookout Log', by: 'Ranger Pike', text: 'Wolves took over the lighthouse after the keeper vanished. I counted six. The keeper left a glowing stone in the lantern room before he disappeared.' },
+  { id: 'tower', title: 'Lookout Log', by: 'Ranger Pike', text: 'Wolves took over the lighthouse after the keeper vanished. I counted two. The keeper left a glowing stone in the lantern room before he disappeared.' },
   { id: 'radio', title: 'Radio Log: Supplies', by: 'Ranger Pike', text: 'Station inventory: six drums of aviation fuel for the gateway team\'s helicopter. The bears moved in after we left. Do not go in there unarmed.' },
   { id: 'colossus', title: "The Stone Giant", by: 'Carved on the chest', text: 'A piece of the Fallen Shard rests in the giant\'s palm. Two great bears have made their den beneath it.' },
   { id: 'mine', title: "Foreman's Note", by: 'Foreman Hale', text: 'Mine sealed. The toolkit stays in the cart by the shaft. The men will not speak of what they heard in the tunnels at night.' },
@@ -225,8 +225,8 @@ export function makeStory(game, ctx) {
   function ring(n, cx, cz, r0, fn) { for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.4, rr = r0 * (0.8 + 0.4 * ((i * 37) % 7) / 7); fn(cx + Math.cos(a) * rr, cz + Math.sin(a) * rr, a, i); } }
   function spawnGuards() {
     if (!game.animals) return;
-    if (!st.got[1] && !st.put[1] && lh) ring(6, P.lighthouse.x, P.lighthouse.z, 13, (x, z, a) => { const w = A().spawnGuard('wolf', x, z, { r: 15, leash: 85, scale: 0.84 + Math.random() * 0.08, yaw: a + Math.PI }); w && guards.wolves.push(w); });
-    if (!st.got[2] && !st.put[2] && cv) [13, 24, 35].forEach((u, i) => { const q = cv.at(u, i === 1 ? 0.8 : -0.5); const t = A().spawnGuard('tiger', q.x, q.z, { r: 7, leash: 30, hp: 340, scale: 1.22, yaw: 0, y: q.y, cfg: { dmg: 38, run: 11.4, aggro: 32 } }); t && guards.tigers.push(t); });
+    if (!st.got[1] && !st.put[1] && lh) ring(2, P.lighthouse.x, P.lighthouse.z, 13, (x, z, a) => { const w = A().spawnGuard('wolf', x, z, { r: 15, leash: 60, hp: 70, scale: 0.84 + Math.random() * 0.08, yaw: a + Math.PI, cfg: { dmg: 8, aggro: 16 } }); w && guards.wolves.push(w); });
+    if (!st.got[2] && !st.put[2] && cv) [13, 24, 35].forEach((u, i) => { const q = cv.at(u, i === 1 ? 0.8 : -0.5); const t = A().spawnGuard('tiger', q.x, q.z, { r: 7, leash: 30, hp: 230, scale: 1.22, yaw: 0, y: q.y, cfg: { dmg: 24, run: 10.4, aggro: 26 } }); t && guards.tigers.push(t); });
     if (!st.frag[1] && slots.colossus) ring(2, slots.colossus.x, slots.colossus.z, 10, (x, z, a) => { const b = A().spawnGuard('bear', x, z, { r: 14, leash: 55, hp: 460, scale: 1.12, yaw: a + Math.PI, cfg: { dmg: 52, run: 8.4 } }); b && guards.bears.push(b); });
     if (!st.got[4] && !st.put[4]) {
       ring(2, jungle.x, jungle.z, 22, (x, z, a) => { const b = A().spawnGuard('bear', x, z, { r: 26, leash: 70, hp: 440, scale: 1.08, yaw: a, cfg: { dmg: 50, run: 8.4 } }); b && guards.jungle.push(b); });
@@ -277,11 +277,12 @@ export function makeStory(game, ctx) {
   function advance(to) { if (to > st.stage) { st.stage = to; S.manual = null; save(); S.dirty = true; chapterCard(to); } }
   S.advance = advance;
   function collectCompass() {
-    st.compass = true; audio.page(); game.weapons.give('pistol'); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('med', true); giveJournal('plane'); save();
+    st.compass = true; audio.page(); game.weapons.give('pistol'); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('med', true); game.weapons.give('med', true); giveJournal('plane'); save();
     say('You find a brass compass among the wreckage, the pilot\'s pistol and a first-aid kit.', 3800, 'nar');
     say('Its needle ignores north. It points inland, toward the temple.', 3800, 'think');
     say('A golden marker now shows where to go. Press N for the map.', 4200, 'tip');
     say('Health does not come back by itself: stand still and press B for a bandage or M for a medkit.', 4600, 'tip');
+    say('If an animal gets close, time slows as it strikes: press Q to push it back, then shoot.', 4800, 'tip');
     advance(ST.TEMPLE);
   }
   function collectShard(i) {
