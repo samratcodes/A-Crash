@@ -50,6 +50,11 @@ void main(){
   float fres = 0.02 + 0.98 * pow(1.0 - ndv, 5.0);
   vec3 R = reflect(-V, N); R.y = abs(R.y) + 0.01;
   vec3 sky = skyColor(normalize(R), uZen, uHor, uGlowCol, uSunDir);
+  // the banks, hills and trees mirror in the water: step along the reflected ray and see whether it runs into land
+  { vec3 Rn = normalize(R); float hit = 0.0, s = 4.0;
+    for (int i = 0; i < 6; i++) { vec2 p = xz + Rn.xz * s; float gh = groundHeight(p); gh += 5.0 * smoothstep(1.5, 4.0, gh - uLevel); hit = max(hit, smoothstep(0.0, 1.2 + s * 0.04, gh - (uLevel + Rn.y * s))); s *= 2.0; }
+    vec3 land = vec3(0.05, 0.095, 0.04) * (uAmbient * 0.7 + uLightCol * max(uLightDir.y, 0.0) * 0.3);
+    sky = mix(sky, land, hit * 0.88); }
   // faint cloud/sky variation in reflection
   sky *= 0.92 + 0.16 * vn(R.xz / (R.y + 0.2) * 1.6 + t * 0.01);
   vec3 H = normalize(uLightDir + V);
@@ -107,7 +112,7 @@ export function makeWater(scene, normalMap) {
   };
   const ocean = mk(0, 16000, { amp: 0.42, absorb: 0.32, foam: 1.0, deep: [0.012, 0.075, 0.115], shallow: [0.05, 0.26, 0.23] });
   const lakes = world.lakes.map((lk) => {
-    const m = mk(lk.L, lk.R * 3.6, { amp: 0.2, absorb: 0.55, foam: 0.35, deep: [0.02, 0.09, 0.09], shallow: [0.07, 0.24, 0.17], cx: lk.x, cz: lk.z, r: lk.R * 1.65, maskTex: lk.mask ? maskTexture(lk.mask) : null, maskI: lk.mask ? new THREE.Vector4(lk.mask.i0, lk.mask.j0, lk.mask.nx, lk.mask.nz) : null });
+    const m = mk(lk.L, lk.R * 3.6, { amp: 0.075, absorb: 0.42, foam: 0.1, deep: [0.01, 0.06, 0.1], shallow: [0.06, 0.3, 0.27], cx: lk.x, cz: lk.z, r: lk.R * 1.65, maskTex: lk.mask ? maskTexture(lk.mask) : null, maskI: lk.mask ? new THREE.Vector4(lk.mask.i0, lk.mask.j0, lk.mask.nx, lk.mask.nz) : null });
     m.position.x = lk.x; m.position.z = lk.z; return m;
   });
   return {
