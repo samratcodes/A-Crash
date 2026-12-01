@@ -87,7 +87,7 @@ function faceCanvas() {
 export function makeHaunt(game) {
   const { scene, camera, player, grid, audio } = game, V = THREE.Vector3;
   const fig = buildFigure(); scene.add(fig.root);
-  let lv = 1; try { const s = localStorage.getItem(KEY); if (s !== null) lv = clamp(parseFloat(s), 0, 1); } catch (e) { /* storage unavailable */ }
+  let lv = 0; try { const s = localStorage.getItem(KEY); if (s !== null) lv = clamp(parseFloat(s), 0, 1); } catch (e) { /* storage unavailable */ }
   const H = { level: lv, E: 0, shake: 0, mode: 'none', figure: fig };
   let modeT = 0, seenT = 0, op = 0, opT = 0, peekCd = 8, cueCd = 5, scareCd = 70, hbT = 0, hbPulse = 0, lastDim = 0, side = 1, behindCd = 40, flashT = 0, faceT = 0, scareScale = 1, lean = 0;
   const pos = new V(), rnd = Math.random;

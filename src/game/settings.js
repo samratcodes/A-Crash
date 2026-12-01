@@ -29,5 +29,5 @@ export const ROWS = [
   { k: 'grass', label: 'Grass density', min: 0, max: 1, step: 0.05, def: 1, fmt: (v) => Math.round(v * 100) + '%' },
   { k: 'shadow', label: 'Shadows', seg: [['Off', 0], ['On', 1]], def: 1 },
   { k: 'hud', label: 'HUD', seg: [['Minimal', 0], ['Full', 1]], def: 1 },
-  { k: 'horror', label: 'Horror events', seg: [['Off', 0], ['Mild', 0.5], ['Full', 1]], def: 1 },
+  { k: 'horror', label: 'Horror events', seg: [['Off', 0], ['Mild', 0.5], ['Full', 1]], def: 0 },
 ];

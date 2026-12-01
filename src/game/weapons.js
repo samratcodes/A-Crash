@@ -449,7 +449,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
       if (active && S.cur && trig && (w0.auto || !firing)) { api.fire(); firing = true; } if (!trig) firing = false;
       // ---- aiming
       const aiming = active && !!S.cur && aimWant && reloadT <= 0 && !S.using && switchT < 0.2 && !sprinting;
-      aimK += ((aiming ? 1 : 0) - aimK) * (1 - Math.exp(-dt * (w0 && w0.scope ? 9 : 12)));
+      aimK += ((aiming ? 1 : 0) - aimK) * (1 - Math.exp(-dt * (w0 && w0.scope ? 9 : 12))); api.aimK = aimK;
       sprintK += ((sprinting && active && S.cur ? 1 : 0) - sprintK) * (1 - Math.exp(-dt * 8));
       const scoped = !!(w0 && w0.scope) && aimK > 0.82;
       if (scoped !== scopeOn) { scopeOn = scoped; $('scope').classList.toggle('on', scoped); if (scoped) audio.scopeIn(); }

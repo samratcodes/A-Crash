@@ -217,7 +217,7 @@ async function boot() {
   function shove() {
     if (game.dead || game.cine || player.seated || combat.pushCd > 0) return;
     let best = null, bd = 1e9;
-    for (const a of (dimension.dim ? dinos.list : animals.list)) { if (a.dead || a.dormant || !a.push) continue; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < bd && facing(a, 4.6 + (a.radius || 0), 0.25)) { bd = d; best = a; } }
+    for (const a of (dimension.dim ? dinos.list : animals.list.concat(wraiths.list))) { if (a.dead || a.dormant || !a.push) continue; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < bd && facing(a, 4.6 + (a.radius || 0), 0.25)) { bd = d; best = a; } }
     combat.pushCd = 0.9;
     if (!best) { ui.toast('Nothing close enough to push'); return; }
     if ((best.mass || 1) > 5) { ui.toast('Too heavy to push — move!'); return; }
@@ -254,7 +254,7 @@ async function boot() {
   const story = makeStory(game, { scene, pool, audio, structures, sites, ruins, volcano, toast: (m, ms) => ui.toast(m, ms) });
   const haunt = makeHaunt(game); game.haunt = haunt;
   dinos.onKilled = (a) => story.onBossKill(a);
-  wraiths.onKill = (w) => story.onWraithKill(w);
+  wraiths.onKill = (w) => story.onWraithKill(w); wraiths.onAttack = onAttack;
   const darkfx = makeDarkFX(scene);
   sky.onLightning = (k) => { audio.thunder && audio.thunder(k); };
   dimension.onSwitch = () => { game.forceTerrain = 1; for (const f of fields) f.update(player.pos.x, player.pos.z, true); weapons.touch(); };
@@ -505,6 +505,17 @@ async function boot() {
     return Math.abs(lx) < 2.7 && Math.abs(lz) < 3.4 && player.pos.y - groundH(cabI.x, cabI.z) < 3.2;
   }
   function frame(dt, force) {
+    if (state === 'playing' && !game.dead && !player.seated && (weapons.aimK || 0) > 0.6) {
+      const ex = player.pos.x, ey = player.pos.y, ez = player.pos.z, fx = -Math.sin(player.yaw) * Math.cos(player.pitch), fy = Math.sin(player.pitch), fz = -Math.cos(player.yaw) * Math.cos(player.pitch);
+      let best = null, bc = Math.cos(7 * Math.PI / 180), bx = 0, by = 0, bz = 0;
+      for (const a of (dimension.dim ? dinos.list : animals.list.concat(wraiths.list))) {
+        if (a.dead || a.dormant || a.vis === 0) continue;
+        const tx = a.x - ex, tz = a.z - ez; if (Math.abs(tx) + Math.abs(tz) > 110) continue;
+        const ty = a.y + (a.kind === 'wraith' ? 1.5 : (a.height || (a.radius || 1) * 1.2) * 0.6 * (a.height ? (a.scale || 1) : 1)) - ey, l = Math.hypot(tx, ty, tz) || 1, c = (tx * fx + ty * fy + tz * fz) / l;
+        if (c > bc) { bc = c; best = a; bx = tx; by = ty; bz = tz; }
+      }
+      if (best) { const k = Math.min(1, dt * 5.5); let dy = Math.atan2(-bx, -bz) - player.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); player.yaw += dy * k; player.pitch += (Math.atan2(by, Math.hypot(bx, bz)) - player.pitch) * k; if (combat.bar !== best || combat.barT < 1) { combat.bar = best; combat.barT = 1.2; } }
+    }
     combat.slowT -= dt; combat.slowCd -= dt; combat.pushCd -= dt; combat.hsT -= dt; combat.barT -= dt; howlCool -= dt;
     { const el = $('ehp'), a = combat.bar; let show = false;                                   // health bar above the animal that was last hit
       if (el && a && combat.barT > 0 && !a.dead && a.max) {
