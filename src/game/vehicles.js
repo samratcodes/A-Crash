@@ -282,7 +282,7 @@ export class Vehicle {
       const slow = 1 - clamp(Math.abs(vf) / 6, 0, 1), deep = clamp((Math.abs(lean) - 0.7) / 0.5, 0, 1);
       const cf = this.fallen ? 0 : (nContact ? 1 : 0.0), tgt = clamp(Math.atan2(vf * vf * Math.tan(this.steer) / c.wb, G) * 0.8, -0.62, 0.62);
       if (cf > 0) {
-        const roll = w.dot(fwd), kp = 4300 * (this.occupied ? 1 : 1.3) * (1 + 0.9 * slow + 0.8 * deep), kd = 780 * (1 + 0.5 * slow), lim = 2800 + 2600 * slow + 3200 * deep, tq = clamp(kp * (tgt - lean) - kd * roll, -lim, lim) * cf;
+        const roll = w.dot(fwd), kp = 4300 * (this.occupied ? 1 : 1.3) * (1 + 0.9 * slow + 1.8 * deep), kd = 780 * (1 + 0.5 * slow + 1.2 * deep), lim = 2800 + 2600 * slow + 8500 * deep, tq = clamp(kp * (tgt - lean) - kd * roll, -lim, lim) * cf;
         T.addScaledVector(fwd, tq);
       }
       // Q: pull the front wheel up and balance it near the tipping point; X: front brake + nose-down, rear wheel up.
@@ -299,8 +299,8 @@ export class Vehicle {
     }
     // ---- in the air nothing can be steered: the machine levels itself out and lands wheels-down (no roll / flip control)
     if (nContact === 0 && this.up.y > -0.3) {
-      const lean = this.leanAngle, pitch = Math.asin(clamp(fwd.y, -1, 1)), vh = Math.hypot(v.x, v.z), kR = isBike ? 1 : 0.9;
-      if (Math.abs(lean) < 1.3) { const I0 = c.inertia[0]; T.addScaledVector(fwd, clamp(I0 * (9 * kR * (0 - lean) - 6 * kR * w.dot(fwd)), -4000, 4000)); }
+      const lean = this.leanAngle, pitch = Math.asin(clamp(fwd.y, -1, 1)), vh = Math.hypot(v.x, v.z), kR = isBike ? 1.7 : 0.9;   // a rider keeps the bike straight in the air
+      if (Math.abs(lean) < 1.3) { const I0 = c.inertia[0]; T.addScaledVector(fwd, clamp(I0 * (9 * kR * (0 - lean) - 6 * kR * w.dot(fwd)), -4000 * kR, 4000 * kR)); }
       if (Math.abs(pitch) < 1.1 && vh > 3) { const I2 = c.inertia[2], tp = clamp(Math.atan2(v.y, vh), -0.6, 0.6); T.addScaledVector(rgt, clamp(I2 * (6 * kR * (tp - pitch) - 4.5 * kR * w.dot(rgt)), -4000, 4000)); }
       T.addScaledVector(up, -w.dot(up) * c.inertia[1] * 1.6);                      // no free spinning either
     }
