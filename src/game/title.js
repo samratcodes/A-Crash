@@ -189,7 +189,7 @@ export function makeTitle(canvas, { touch = false } = {}) {
   // the plane: it comes in low from the left, flares, belly-lands on the beach, slides to a stop and blows up; the wreck stays and burns
   const SCALE = 2.5, BELLY = 4.7;
   const plane = buildPlane(), holder = new THREE.Group(); holder.add(plane.root); holder.scale.setScalar(SCALE); holder.rotation.order = 'YXZ'; scene.add(holder);
-  const fire = new Cloud(scene, touch ? 600 : 1500, true), smoke = new Cloud(scene, touch ? 900 : 2200, false);
+  const fire = new Cloud(scene, touch ? 600 : 1500, true), smoke = new Cloud(scene, touch ? 900 : 2200, false); fire.points.renderOrder = 10;   // flames are drawn over the smoke, not buried in it
   const tmp = new THREE.Vector3(), tmp2 = new THREE.Vector3(), prev = new THREE.Vector3(), vel = new THREE.Vector3();
   const V3 = THREE.Vector3, groundAt = (x, z) => Math.max(landH(x, z), 0.2);
   const slideXZ = (k, out) => { const x = lerp(60, -70, k); return out.set(x, 0, shore(x) + lerp(46, 74, k)); };
@@ -277,17 +277,17 @@ export function makeTitle(canvas, { touch = false } = {}) {
         for (let i = 0; i < 320 * B; i++) { at(24, 1); const a = rnd() * 6.283, sp = Math.pow(rnd(), 0.6) * 24; fire.emit(tmp.x, tmp.y, tmp.z, Math.cos(a) * sp * 1.4, 12 + rnd() * 40, Math.sin(a) * sp * 1.4, { life: 1.4 + rnd() * 2.2, s0: 14 + rnd() * 14, s1: 32 + rnd() * 16, a: 0.95, drag: 1.5, grav: -4, c0: [1.0, 0.76, 0.3], c1: [0.3, 0.04, 0.01] }); }   // fuel fireball, rolling upward
         for (let i = 0; i < 70 * B; i++) { at(34, 0.5); const a = rnd() * 6.283, sp = 14 + rnd() * 22; fire.emit(tmp.x, W.y + 1 + rnd() * 2, tmp.z, Math.cos(a) * sp, 1 + rnd() * 5, Math.sin(a) * sp, { life: 0.9 + rnd() * 1.2, s0: 7, s1: 15, a: 0.8, drag: 1.8, grav: -1, c0: [1.0, 0.7, 0.26], c1: [0.4, 0.06, 0.01] }); }           // fire racing out along the ground
         for (let i = 0; i < 150 * B; i++) { at(10, 2); const a = rnd() * 6.283, sp = 10 + rnd() * 40; fire.emit(tmp.x, tmp.y, tmp.z, Math.cos(a) * sp, 16 + rnd() * 42, Math.sin(a) * sp, { life: 1.8 + rnd() * 2.8, s0: 1.4, s1: 0.45, a: 1, drag: 0.3, grav: 16, c0: [1.0, 0.85, 0.5], c1: [1.0, 0.28, 0.04] }); }                      // burning fragments
-        for (let i = 0; i < 90 * B; i++) { at(28, 3); const a = rnd() * 6.283, sp = rnd() * 16; smoke.emit(tmp.x, tmp.y, tmp.z, Math.cos(a) * sp, 6 + rnd() * 16, Math.sin(a) * sp, { life: 6 + rnd() * 6, s0: 14, s1: 70 + rnd() * 44, a: 0.74, drag: 0.6, grav: -1.1, c0: [0.03, 0.028, 0.028], c1: [0.2, 0.14, 0.13] }); }                 // black smoke
+        for (let i = 0; i < 60 * B; i++) { at(22, 3); const a = rnd() * 6.283, sp = rnd() * 16; smoke.emit(tmp.x, tmp.y + 10 + rnd() * 14, tmp.z, Math.cos(a) * sp, 12 + rnd() * 20, Math.sin(a) * sp, { life: 6 + rnd() * 6, s0: 10, s1: 44 + rnd() * 28, a: 0.5, drag: 0.6, grav: -1.6, c0: [0.03, 0.028, 0.028], c1: [0.2, 0.14, 0.13] }); }                 // black smoke
         ringT = 0; ring.visible = true;
       }
       if (ringT >= 0) { ringT += dt; const r = ringT / 1.4; ring.scale.setScalar(6 + 200 * (1 - Math.pow(1 - Math.min(r, 1), 2.4))); ring.material.opacity = 0.5 * Math.max(0, 1 - r); if (r >= 1) { ringT = -1; ring.visible = false; } }
       blast = Math.max(0, blast - dt * 0.1); blastL.intensity = 4200 * blast * blast * (0.85 + Math.sin(t * 23) * 0.15);
       fireL.position.set(W.x, W.y + 6, W.z); fireL.intensity = 70 + Math.sin(t * 31) * 18 + rnd() * 16;
-      const n = Math.min(6, Math.floor(acc * 46)); acc -= n / 46;                                                        // the wreck burns: flames along the hull and wings, a column of smoke above
+      const n = Math.min(8, Math.floor(acc * 80)); acc -= n / 80;                                                        // the wreck burns: flames along the hull and wings, a column of smoke above
       for (let i = 0; i < n; i++) {
         tmp2.set((rnd() - 0.5) * 26, 0.5 + rnd() * 1.5, (rnd() - 0.5) * (rnd() < 0.6 ? 6 : 24) + 1); holder.localToWorld(tmp2);
-        fire.emit(tmp2.x, tmp2.y, tmp2.z, (rnd() - 0.5) * 3, 5 + rnd() * 9, (rnd() - 0.5) * 3, { life: 0.6 + rnd() * 0.9, s0: 5 + rnd() * 4, s1: 1.6, a: 0.85, drag: 0.8, grav: -2, c0: [1.0, 0.72, 0.28], c1: [0.75, 0.12, 0.02] });
-        if (rnd() < 0.55) { tmp2.y += 3 + rnd() * 4; emitSmoke(tmp2, true, rnd() < 0.4); }
+        fire.emit(tmp2.x, tmp2.y, tmp2.z, (rnd() - 0.5) * 4, 7 + rnd() * 13, (rnd() - 0.5) * 4, { life: 0.7 + rnd() * 1.1, s0: 9 + rnd() * 7, s1: 2.5, a: 0.9, drag: 0.8, grav: -2, c0: [1.0, 0.72, 0.28], c1: [0.75, 0.12, 0.02] });
+        if (rnd() < 0.5) smoke.emit(W.x + (rnd() - 0.5) * 16, W.y + 14 + rnd() * 8, W.z + (rnd() - 0.5) * 16, -3 + (rnd() - 0.5) * 3, 9 + rnd() * 7, (rnd() - 0.5) * 3, { life: 7 + rnd() * 5, s0: 9, s1: 42 + rnd() * 24, a: 0.46, drag: 0.25, grav: -0.6, c0: [0.04, 0.035, 0.035], c1: [0.24, 0.18, 0.17] });
       }
     }
     fire.update(dt); smoke.update(dt);
