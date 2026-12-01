@@ -169,6 +169,12 @@ export function makeAnimals(scene, ctx) {
         if (a.deadT > 240 && d > 160 && !a.guard) { a.dead = false; a.hp = a.max; a.fall = 0; a.state = 'idle'; a.x = a.home.x; a.z = a.home.z; a.mesh.visible = out.visible; a.deadT = 0; a.dormant = false; }
         knock(a, dt); place(a, dt); applyUniforms(a, t, dt); continue;
       }
+      // knocked off its feet (shoved by the player): it slides, goes down on its side, lies there a moment, then gets back up
+      if (a.downT > 0) {
+        a.downT -= dt; const lying = a.downT > 0.5; a.fall += ((lying ? 0.92 : 0) - a.fall) * Math.min(1, dt * (lying ? 9 : 5)); a.speed = 0; a.rear = 0;
+        if (a.downT <= 0) { a.fall = 0; a.state = 'chase'; a.cd = Math.max(a.cd || 0, 0.7); }
+        knock(a, dt); place(a, dt); applyUniforms(a, t, dt); continue;
+      }
       // dormant far away
       const far = d > 230 && a.state !== 'chase' && a.state !== 'charge';
       if (far !== a.dormant) { a.dormant = far; a.mesh.visible = !far; }

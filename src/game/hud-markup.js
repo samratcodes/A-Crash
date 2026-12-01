@@ -47,7 +47,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
   <div id="place"></div>
   <div id="feed"></div>
   <div id="toast"></div>
-  <div id="slowFx"></div><div id="pushHint"><kbd>Q</kbd> Push back</div>
+  <div id="slowFx"></div><div id="ehp"><i></i></div><div id="hsBanner"></div><div id="pushHint"><kbd>Q</kbd> Push back</div>
   <div id="prompt" class="hidden"></div>
   <div id="xh"></div>
   <div id="jz"></div>

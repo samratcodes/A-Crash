@@ -160,6 +160,12 @@ export function makeDinos(scene, ctx) {
         if (a.deadT > 260 && d > 160 && !a.boss) { a.dead = false; a.hp = a.max; a.fall = 0; a.state = 'idle'; a.x = a.home.x; a.z = a.home.z; pickTarget(a, 20); a.x = a.tx; a.z = a.tz; a.mesh.visible = true; a.deadT = 0; }
         knock(a, dt); place(a, dt); applyUniforms(a, t, dt); continue;
       }
+      // knocked off its feet (shoved by the player): it slides, goes down on its side, lies there a moment, then gets back up
+      if (a.downT > 0) {
+        a.downT -= dt; const lying = a.downT > 0.5; a.fall += ((lying ? 0.92 : 0) - a.fall) * Math.min(1, dt * (lying ? 9 : 5)); a.speed = 0; a.rear = 0;
+        if (a.downT <= 0) { a.fall = 0; a.state = 'chase'; a.cd = Math.max(a.cd || 0, 0.7); }
+        knock(a, dt); place(a, dt); applyUniforms(a, t, dt); continue;
+      }
       const far = d > 320 && a.state !== 'chase';
       if (far !== a.dormant) { a.dormant = far; a.mesh.visible = !far; }
       if (far) { if (a.guard && (a.state === 'return' || a.state === 'chase')) { a.x = a.guard.x; a.z = a.guard.z; a.state = 'idle'; a.st = 4; a.cd = 5; a.speed = 0; a.stuck = 0; } continue; }   // out of sight, out of mind: a guard that lost you is back at its post

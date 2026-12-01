@@ -169,6 +169,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
     if (e.push && kb) e.push(dxn * kb, dzn * kb);
     burst(ix, iy, iz, 8, 0.5, 0.04, 0.04, 2.6, 0.5, 8, dxn, 0.4, dzn, false, 0.12);
     hitT = 0.18; if (was && e.hp <= 0) { S.kills++; killT = 0.5; dirty = true; if (api.onKill) api.onKill(e); }
+    if (was && api.onHit) api.onHit(e, !!head, e.hp <= 0);
   }
 
   // ---- flying bullets (sniper) and grenades

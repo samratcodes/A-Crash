@@ -209,7 +209,8 @@ async function boot() {
   player.creatures = [animals.list, dinos.list];   // the live lists: story guards are added to them after start-up
   // ---- close combat: the moment an animal winds up to strike, time slows (once every few seconds) and Q shoves it back, which breaks the
   // attack and leaves it staggered and open to a shot. Very heavy animals (elephant, the big dinosaurs) cannot be shoved.
-  const combat = { slowT: 0, slowCd: 0, pushCd: 0, scale: 1, target: null };
+  const combat = { slowT: 0, slowCd: 0, pushCd: 0, scale: 1, target: null, bar: null, barT: 0, hsT: 0 };
+  let weapons_onHit = null, howlCool = 0; const _hp = new THREE.Vector3();
   const facing = (a, maxD, cosMin) => { const dx = a.x - player.pos.x, dz = a.z - player.pos.z, d = Math.hypot(dx, dz); if (d > maxD) return false; if (d < 1.6) return true; return (-Math.sin(player.yaw) * dx - Math.cos(player.yaw) * dz) / d > cosMin; };
   const onAttack = (a) => { if (game.dead || game.cine || player.seated || state !== 'playing') return; combat.target = a; if (combat.slowCd <= 0) { combat.slowT = 1.5; combat.slowCd = 5; } };
   animals.onAttack = onAttack; dinos.onAttack = onAttack;
@@ -223,15 +224,17 @@ async function boot() {
     const dx = best.x - player.pos.x, dz = best.z - player.pos.z, d = Math.hypot(dx, dz) || 1, m = best.mass || 1;
     best.push(dx / d * 21 * Math.sqrt(m), dz / d * 21 * Math.sqrt(m));                    // push() divides by the mass: lighter animals fly further
     if (best.state === 'attack' || best.state === 'chase' || best.state === 'charge') { best.state = 'chase'; best.windup = 0; best.hitDone = true; best.rear = 0; }
-    best.cd = Math.max(best.cd || 0, 2.2); best.speed = 0;                                 // staggered: it cannot strike again for a moment
+    best.cd = Math.max(best.cd || 0, 2.2); best.speed = 0; best.downT = 1.9;               // knocked down: it lies there, then gets up and comes again
     combat.pushCd = 1.6; combat.slowT = Math.max(combat.slowT, 1.1); game.shakeT = Math.max(game.shakeT || 0, 0.3); audio.thud(1); ui.toast('Pushed back — shoot!');
   }
   const game = { pool, grid, groundH, structures, sites, renderer, scene, camera, sky, terrain, water, world, fields, grass, place, fauna, player, audio, animals, dinos, volcano, dinoWorld, ruins, pos: player.pos, dead: false, dimension: 0, mode: selMode };
   window.__game = game; game.customStatus = CUSTOM_STATUS;
   const vehicles = makeVehicles(scene, { pool, structures, grid, audio, camera, player, animals: creatures, game }); game.vehicles = vehicles;
   const ui = new UI(game); game.ui = ui; game.shove = shove; game.combat = combat;
+  // a hit shows the animal's health above it for a few seconds; a head hit slows time for a beat and calls it
+  weapons_onHit = (e, head, killed) => { combat.bar = e; combat.barT = 4; if (head) { combat.hsT = killed ? 0.75 : 0.4; const el = $('hsBanner'); if (el) { el.textContent = killed ? 'HEADSHOT KILL' : 'HEADSHOT'; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); } } };
   player.onToast = (m) => ui.toast(m);
-  const weapons = makeWeapons(scene, camera, { audio, pool, player, toast: (m, ms, f) => ui.toast(m, ms, f), $ }); game.weapons = weapons;
+  const weapons = makeWeapons(scene, camera, { audio, pool, player, toast: (m, ms, f) => ui.toast(m, ms, f), $ }); game.weapons = weapons; weapons.onHit = (e, head, killed) => weapons_onHit && weapons_onHit(e, head, killed);
   const wraiths = makeWraiths(game); game.wraiths = wraiths;
   const tgtCache = [];
   weapons.targets = () => { if (dimension.dim) return dinos.list; tgtCache.length = 0; for (const a of animals.list) tgtCache.push(a); for (const w of wraiths.list) tgtCache.push(w); return tgtCache; };
@@ -301,7 +304,10 @@ async function boot() {
   dinos.onAlert = (a) => { if (alertCool > 0) return; const m = a.kind === 'trex' ? 'A Tyrannosaurus has spotted you. RUN!' : a.kind === 'raptor' ? 'Raptors! They hunt in packs. Keep moving!' : ''; if (m) { alertCool = 7; ui.toast(m, 3600); } };
   let alertCool = 0;
   const ALERT = { tiger: 'A tiger has spotted you. Back away or run!', bear: 'A bear rears up. Do not go any closer!', elephant: 'An elephant trumpets a warning. Keep your distance!' };
-  animals.onAlert = (a) => { if (alertCool > 0 || !ALERT[a.kind]) return; alertCool = 7; ui.toast(ALERT[a.kind], 3600); };
+  animals.onAlert = (a) => {
+    if (a.kind === 'wolf' && howlCool <= 0) { howlCool = 12; audio.call('howl', 6, 0); ui.toast('Wolves! They have your scent — get ready.', 3600); }   // you hear the pack before it reaches you
+    if (alertCool > 0 || !ALERT[a.kind]) return; alertCool = 7; ui.toast(ALERT[a.kind], 3600);
+  };
   player.onStep = (s, k, c) => audio.step(s, k, c);
   player.onLand = (v, s) => audio.land(v, s);
   player.onSplash = (v) => audio.splash(v);
@@ -499,8 +505,14 @@ async function boot() {
     return Math.abs(lx) < 2.7 && Math.abs(lz) < 3.4 && player.pos.y - groundH(cabI.x, cabI.z) < 3.2;
   }
   function frame(dt, force) {
-    combat.slowT -= dt; combat.slowCd -= dt; combat.pushCd -= dt;
-    { const near = combat.target && !combat.target.dead && Math.hypot(combat.target.x - player.pos.x, combat.target.z - player.pos.z) < 9, on = combat.slowT > 0 && near && !game.dead && state === 'playing';
+    combat.slowT -= dt; combat.slowCd -= dt; combat.pushCd -= dt; combat.hsT -= dt; combat.barT -= dt; howlCool -= dt;
+    { const el = $('ehp'), a = combat.bar; let show = false;                                   // health bar above the animal that was last hit
+      if (el && a && combat.barT > 0 && !a.dead && a.max) {
+        _hp.set(a.x, a.y + ((a.height || (a.radius || 1) * 1.7) * (a.height ? (a.scale || 1) : 1)) + 0.55, a.z).project(camera);
+        if (_hp.z < 1 && Math.abs(_hp.x) < 1.05 && Math.abs(_hp.y) < 1.05) { show = true; el.style.transform = `translate(${((_hp.x * 0.5 + 0.5) * innerWidth).toFixed(1)}px,${((-_hp.y * 0.5 + 0.5) * innerHeight).toFixed(1)}px) translate(-50%,-100%)`; el.firstElementChild.style.width = Math.max(0, Math.min(100, a.hp / a.max * 100)).toFixed(1) + '%'; }
+      }
+      if (el && show !== combat.barOn) { combat.barOn = show; el.classList.toggle('on', show); } }
+    { const near = combat.target && !combat.target.dead && Math.hypot(combat.target.x - player.pos.x, combat.target.z - player.pos.z) < 9, on = ((combat.slowT > 0 && near) || combat.hsT > 0) && !game.dead && state === 'playing';
       combat.scale += ((on ? 0.28 : 1) - combat.scale) * Math.min(1, dt * (on ? 14 : 6));
       if (on !== combat.on) { combat.on = on; document.body.classList.toggle('slowmo', on); } }
     const sdt = state === 'playing' ? dt * combat.scale : 0;

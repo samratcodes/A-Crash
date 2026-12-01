@@ -586,9 +586,9 @@ export async function generateWorld(progress = () => { }) {
   // roads: bare earth down the middle, no grass, flowers or forest on them, and the trees kept back from the verge
   if (world.roadMask) for (let k = 0; k < W * W; k++) {
     const m = world.roadMask[k]; if (!m) continue;
-    const v = m / 255, id = k * 4, core = smoothstep(0.35, 0.8, v);
+    const v = m / 255, id = k * 4, core = smoothstep(0.62, 0.96, v);
     if (core * 255 > ctrl[id + 2]) ctrl[id + 2] = core * 255;
-    ctrl[id] *= 1 - smoothstep(0.02, 0.3, v); ctrl[id + 1] *= 1 - core * 0.97; ctrl[id + 3] *= 1 - core;
+    ctrl[id] *= 1 - smoothstep(0.12, 0.5, v); ctrl[id + 1] *= 1 - core * 0.97; ctrl[id + 3] *= 1 - core;
   }
   world.dirtyCtrl = true;
   progress(0.75, 'World ready');
@@ -636,17 +636,19 @@ function buildRoads(hm, legs) {
     const ks = route(a, b); if (!ks || ks.length < 2) continue;
     for (const k of ks) used[k] = 1;
     let pts = [[A.x, A.z], ...ks.slice(1, -1).map((k) => [at(k % N), at((k / N) | 0)]), [B.x, B.z]];
+    for (let it = 0; it < 3; it++) { const o = pts.map((q) => q.slice()); for (let i = 1; i < pts.length - 1; i++) { pts[i][0] = (o[i - 1][0] + o[i][0] * 2 + o[i + 1][0]) / 4; pts[i][1] = (o[i - 1][1] + o[i][1] * 2 + o[i + 1][1]) / 4; } }   // iron the grid's zigzags out of the line
     for (let it = 0; it < 3; it++) { const q = [pts[0]]; for (let i = 0; i < pts.length - 1; i++) { const p0 = pts[i], p1 = pts[i + 1]; q.push([p0[0] * 0.75 + p1[0] * 0.25, p0[1] * 0.75 + p1[1] * 0.25], [p0[0] * 0.25 + p1[0] * 0.75, p0[1] * 0.25 + p1[1] * 0.75]); } q.push(pts[pts.length - 1]); pts = q; }
     // resample every 2 m, smooth the height along the track, then press it into the ground
     const sm = [[pts[0][0], pts[0][1]]];
     for (let i = 1; i < pts.length; i++) { let [px, pz] = sm[sm.length - 1]; const [qx, qz] = pts[i]; let d = Math.hypot(qx - px, qz - pz); while (d >= 2) { px += (qx - px) / d * 2; pz += (qz - pz) / d * 2; sm.push([px, pz]); d = Math.hypot(qx - px, qz - pz); } }
     let hs = sm.map(([x, z]) => sampleH(x, z));
-    for (let it = 0; it < 3; it++) { const o = hs.slice(); for (let i = 0; i < hs.length; i++) { let t = 0, n = 0; for (let d = -5; d <= 5; d++) { const q = i + d; if (q >= 0 && q < hs.length) { t += o[q]; n++; } } hs[i] = t / n; } }
+    const pin = sm.map(([x, z], i) => i === 0 || i === sm.length - 1 || plateau(x, z));   // the track meets each site at the site's own level
+    for (let it = 0; it < 6; it++) { const o = hs.slice(); for (let i = 0; i < hs.length; i++) { let t = 0, n = 0; for (let d = -12; d <= 12; d++) { const q = i + d; if (q >= 0 && q < hs.length) { t += o[q]; n++; } } if (!pin[i]) hs[i] = t / n; } }
     for (let i = 0; i < sm.length; i++) {
       const [x, z] = sm[i], flat = plateau(x, z), ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL);
-      for (let dj = -4; dj <= 4; dj++) for (let di = -4; di <= 4; di++) {
+      for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) {
         const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= W || jj >= W) continue;
-        const d = Math.hypot(ii * CELL - HALF - x, jj * CELL - HALF - z), w = 1 - smoothstep(2.6, 7.2, d), id = jj * W + ii;
+        const d = Math.hypot(ii * CELL - HALF - x, jj * CELL - HALF - z), w = 1 - smoothstep(4.2, 11, d), id = jj * W + ii;
         if (w > rw[id]) { rw[id] = w; rh[id] = flat ? hm[id] : hs[i]; }
       }
     }
