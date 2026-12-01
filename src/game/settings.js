@@ -21,7 +21,8 @@ export const Settings = {
 /** the rows of the title-screen settings panel (the pause menu has its own markup with the same ids pattern) */
 export const ROWS = [
   { k: 'vol', label: 'Volume', min: 0, max: 1, step: 0.02, def: 0.55, fmt: (v) => Math.round(v * 100) + '%' },
-  { k: 'ambient', label: 'Ambient music', seg: [['Off', 0], ['On', 1]], def: 0 },
+  { k: 'music', label: 'Music', seg: [['Off', 0], ['On', 1]], def: 1 },
+  { k: 'ambient', label: 'Nature sounds', seg: [['Off', 0], ['On', 1]], def: 0 },
   { k: 'sens', label: 'Mouse sensitivity', min: 0.3, max: 2.5, step: 0.05, def: 1, fmt: (v) => v.toFixed(2) },
   { k: 'fov', label: 'Field of view', min: 55, max: 100, step: 1, def: 72, fmt: (v) => Math.round(v) + '°' },
   { k: 'dist', label: 'Render distance', min: 350, max: 1800, step: 50, def: 1800, fmt: (v) => (v >= 1800 ? 'Max' : v + ' m') },

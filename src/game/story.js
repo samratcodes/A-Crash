@@ -280,6 +280,8 @@ export function makeStory(game, ctx) {
     st.compass = true; audio.page(); game.weapons.give('pistol'); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('med', true); game.weapons.give('med', true); giveJournal('plane'); save();
     say('You find a brass compass among the wreckage, the pilot\'s pistol and a first-aid kit.', 3800, 'nar');
     say('Its needle ignores north. It points inland, toward the temple.', 3800, 'think');
+    say('A walkie-talkie is clipped to the pilot\'s seat. It crackles as you pick it up.', 3400, 'nar');
+    setTimeout(() => { if (game.radio) game.radio.give(true); }, 11500);
     say('A golden marker now shows where to go. Press N for the map.', 4200, 'tip');
     say('Health does not come back by itself: stand still and press B for a bandage or M for a medkit.', 4600, 'tip');
     say('If an animal gets close, time slows as it strikes: press Q to push it back, then shoot.', 4800, 'tip');
@@ -622,6 +624,7 @@ export function makeStory(game, ctx) {
   };
   S.reset = () => {
     try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
+    if (game.radio) game.radio.reset();
     Object.assign(st, { stage: 0, compass: false, got: [0, 0, 0, 0, 0], put: [0, 0, 0, 0, 0], frag: [0, 0, 0], pages: [], cell: 0, chip: 0, tool: 0, fuel: 0, templeSeen: false, bossDead: false, repaired: false, t: 0, deaths: 0, intro: false, vars: {} });
     save(); try { localStorage.removeItem('verdant.save.story.v1'); localStorage.removeItem('verdant.sites'); } catch (e) { /* ignore */ } { const u = new URL(location.href); u.search = '?mode=story&start=new'; location.href = u.toString(); }
   };

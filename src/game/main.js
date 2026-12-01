@@ -1,3 +1,4 @@
+import { makeRadio } from './radio.js';
 import * as THREE from 'three';
 import { installFog, U } from './shaderlib.js';
 import { generateWorld, world, groundH, HALF, CELL, W, MAIN } from './world.js';
@@ -230,7 +231,7 @@ async function boot() {
   const game = { pool, grid, groundH, structures, sites, renderer, scene, camera, sky, terrain, water, world, fields, grass, place, fauna, player, audio, animals, dinos, volcano, dinoWorld, ruins, pos: player.pos, dead: false, dimension: 0, mode: selMode };
   window.__game = game; game.customStatus = CUSTOM_STATUS;
   const vehicles = makeVehicles(scene, { pool, structures, grid, audio, camera, player, animals: creatures, game }); game.vehicles = vehicles;
-  const ui = new UI(game); game.ui = ui; game.shove = shove; game.combat = combat;
+  const ui = new UI(game); game.ui = ui; const radio = makeRadio(game); game.radio = radio; game.audio = audio; game.shove = shove; game.combat = combat;
   // a hit shows the animal's health above it for a few seconds; a head hit slows time for a beat and calls it
   weapons_onHit = (e, head, killed) => { combat.bar = e; combat.barT = 4; if (head) { combat.hsT = killed ? 0.75 : 0.4; const el = $('hsBanner'); if (el) { el.textContent = killed ? 'HEADSHOT KILL' : 'HEADSHOT'; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); } } };
   player.onToast = (m) => ui.toast(m);
@@ -363,7 +364,7 @@ async function boot() {
     $('sDist').value = renderDist; $('vDist').textContent = renderDist >= 1800 ? 'Max' : renderDist + ' m';
     $('sScale').value = userPR; $('vScale').textContent = userPR.toFixed(2) + '×';
     $('sGrass').value = grass.shared.uDensity.value; $('vGrass').textContent = Math.round(grass.shared.uDensity.value * 100) + '%';
-    seg('segSpeed', sky.paused ? 0 : Math.round(sky.speed * 60)); seg('segWeather', sky.weatherTarget < 0.3 ? 0 : sky.weatherTarget < 0.8 ? 0.55 : 1); seg('segShadow', sky.shadows === false ? 0 : 1); seg('segHud', ui.full ? 1 : 0); seg('segHorror', haunt.level); seg('segAmbient', audio.ambient ? 1 : 0);
+    seg('segSpeed', sky.paused ? 0 : Math.round(sky.speed * 60)); seg('segWeather', sky.weatherTarget < 0.3 ? 0 : sky.weatherTarget < 0.8 ? 0.55 : 1); seg('segShadow', sky.shadows === false ? 0 : 1); seg('segHud', ui.full ? 1 : 0); seg('segHorror', haunt.level); seg('segMusic', Settings.get('music', 1)); seg('segAmbient', audio.ambient ? 1 : 0);
   }
   // render distance: far terrain chunks and vegetation are dropped and the fog thickens to hide the edge
   let renderDist = 1800;
@@ -461,7 +462,9 @@ async function boot() {
   segOn('segWeather', (v) => { sky.setWeather(v); });
   segOn('segShadow', (v) => { Settings.set('shadow', v); sky.shadows = v === 1; });
   segOn('segHud', (v) => { ui.setFull(v === 1); Settings.set('hud', v); });
-  segOn('segAmbient', (v) => { Settings.set('ambient', v); audio.setAmbient(v === 1); ui.toast(v ? 'Ambient music on' : 'Ambient music off'); });
+  segOn('segAmbient', (v) => { Settings.set('ambient', v); audio.setAmbient(v === 1); ui.toast(v ? 'Nature sounds on' : 'Nature sounds off'); });
+  segOn('segMusic', (v) => { Settings.set('music', v); audio.setMusic(v === 1); ui.toast(v ? 'Music on' : 'Music off'); });
+  audio.setMusic(Settings.get('music', 1) === 1);
   audio.setAmbient(Settings.get('ambient', 0) === 1);
   ui.setFull(Settings.get('hud', 1) === 1);
   // settings the player picked earlier (title screen or pause menu)
@@ -573,6 +576,8 @@ async function boot() {
       alertCool -= sdt;
       if (dimension.dim) dinos.update(t, sdt, tgt, { dead: game.dead, indoors }); else { animals.update(t, sdt, tgt, { dead: game.dead, indoors }); wraiths.update(sdt, { alive: !game.dead, night, t }); }
       if (psdt > 0 && !player.seated) player._collideCreatures(player.pos);   // and again once they have moved, so nothing ends the frame inside you
+      if (!radio.has && (game.mode === 'open' || (story.st && story.st.compass))) radio.give(game.mode === 'open');
+      radio.update(dt, pos.x, pos.z, dimension.dim ? [dinos.list] : [animals.list], dimension.dim ? null : wraiths.list);
       darkfx.update(t, camPos, dimension.mix != null ? dimension.mix : (dimension.dim ? 1 : 0), pos);
       { const sp = player.seated ? player.seated.p : pos, fy = player.seated ? sp.y : pos.y - player.eye; pickups.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead }); game.nightK = night; story.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead });
         haunt.update(sdt, t, { night, weather: wth, caveAmt, seated: !!player.seated, dead: game.dead, dim: dimension.dim, paused: state !== 'playing', zones: dimension.dim ? null : hauntZones, boss: false });
@@ -594,7 +599,7 @@ async function boot() {
       const i = Math.round((pos.x + HALF) / CELL), j = Math.round((pos.z + HALF) / CELL);
       const forest = world.ctrl[(clamp(j, 0, W - 1) * W + clamp(i, 0, W - 1)) * 4] / 255;
       const fp = world.pois.campfire;
-      audio.update(dt, { px: pos.x, pz: pos.z, py: pos.y, yaw: player.yaw, veh: game.vehicleAudio || null, heli: game.heliAudio || null, night, day, rain: wth, wind: 0.3 + 0.4 * wth, forest, fireDist: Math.hypot(pos.x - fp.x, pos.z - fp.z), under: player.underwater, speed: player.speed, indoors, inWater: player.depth > 0.3, volc: volcano.nearness(pos.x, pos.z), lava: Math.pow(volcano.nearness(pos.x, pos.z), 2), dim: dimension.mix });
+      audio.update(dt, { threat: radio.threat, px: pos.x, pz: pos.z, py: pos.y, yaw: player.yaw, veh: game.vehicleAudio || null, heli: game.heliAudio || null, night, day, rain: wth, wind: 0.3 + 0.4 * wth, forest, fireDist: Math.hypot(pos.x - fp.x, pos.z - fp.z), under: player.underwater, speed: player.speed, indoors, inWater: player.depth > 0.3, volc: volcano.nearness(pos.x, pos.z), lava: Math.pow(volcano.nearness(pos.x, pos.z), 2), dim: dimension.mix });
     }
     ui.update(dt, {});
     waypoint.update(dt, t, state === 'playing' && !game.dead && game.mode === 'story');

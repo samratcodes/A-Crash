@@ -4,6 +4,7 @@
 // and place sound: rain, thunder, campfire, volcano, footsteps, animal calls, engines, UI.
 import { waterSurface } from './world.js';
 let AMBIENT = 0;
+let MUSIC = 1;   // the calm background track (public/audio/calm.mp3): on unless switched off in Settings > Music
 import { clamp, mulberry32 } from './noise.js';
 
 const TAU = Math.PI * 2;
@@ -117,7 +118,7 @@ export const SOUNDS = {
   lake: 'lake.mp3',           // AMBIENT only
   crickets: 'cricket.mp3',       // AMBIENT only
   dimension: 'another.mp3',     // AMBIENT only (dinosaur world air)
-  music: '',          // AMBIENT only: your own ambient music track (a seamless loop); empty = the built-in soft pad
+  music: 'calm.mp3',          // AMBIENT only: your own ambient music track (a seamless loop); empty = the built-in soft pad
 };
 // default loudness of each loop before your own `vol` (files are usually much louder than the built-in noise beds)
 const LOOP_BASE = { music: 0.5, rain: 0.6, wind: 0.5, lake: 0.5, fire: 0.6, crickets: 0.35, volcano: 0.8, lava: 0.4, dimension: 0.4, helicopter: 0.6, engine_car: 0.5, engine_bike: 0.5, engine_truck: 0.5, tyre: 0.4, rumble: 0.5, horror: 0.5 };
@@ -231,6 +232,10 @@ export class Audio {
   setVolume(v) { this.vol = v; if (this.master) this.master.gain.value = v; }
   /** Ambient music + nature bed on / off (the levels fade in and out by themselves) */
   setAmbient(on) { AMBIENT = on ? 1 : 0; this.ambient = AMBIENT; }
+  /** the background music track on / off */
+  setMusic(on) { MUSIC = on ? 1 : 0; }
+  /** walkie-talkie squelch: two short blips and a breath of static */
+  radio() { if (!this.ready) return; this._tone(1320, 1320, 0.06, 0.07, 0, 'square'); this._tone(990, 990, 0.07, 0.06, 0, 'square', 0.09); this._noise(this.white, 0.22, 'bandpass', 2400, 1.2, 0.035, 0); }
   suspend(s) { if (!this.ctx) return; s ? this.ctx.suspend() : this.ctx.resume(); }
 
   // ---------------------------------------------------------------- your own sound files (see SOUNDS at the top of this file)
@@ -525,7 +530,7 @@ export class Audio {
       const M = this.music;
       if (this.t > M.next) { M.chord = (M.chord + 1) % CHORDS.length; M.voices.forEach((o, i) => set(o.frequency, CHORDS[M.chord][i], 2.6)); M.next = this.t + 18 + this.rng() * 6; }
       set(M.f.frequency, 760 + 260 * Math.sin(this.t * 0.11), 0.5);
-      if (lv('music', AMBIENT * (indoors ? 0.7 : 1) * mute, 2.5)) set(M.g.gain, 0, 0.5); else set(M.g.gain, BUILTIN_PAD ? AMBIENT * 0.075 * (indoors ? 0.7 : 1) * mute : 0, 2.5);
+      if (lv('music', MUSIC * (1 - 0.75 * clamp(st.threat || 0, 0, 1)) * (indoors ? 0.8 : 1) * mute, 1.8)) set(M.g.gain, 0, 0.5); else set(M.g.gain, BUILTIN_PAD ? AMBIENT * 0.075 * (indoors ? 0.7 : 1) * mute : 0, 2.5);
     }
     // birds / owls / thunder
     if (!under) {

@@ -47,7 +47,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
   <div id="place"></div>
   <div id="feed"></div>
   <div id="toast"></div>
-  <div id="slowFx"></div><div id="ehp"><i></i></div><div id="hsBanner"></div><div id="pushHint"><kbd>Q</kbd> Push back</div>
+  <div id="slowFx"></div><div id="ehp"><i></i></div><div id="hsBanner"></div><div id="radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v5M8 7h8a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM10 10h4M10 12.5h4M10 15h4M12 18.5h.01"/></svg><b>Overwatch</b><span></span></div><div id="pushHint"><kbd>Q</kbd> Push back</div>
   <div id="prompt" class="hidden"></div>
   <div id="xh"></div>
   <div id="jz"></div>
@@ -114,7 +114,8 @@ export default `<canvas id="view" tabindex="0"></canvas>
       <div class="row"><label>Mouse sensitivity</label><input id="sSens" type="range" min="0.3" max="2.5" step="0.05"><span class="v" id="vSens"></span></div>
       <div class="row"><label>Field of view</label><input id="sFov" type="range" min="55" max="100" step="1"><span class="v" id="vFov"></span></div>
       <div class="row"><label>Volume</label><input id="sVol" type="range" min="0" max="1" step="0.02"><span class="v" id="vVol"></span></div>
-      <div class="row sg"><label>Ambient music</label><div class="seg" id="segAmbient"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+      <div class="row sg"><label>Music</label><div class="seg" id="segMusic"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+      <div class="row sg"><label>Nature sounds</label><div class="seg" id="segAmbient"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
       <div class="row sg"><label>HUD</label><div class="seg" id="segHud"><button data-v="0">Minimal</button><button data-v="1">Full</button></div></div>
     </section>
     <section class="mp"><h4>Graphics</h4>
