@@ -81,7 +81,7 @@ export function buildStructures(scene, ctx) {
     parts.add('plank', boxG(X - 0.1, 0.06, Z - 0.1, 1.6), 0, FL - 0.03, 0);
     // log walls
     const rows = 9;
-    const doorG = [[-0.55, 0.55]], winFront = [[1.45, 2.55], [-2.55, -1.45]];
+    const doorG = [[-0.85, 0.85]], winFront = [[1.5, 2.55], [-2.55, -1.5]];
     for (let i = 0; i < rows; i++) {
       const yz = 0.5 + i * 0.275, yx = yz + 0.138, wy = yz + 0.32;
       // z-runs (front/back walls)
@@ -113,11 +113,11 @@ export function buildStructures(scene, ctx) {
     for (let k = -2; k <= 2; k++) parts.add('plank', boxG(X + 1.6, 0.12, 0.14, 1), 0, TOP + 0.02, k * 1.45);
     parts.add('log', cylG(0.12, 0.12, Z + 0.6, 8), 0, ridgeY - 0.12, 0, Math.PI / 2, 0, 0);
     // door frame + ajar door
-    parts.add('plank', boxG(0.16, 2.2, 0.12, 1), X / 2, FL + 1.1, -0.62); parts.add('plank', boxG(0.16, 2.2, 0.12, 1), X / 2, FL + 1.1, 0.62);
-    parts.add('plank', boxG(0.16, 0.14, 1.36, 1), X / 2, FL + 2.22, 0);
+    parts.add('plank', boxG(0.16, 2.2, 0.12, 1), X / 2, FL + 1.1, -0.92); parts.add('plank', boxG(0.16, 2.2, 0.12, 1), X / 2, FL + 1.1, 0.92);
+    parts.add('plank', boxG(0.16, 0.14, 1.96, 1), X / 2, FL + 2.22, 0);
     {
-      const m = new THREE.Matrix4().makeTranslation(X / 2 + 0.02, FL + 1.04, 0.55).multiply(new THREE.Matrix4().makeRotationY(1.25)).multiply(new THREE.Matrix4().makeTranslation(0, 0, -0.52));
-      const door = boxG(0.07, 2.06, 1.04, 1.2); door.applyMatrix4(m); (parts.m.dark = parts.m.dark || []).push(door);
+      const m = new THREE.Matrix4().makeTranslation(X / 2 + 0.06, FL + 1.04, 0.86).multiply(new THREE.Matrix4().makeRotationY(2.95)).multiply(new THREE.Matrix4().makeTranslation(0, 0, -0.8));
+      const door = boxG(0.07, 2.06, 1.6, 1.2); door.applyMatrix4(m); (parts.m.dark = parts.m.dark || []).push(door);
     }
     // windows (frames + glass + night glow)
     const winDefs = [[X / 2 + 0.01, 2.0, 1], [X / 2 + 0.01, -2.0, 1], [-X / 2 - 0.01, 0, 1], [0, Z / 2 + 0.01, 0], [0, -Z / 2 - 0.01, 0]];
@@ -170,7 +170,7 @@ export function buildStructures(scene, ctx) {
     // colliders & floors
     addBox(cab.x, cab.z, yaw, -X / 2, 0, 0.25, Z / 2 + 0.3);
     for (const sz of [-1, 1]) addBox(cab.x, cab.z, yaw, 0, sz * Z / 2, X / 2 + 0.3, 0.22);
-    addBox(cab.x, cab.z, yaw, X / 2, (Z / 2 + 0.3 + 0.58) / 2, 0.24, (Z / 2 + 0.3 - 0.58) / 2); addBox(cab.x, cab.z, yaw, X / 2, -(Z / 2 + 0.3 + 0.58) / 2, 0.24, (Z / 2 + 0.3 - 0.58) / 2);
+    addBox(cab.x, cab.z, yaw, X / 2, (Z / 2 + 0.3 + 0.9) / 2, 0.24, (Z / 2 + 0.3 - 0.9) / 2); addBox(cab.x, cab.z, yaw, X / 2, -(Z / 2 + 0.3 + 0.9) / 2, 0.24, (Z / 2 + 0.3 - 0.9) / 2);
     addBox(cab.x, cab.z, yaw, -X / 2 - 0.45, -1.5, 0.55, 0.75);
     addBox(cab.x, cab.z, yaw, -X / 2 + 0.4, -1.5, 0.4, 0.9);
     addBox(cab.x, cab.z, yaw, fx, fz, 0.72, 0.45); addBox(cab.x, cab.z, yaw, -X / 2 + 1.3, 2.35, 1.1, 0.55);
@@ -178,7 +178,7 @@ export function buildStructures(scene, ctx) {
     for (const s of [-1, 1]) S.colCircles.push({ x: toW(X / 2 + 0.95, s * 1.65)[0], z: toW(X / 2 + 0.95, s * 1.65)[1], r: 0.14 });
     addFloor(cab.x, cab.z, yaw, 0, 0, X / 2, Z / 2, cab.y + FL);
     addFloor(cab.x, cab.z, yaw, X / 2 + 0.85, 0, 0.8, 1.9, cab.y + FL - 0.04);
-    addFloor(cab.x, cab.z, yaw, X / 2 + 1.85, 0, 0.3, 0.9, cab.y + 0.2);
+    addFloor(cab.x, cab.z, yaw, X / 2 + 1.85, 0, 0.3, 1.3, cab.y + 0.2);
     // chimney smoke
     const cs = makeChimneySmoke(scene, ...(() => { const [wx, wz] = toW(-X / 2 - 0.45, -1.5); return [wx, cab.y + ridgeY + 1.2, wz]; })());
     S.cabin = { group: g, lantern, hearth, glowMat, lampM, ember, cs, interior: { x: cab.x, z: cab.z, yaw, X, Z } };

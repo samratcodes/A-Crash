@@ -115,7 +115,8 @@ function plane(kit, e, out) {
   st.put('bone', new THREE.SphereGeometry(0.17, 8, 6), 8.4, FL + 0.95, 0.7); st.put('bone', boxG(0.2, 0.5, 0.14, 1), 8.45, FL + 0.55, 0.7);   // the pilot
   H.rubble(st, -22, 0, 12, 7, { mat: 'metal', s: 0.9 }); H.rubble(st, 5, -9, 6, 3, { mat: 'metal', s: 0.8 });
   st.put('ash', new THREE.CircleGeometry(7, 18).rotateX(-Math.PI / 2), -2, gh + 0.04, 0);
-  end(c, out, [10.4, 0, FL + 1.0], [['rifle', -4.5, 0.8, FL + 0.2], ['ammoR', -9.5, 0.9, FL + 0.2], ['med', 5, -1, FL + 0.2], ['armor', 7, 1, FL + 0.2], ['med', -14.5, 2.4], ['ammoP', -13.5, -2.2]]);
+  const crateTop = H.crate(st, 15.5, 3.6, 0.9, 0.4, 'crate2');                                  // thrown clear of the cockpit: the compass lies on it
+  end(c, out, [15.5, 3.6, crateTop + 0.05], [['rifle', -4.5, 0.8, FL + 0.2], ['ammoR', -9.5, 0.9, FL + 0.2], ['med', 5, -1, FL + 0.2], ['armor', 7, 1, FL + 0.2], ['med', -14.5, 2.4], ['ammoP', -13.5, -2.2]]);
 }
 
 // ------------------------------------------------------------------ Sunken colonnade
