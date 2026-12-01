@@ -45,7 +45,7 @@ import { makeCrash } from './crash.js';
 import { Settings, ROWS } from './settings.js';
 import { Saves, makeSaver } from './save.js';
 import { makeTitle } from './title.js';
-import { bindUiSounds } from './uisfx.js';
+import { bindUiSounds, hoverSound } from './uisfx.js';
 
 const params = new URLSearchParams(location.search);
 const DBG = new Set((params.get('dbg') || '').split(','));
@@ -82,14 +82,23 @@ function openMode(m) {
 }
 let armedNew = 0;
 bindUiSounds($('intro'));
-// keyboard: up / down (or W / S) walk the title menu, Enter chooses (native button behaviour), Escape closes a panel
+// the title menu always has one selected item (Story Mode to begin with). Hovering an item or pressing up / down (or W / S) moves the
+// selection and it stays there when the pointer leaves; Enter opens whatever is selected. Escape closes a panel.
+const menuBtns = [...document.querySelectorAll('#tmenu button')];
+const select = (b, sound) => { if (!b || b.classList.contains('sel')) return; menuBtns.forEach((x) => x.classList.toggle('sel', x === b)); if (sound) hoverSound(); };
+select(menuBtns.find((b) => b.dataset.go === selMode) || menuBtns[0]);
+menuBtns.forEach((b) => { b.addEventListener('pointerenter', () => select(b)); b.addEventListener('focus', () => select(b)); });
 addEventListener('keydown', (e) => {
   if (phase !== 'idle' || $('intro').classList.contains('hidden')) return;
   if (e.key === 'Escape' && !$('tsub').classList.contains('hidden')) { showPanel(null); return; }
-  const dir = e.key === 'ArrowDown' || e.key === 's' || e.key === 'S' ? 1 : e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' ? -1 : 0; if (!dir) return;
   if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
-  const host = $('tmenu').classList.contains('hidden') ? $('tsub') : $('tmenu'), list = [...host.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent !== null); if (!list.length) return;
-  const i = list.indexOf(document.activeElement); list[(i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length)].focus(); e.preventDefault();
+  const onMenu = !$('tmenu').classList.contains('hidden');
+  if (e.key === 'Enter' && onMenu) { const b = menuBtns.find((x) => x.classList.contains('sel')); if (b) { e.preventDefault(); b.click(); } return; }
+  const dir = e.key === 'ArrowDown' || e.key === 's' || e.key === 'S' ? 1 : e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' ? -1 : 0; if (!dir) return;
+  e.preventDefault();
+  if (onMenu) { const i = menuBtns.findIndex((x) => x.classList.contains('sel')); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); select(menuBtns[(i + dir + menuBtns.length) % menuBtns.length], true); return; }
+  const list = [...$('tsub').querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent !== null); if (!list.length) return;
+  const i = list.indexOf(document.activeElement); list[(i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length)].focus();
 });
 document.querySelectorAll('#tmenu button').forEach((b) => b.addEventListener('click', () => { if (phase !== 'idle') return; const g = b.dataset.go; if (g === 'open' || g === 'story') openMode(g); else showPanel(g === 'settings' ? 'pSettings' : 'pControls'); }));
 document.querySelectorAll('#tsub .back').forEach((b) => b.addEventListener('click', () => showPanel(null)));
