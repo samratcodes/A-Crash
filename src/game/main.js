@@ -82,6 +82,15 @@ function openMode(m) {
 }
 let armedNew = 0;
 bindUiSounds($('intro'));
+// keyboard: up / down (or W / S) walk the title menu, Enter chooses (native button behaviour), Escape closes a panel
+addEventListener('keydown', (e) => {
+  if (phase !== 'idle' || $('intro').classList.contains('hidden')) return;
+  if (e.key === 'Escape' && !$('tsub').classList.contains('hidden')) { showPanel(null); return; }
+  const dir = e.key === 'ArrowDown' || e.key === 's' || e.key === 'S' ? 1 : e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' ? -1 : 0; if (!dir) return;
+  if (e.target && /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName)) return;
+  const host = $('tmenu').classList.contains('hidden') ? $('tsub') : $('tmenu'), list = [...host.querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent !== null); if (!list.length) return;
+  const i = list.indexOf(document.activeElement); list[(i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length)].focus(); e.preventDefault();
+});
 document.querySelectorAll('#tmenu button').forEach((b) => b.addEventListener('click', () => { if (phase !== 'idle') return; const g = b.dataset.go; if (g === 'open' || g === 'story') openMode(g); else showPanel(g === 'settings' ? 'pSettings' : 'pControls'); }));
 document.querySelectorAll('#tsub .back').forEach((b) => b.addEventListener('click', () => showPanel(null)));
 $('bCont').addEventListener('click', () => { if (!$('bCont').disabled) startLoad('continue'); });

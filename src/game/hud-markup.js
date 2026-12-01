@@ -34,7 +34,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
     </div>
     <div id="tload" class="hidden"><div class="lt" id="tLoadT"></div><div class="bar"><i id="bar"></i></div><p class="st" id="status"></p><button id="go" class="hidden">Enter the island</button></div>
   </div>
-  <div class="tfoot">Use headphones &middot; best in a quiet room</div>
+  <div class="tfoot"><span class="pc-only"><kbd>&uarr;</kbd> <kbd>&darr;</kbd> Navigate <i>/</i> <kbd>Enter</kbd> Select <i>/</i></span><span>Use headphones</span></div>
 </div>
 
 <div id="hud" class="off">
