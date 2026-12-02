@@ -4,6 +4,7 @@ import * as THREE from 'three';
 import { buildPlane } from './plane_model.js';
 import { makeSeats } from './seat.js';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { mergeGeometries as mergeG } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
@@ -67,6 +68,11 @@ const M = (c, r = 0.9, m = 0, o = {}) => new THREE.MeshStandardMaterial({ color:
 const box = (w, h, d, mat, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); b.position.set(x, y, z); return b; };
 const glowTex = () => tex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
 const puffTex = () => tex(128, 128, (g) => { for (let i = 0; i < 14; i++) { const x = 44 + R() * 40, y = 48 + R() * 32, r0 = 14 + R() * 20, r = g.createRadialGradient(x, y, 0, x, y, r0); r.addColorStop(0, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); } });
+// The light of the island at the hour the game starts: violet-blue overhead, rose in the middle sky, peach on the horizon, a low warm sun.
+const SKY = { top: 0x47508a, mid: 0xd9a3a6, bot: 0xf8cfa6, sun: 0xffcf9a, fog: 0xdcb6ae, hemiSky: 0xcfc0de, hemiGround: 0x6d5c4a };
+/** ground height around the airfield: dead flat on and near the pavement, rising into hills further out */
+function hillY(x, z) { const d = Math.max(0, Math.max(Math.abs(x) - 560, Math.abs(z) - 1900, Math.hypot(x, z) - 1500)); const k = Math.min(1, d / 1400); return k * k * (130 + 90 * Math.sin(x * 0.0021 + 1.3) * Math.cos(z * 0.0017) + 50 * Math.sin(x * 0.006 + z * 0.004)); }
+const mergeGeo = (a) => mergeG(a.map((g) => (g.index ? g.toNonIndexed() : g)));
 let RND = null; const ENVS = {};
 /** reflections of the sky on paint and glass: an environment map made from the same sky dome the scene shows */
 function skyEnv(top, mid, bot) { const k = [top, mid, bot].join(); if (!RND) return null; if (!ENVS[k]) { const sc = new THREE.Scene(); sc.add(skyDome(top, mid, bot)); const g = new THREE.Mesh(new THREE.CircleGeometry(5900, 24), new THREE.MeshBasicMaterial({ color: 0x6f716c })); g.rotation.x = -Math.PI / 2; g.position.y = -30; sc.add(g); const pm = new THREE.PMREMGenerator(RND); ENVS[k] = pm.fromScene(sc, 0, 10, 12000).texture; pm.dispose(); } return ENVS[k]; }
@@ -111,17 +117,28 @@ const GEAR_Y = 3.55;      // model origin above the tarmac when it stands on its
 // ---------------------------------------------------------------------------------------------------------------- airport
 function airport() {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 2, 0.5, 9000), glow = glowTex();
-  scene.fog = new THREE.FogExp2(0xcfdcea, 0.00034);
-  const dome = skyDome(0x2f6fc4, 0x9cc4ea, 0xf4e6cf); scene.add(dome); clouds(scene, puffTex(), 46, 0xffffff, 900, 1700, 9000, 1500, 0.75);
-  const sunDir = new THREE.Vector3(-0.66, 0.34, -0.66).normalize(); scene.environment = skyEnv(0x2f6fc4, 0x9cc4ea, 0xf4e6cf); scene.environmentIntensity = 0.55;
-  const sun = new THREE.DirectionalLight(0xfff0d8, 4.6); sun.position.copy(sunDir).multiplyScalar(100); scene.add(sun, sun.target); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); { const c = sun.shadow.camera; c.left = -70; c.right = 70; c.top = 70; c.bottom = -70; c.near = 10; c.far = 600; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; }
-  scene.add(new THREE.HemisphereLight(0xcfe0f6, 0x7d7a72, 2.2));
+  scene.fog = new THREE.FogExp2(SKY.fog, 0.00028);
+  const dome = skyDome(SKY.top, SKY.mid, SKY.bot); scene.add(dome); clouds(scene, puffTex(), 46, 0xffd9c8, 900, 1700, 9000, 1500, 0.7);
+  const sunDir = new THREE.Vector3(-0.7, 0.24, -0.66).normalize(); scene.environment = skyEnv(SKY.top, SKY.mid, SKY.bot); scene.environmentIntensity = 0.6;
+  const sun = new THREE.DirectionalLight(SKY.sun, 4.8); sun.position.copy(sunDir).multiplyScalar(100); scene.add(sun, sun.target); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); { const c = sun.shadow.camera; c.left = -70; c.right = 70; c.top = 70; c.bottom = -70; c.near = 10; c.far = 600; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; }
+  scene.add(new THREE.HemisphereLight(SKY.hemiSky, SKY.hemiGround, 2.1));
   const fill = new THREE.DirectionalLight(0xffd9b8, 1.6); fill.position.set(0.5, 0.5, 0.8); scene.add(fill);      // dawn sky bouncing back onto the near side
-  scene.add(sprite(glow, 0xfff6e0, 700, sunDir.x * 5000, sunDir.y * 5000, sunDir.z * 5000, 1), sprite(glow, 0xffe2b8, 2600, sunDir.x * 5000, sunDir.y * 5000 - 60, sunDir.z * 5000, 0.35));
+  scene.add(sprite(glow, 0xfff0d0, 760, sunDir.x * 5000, sunDir.y * 5000, sunDir.z * 5000, 1), sprite(glow, 0xffc890, 3400, sunDir.x * 5000, sunDir.y * 5000 - 60, sunDir.z * 5000, 0.35));
   // ground, apron, runway
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), M(0x5f7a45, 1)); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.05; scene.add(grass);
-  const asph = tex(256, 256, (g, w, h) => { g.fillStyle = '#5a5d62'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},${0.03 + R() * 0.05})`; g.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); } g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1.5; g.strokeRect(0, 0, w, h); }, [40, 30]);
-  const apron = new THREE.Mesh(new THREE.PlaneGeometry(520, 380), M(0xffffff, 0.92, 0, { map: asph })); apron.rotation.x = -Math.PI / 2; apron.position.set(40, 0, 0); apron.receiveShadow = true; scene.add(apron);
+  // meadow like the island's: golden-green, mottled, mown stripes beside the pavement
+  const gtx = tex(512, 512, (g, w, h) => { g.fillStyle = '#6a7038'; g.fillRect(0, 0, w, h); for (let i = 0; i < 60; i++) { const x = R() * w, y = R() * h, r = 30 + R() * 90, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${R() < 0.5 ? '70,92,40' : '150,136,62'},0.5)`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; for (const ox of [-w, 0, w]) for (const oy of [-h, 0, h]) g.fillRect(x - r + ox, y - r + oy, r * 2, r * 2); } for (let i = 0; i < 26000; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '200,184,96' : '40,58,26'},${0.12 + R() * 0.2})`; g.fillRect(R() * w, R() * h, 1, 2 + R() * 4); } }, [70, 70]);
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), M(0xffffff, 1, 0, { map: gtx })); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.05; grass.receiveShadow = true; scene.add(grass);
+  const asph = tex(512, 512, (g, w, h) => {
+    g.fillStyle = '#8c8e90'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,250,240' : '30,30,34'},${0.03 + R() * 0.07})`; g.fillRect(i * 128, j * 128, 128, 128); }                    // slabs poured on different days
+    for (let i = 0; i < 16000; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},${0.03 + R() * 0.06})`; g.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); }
+    g.strokeStyle = 'rgba(20,20,22,.55)'; g.lineWidth = 2; for (let i = 0; i <= 4; i++) { g.beginPath(); g.moveTo(i * 128, 0); g.lineTo(i * 128, h); g.moveTo(0, i * 128); g.lineTo(w, i * 128); g.stroke(); }     // joints, tarred
+    g.strokeStyle = 'rgba(15,15,16,.5)'; g.lineWidth = 1.2; for (let i = 0; i < 7; i++) { let x = R() * w, y = R() * h; g.beginPath(); g.moveTo(x, y); for (let k = 0; k < 6; k++) { x += (R() - 0.5) * 50; y += (R() - 0.5) * 50; g.lineTo(x, y); } g.stroke(); }   // sealed cracks
+  }, [16, 12]);
+  // large stains and tyre tracks laid over the slabs so the apron never repeats
+  const stain = tex(1024, 1024, (g, w, h) => { g.clearRect(0, 0, w, h); for (let i = 0; i < 90; i++) { const x = R() * w, y = R() * h, r = 12 + R() * 70, gr = g.createRadialGradient(x, y, 0, x, y, r); gr.addColorStop(0, `rgba(${R() < 0.7 ? '18,17,16' : '225,222,214'},${0.12 + R() * 0.3})`); gr.addColorStop(1, 'rgba(0,0,0,0)'); g.fillStyle = gr; g.fillRect(x - r, y - r, r * 2, r * 2); } g.strokeStyle = 'rgba(12,12,12,.2)'; for (let i = 0; i < 46; i++) { g.lineWidth = 2 + R() * 3; g.beginPath(); const x = R() * w, y = R() * h; g.moveTo(x, y); g.bezierCurveTo(x + (R() - 0.5) * 400, y + (R() - 0.5) * 200, x + (R() - 0.5) * 400, y + (R() - 0.5) * 300, x + (R() - 0.5) * 700, y + (R() - 0.5) * 400); g.stroke(); } });
+  { const sm = new THREE.Mesh(new THREE.PlaneGeometry(520, 380), new THREE.MeshBasicMaterial({ map: stain, transparent: true, depthWrite: false, opacity: 0.9 })); sm.rotation.x = -Math.PI / 2; sm.position.set(40, 0.02, 0); scene.add(sm); }
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(520, 380), M(0xffffff, 0.86, 0, { map: asph })); apron.rotation.x = -Math.PI / 2; apron.position.set(40, 0, 0); apron.receiveShadow = true; scene.add(apron);
   const rw = tex(256, 4096, (g, w, h) => {
     g.fillStyle = '#34373b'; g.fillRect(0, 0, w, h);
     for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},${0.02 + R() * 0.05})`; g.fillRect(R() * w, R() * h, 1 + R() * 2, 2 + R() * 6); }
@@ -172,12 +189,33 @@ function airport() {
     for (let k = 0; k < 9; k++) { const b = suitcase(BAGS[k * 3 % BAGS.length], 0.46 + (k % 3) * 0.05, 0.66 + (k % 4) * 0.07); b.position.set(58.2 + k * 0.7, 0.04, 12.4 + (k % 2) * 0.55); b.rotation.y = R() * 3; scene.add(shade(b)); } }
   for (let k = 0; k < 7; k++) { const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 8), M(0xff6a1a, 0.7)); cone.position.set(58 + (k % 4) * 9, 0.3, k < 4 ? 18 : -19); scene.add(cone); }
   [['male_adult_05', 61, 21, 2.4, 'stand'], ['business_male_02', 63.2, 22.5, -1.9, 'walk'], ['pilot_male_02', 70, 15.5, 0.6, 'walk']].forEach(([n, x, z, ry, po]) => { const q = person(n, { pose: po }); if (q) { q.position.set(x, 0, z); q.rotation.y = ry; scene.add(q); } });
-  for (let k = 0; k < 60; k++) { const a = R() * TAU, r = 6 + R() * 5, t = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 6), M([0x3f6a35, 0x35592e, 0x4a7a3c][k % 3], 1)); t.scale.y = 1.25; t.position.set(210 + R() * 500 - (k % 2) * 60, r * 0.9, -420 + k * 15 + Math.sin(a) * 20); scene.add(t); }
+  // the same dark conifers as the island, in belts around the field and thick on the hills behind
+  { const tg = [], cone = (r, h, y) => { const c = new THREE.ConeGeometry(r, h, 7); c.translate(0, y, 0); return c.toNonIndexed(); };
+    const crown = mergeGeo([cone(3.2, 6.5, 6.2), cone(2.5, 5.5, 9.6), cone(1.7, 4.6, 12.6), cone(0.9, 3.2, 15.2)]), trunk = new THREE.CylinderGeometry(0.35, 0.5, 4, 6).translate(0, 2, 0);
+    const N = 3200, cm = new THREE.InstancedMesh(crown, M(0x55665a, 1), N), tm = new THREE.InstancedMesh(trunk, M(0x3c2c20, 1), N), d = new THREE.Object3D(), col = new THREE.Color(); let n = 0;
+    while (n < N) { const x = (R() - 0.5) * 4400, z = (R() - 0.5) * 5600; if (x > -300 && x < 300 && Math.abs(z) < 1750) continue; if (x >= 300 && x < 520 && Math.abs(z) < 420 && R() < 0.85) continue; const dn = Math.hypot(x, z); if (R() < 0.35 && dn < 1200) continue;
+      const sc = 1.3 + R() * 1.5; d.position.set(x, hillY(x, z), z); d.rotation.y = R() * 6; d.scale.set(sc, sc * (0.9 + R() * 0.4), sc); d.updateMatrix(); cm.setMatrixAt(n, d.matrix); tm.setMatrixAt(n, d.matrix); cm.setColorAt(n, col.setHSL(0.37 + R() * 0.05, 0.35 + R() * 0.15, 0.07 + R() * 0.06)); n++; }
+    cm.castShadow = tm.castShadow = true; scene.add(cm, tm); }
+  // rolling country beyond the fence: real ground rising into wooded hills (the trees above stand on it)
+  { const hg = new THREE.PlaneGeometry(9000, 9000, 90, 90); hg.rotateX(-Math.PI / 2); const hp = hg.attributes.position; for (let i = 0; i < hp.count; i++) hp.setY(i, hillY(hp.getX(i), hp.getZ(i)) - 0.3); hg.computeVertexNormals(); const hm = new THREE.Mesh(hg, M(0x748052, 1, 0, { map: gtx })); hm.receiveShadow = true; scene.add(hm); grass.visible = false; }
+  // runway furniture: approach lights on their bars, PAPI, windsock, taxiway signs, the perimeter fence
+  { const post = M(0x8a8f96, 0.5, 0.6), LN0 = lamps.length;
+    for (const end of [-1, 1]) for (let k = 1; k <= 9; k++) { const z = end * (1510 + k * 30); scene.add(box(k % 3 === 0 ? 22 : 5, 0.15, 0.15, post, -190, 1.6, z), box(0.15, 1.6, 0.15, post, -190, 0.8, z)); for (let q = -2; q <= 2; q++) lamps.push([-190 + q * (k % 3 === 0 ? 5 : 1.1), 1.8, z, 0xfff4dc, 1.3]); }
+    for (let q = 0; q < 4; q++) { scene.add(box(1.0, 0.5, 0.8, M(0xd8641c, 0.6), -150 - q * 3, 0.5, -1150)); lamps.push([-150 - q * 3, 0.55, -1149.5, q < 2 ? 0xffffff : 0xff2a1a, 1.5]); }
+    for (const [x, y, z, c, sz] of lamps.slice(LN0)) scene.add(sprite(glow, c, sz, x, y, z, 0.95));
+    const sock = new THREE.Group(); sock.add(box(0.14, 7, 0.14, post, 0, 3.5, 0)); const sk = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.4, 12, 1, true), M(0xff6a1a, 0.8, 0, { side: THREE.DoubleSide })); sk.rotation.z = Math.PI / 2 + 0.25; sk.position.set(1.7, 6.6, 0); sock.add(sk); sock.position.set(-140, 0, -40); scene.add(shade(sock));
+    for (const [x, z, t, c] of [[-112, 150, 'A  27 →', '#f4c020'], [-112, -150, '← 09  A', '#f4c020'], [-60, 60, 'B', '#111']]) { const st = tex(256, 96, (g, w, h) => { g.fillStyle = c; g.fillRect(0, 0, w, h); g.fillStyle = c === '#111' ? '#f4c020' : '#111'; g.font = '700 64px Arial'; g.textAlign = 'center'; g.fillText(t, w / 2, 70); }); const sg = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.9, 0.25), [post, post, post, post, new THREE.MeshBasicMaterial({ map: st }), new THREE.MeshBasicMaterial({ map: st })]); sg.position.set(x, 0.85, z); sg.rotation.y = Math.PI / 2; scene.add(sg, box(0.12, 0.5, 0.12, post, x, 0.25, z - 0.8), box(0.12, 0.5, 0.12, post, x, 0.25, z + 0.8)); }
+    const ft = tex(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.strokeStyle = 'rgba(190,196,202,.9)'; g.lineWidth = 1.2; for (let i = -64; i < 128; i += 8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i + 64, 64); g.moveTo(i + 64, 0); g.lineTo(i, 64); g.stroke(); } }, [900, 1]);
+    const fence = new THREE.Mesh(new THREE.PlaneGeometry(3600, 2.6), new THREE.MeshBasicMaterial({ map: ft, transparent: true, side: THREE.DoubleSide })); fence.rotation.y = Math.PI / 2; fence.position.set(-262, 1.3, 0); scene.add(fence, box(0.1, 0.1, 3600, post, -262, 2.6, 0));
+    const fp = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 2.9, 0.12), post, 360), dd = new THREE.Object3D(); for (let k = 0; k < 360; k++) { dd.position.set(-262, 1.45, -1800 + k * 10); dd.updateMatrix(); fp.setMatrixAt(k, dd.matrix); } scene.add(fp);
+    // fuel bowser and ground power by the aircraft
+    const bow = new THREE.Group(), tank = new THREE.Mesh(new THREE.CapsuleGeometry(1.15, 4.6, 6, 18), M(0xf3f4f5, 0.35, 0.4)); tank.rotation.z = Math.PI / 2; tank.position.set(-0.6, 1.9, 0); bow.add(tank, rbox(2.0, 1.9, 2.3, 0.2, M(0xc8271e, 0.5, 0.2), 3.6, 1.45, 0), box(1.2, 0.8, 2.32, M(0x10161c, 0.1, 0.8), 3.9, 1.95, 0), box(7.6, 0.25, 2.2, M(0x2a2c2f, 0.8), 0.6, 0.72, 0)); for (const [x, z] of [[-2.4, -1], [-2.4, 1], [-1.2, -1], [-1.2, 1], [3.6, -1], [3.6, 1]]) bow.add(wheel(0.45, 0.3, x, 0.45, z)); bow.position.set(84, 0, -19); bow.rotation.y = 0.5; scene.add(shade(bow));
+    const gpu = new THREE.Group(); gpu.add(rbox(2.2, 1.2, 1.3, 0.12, M(0xe9c21c, 0.6, 0.2), 0, 0.95, 0)); for (const [x, z] of [[-0.7, -0.65], [-0.7, 0.65], [0.7, -0.65], [0.7, 0.65]]) gpu.add(wheel(0.25, 0.16, x, 0.25, z)); gpu.position.set(66, 0, -9); gpu.rotation.y = 0.3; scene.add(shade(gpu)); }
   // hangars, apron floodlights, service trucks, far hills
-  for (const [x, z, w] of [[110, 230, 90], [10, 250, 70]]) { const h = new THREE.Mesh(new THREE.CylinderGeometry(22, 22, w, 20, 1, false, 0, Math.PI), M(0x9ba1a8, 0.55, 0.5)); h.rotation.z = Math.PI / 2; h.rotation.y = Math.PI / 2; h.position.set(x, 0, z); scene.add(h); }
+  for (const [x, z, w] of [[110, 230, 90], [10, 250, 70]]) { const h = new THREE.Mesh(new THREE.CylinderGeometry(22, 22, w, 20, 1, false, 0, Math.PI), M(0xffffff, 0.5, 0.55, { map: tex(256, 64, (g, ww, hh) => { for (let i = 0; i < ww; i += 4) { g.fillStyle = i % 8 ? '#aab0b6' : '#8d9399'; g.fillRect(i, 0, 4, hh); } for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(110,70,40,${R() * 0.15})`; g.fillRect(R() * ww, 0, 3 + R() * 8, hh); } }, [1, 6]) })); scene.add(box(w * 0.7, 15, 0.6, M(0x5d646c, 0.5, 0.5), x, 7.5, z - 21.6)); h.rotation.z = Math.PI / 2; h.rotation.y = Math.PI / 2; h.position.set(x, 0, z); scene.add(h); }
   for (const [x, z] of [[90, -150], [90, 110], [-40, -170], [-40, 175]]) { scene.add(box(0.5, 24, 0.5, M(0x7a7f86, 0.6, 0.5), x, 12, z), box(4, 0.8, 1.2, M(0x333333), x, 24, z)); scene.add(sprite(glow, 0xfff1d0, 26, x, 23.6, z, 0.9)); }
   
-  for (let i = 0; i < 9; i++) { const r = 500 + R() * 700, h = 90 + R() * 200, m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), M(0x6f86a2, 1)); const a = -2.6 + i * 0.36; m.position.set(Math.cos(a) * 3600, h / 2 - 12, Math.sin(a) * 3600); scene.add(m); }
+  for (let i = 0; i < 9; i++) { const r = 500 + R() * 700, h = 90 + R() * 200, m = new THREE.Mesh(new THREE.ConeGeometry(r * 1.4, h * 1.5, 14), M(0x7c6f8e, 1)); const a = -2.6 + i * 0.36; m.position.set(Math.cos(a) * 3600, h / 2 - 12, Math.sin(a) * 3600); scene.add(m); }
   // the aeroplane
   const plane = buildPlane({ healthy: true }); addGear(plane); scene.add(shade(plane.root)); shade(term, true, true);
   const P = plane.root; const park = () => { P.position.set(72, GEAR_Y, 0); P.rotation.set(0, -Math.PI / 2 - 0.25, 0); };
@@ -251,7 +289,7 @@ function gate() {
 function cabin() {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 2, 0.05, 200), glow = glowTex();
   scene.background = new THREE.Color(0x0b0d12); scene.fog = new THREE.Fog(0x1a1e26, 9, 30);
-  scene.add(new THREE.HemisphereLight(0xdfe9f6, 0x8a857c, 2.0)); { const sn = new THREE.DirectionalLight(0xfff0d8, 1.6); sn.position.set(-1, 0.5, 0.3); scene.add(sn); }
+  scene.add(new THREE.HemisphereLight(0xe6dcea, 0x8a7c70, 1.9)); { const sn = new THREE.DirectionalLight(SKY.sun, 2.0); sn.position.set(-1, 0.45, 0.3); scene.add(sn); }
   const LEN = 26, shell = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, LEN, 40, 1, true), M(0xe4e2dc, 0.85, 0, { side: THREE.BackSide })); shell.rotation.x = Math.PI / 2; shell.position.y = 0.95; scene.add(shell);
   const carpet = tex(64, 64, (g, w, h) => { g.fillStyle = '#1c2740'; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(120,150,220,${R() * 0.12})`; g.fillRect(R() * w, R() * h, 2, 2); } }, [6, 40]);
   scene.add(box(4.5, 0.1, LEN, M(0xffffff, 1, 0, { map: carpet }), 0, -0.05, 0));
@@ -268,10 +306,10 @@ function cabin() {
   const PAX = ['male_adult_01', 'female_adult_01', 'business_male_02', 'female_adult_04', 'male_adult_05', 'business_female_01'];
   let pi = 0; for (const z of rows) for (const x of XS) { if (z < -8.5 || z > 6 || R() > 0.62) continue; const asleep = R() < 0.3, p = person(PAX[(pi++ * 5 + ((R() * 3) | 0)) % PAX.length], { pose: asleep ? 'sleep' : 'sit', look: (R() - 0.5) * 0.7, loll: (R() - 0.5) * 0.8, nod: 0.15 + R() * 0.3 }); if (!p) continue; p.position.set(x, 0, z); p.scale.setScalar(0.95 + R() * 0.08); scene.add(p); }
   // the flight attendant with her trolley, further up the aisle
-  const fa = person('business_female_01', { pose: 'serve' }) || new THREE.Group(); fa.position.set(0, 0, 4.4); scene.add(fa);
+  const fa = new THREE.Group();      // (no cabin crew in the aisle)
   const cart = new THREE.Group(); cart.add(box(0.36, 0.95, 0.8, M(0xb9bec6, 0.35, 0.7), 0, 0.52, 0), box(0.38, 0.03, 0.82, M(0x70757c, 0.4, 0.6), 0, 1.01, 0));
   for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.09, 10), M([0xffffff, 0xd94a3a, 0x3a7bd9][k % 3], 0.4)); c.position.set((k % 2 - 0.5) * 0.16, 1.07, (k / 2 | 0) * 0.2 - 0.2); cart.add(c); }
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.2, 12), M(0xdadde2, 0.2, 0.9)); pot.position.set(0, 1.12, 0.3); cart.add(pot); cart.position.set(0, 0, 3.9); scene.add(cart);
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.2, 12), M(0xdadde2, 0.2, 0.9)); pot.position.set(0, 1.12, 0.3); cart.add(pot); cart.position.set(0, 0, 3.9);
   const look = new THREE.Vector3();
   return {
     scene, cam,
@@ -349,10 +387,10 @@ function waterNormals() {
   g.putImageData(im, 0, 0); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.anisotropy = 8; return t;
 }
 function ocean(scene, glow, puff, stormy) {
-  const dome = skyDome(stormy ? 0x1b2536 : 0x2f6fc0, stormy ? 0x5d6b7c : 0x9fc6ea, stormy ? 0x8b97a2 : 0xdcebf6); scene.add(dome);
+  const dome = skyDome(stormy ? 0x1b2536 : SKY.top, stormy ? 0x5d6b7c : SKY.mid, stormy ? 0x8b97a2 : SKY.bot); scene.add(dome);
   // open sea: deep blue, glossy, two layers of ripples sliding over each other, the sky and the sun reflected in it
   const wn = waterNormals(), wn2 = wn.clone(); wn.repeat.set(110, 110); wn2.repeat.set(23, 23); wn2.needsUpdate = true;
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000, 1, 1), new THREE.MeshStandardMaterial({ color: stormy ? 0x16303c : 0x0c3f66, roughness: 0.22, metalness: 0.2, normalMap: wn, normalScale: new THREE.Vector2(0.28, 0.28), envMapIntensity: 1.4 })); sea.rotation.x = -Math.PI / 2; scene.add(sea);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000, 1, 1), new THREE.MeshStandardMaterial({ color: stormy ? 0x16303c : 0x1a3a5c, roughness: 0.22, metalness: 0.2, normalMap: wn, normalScale: new THREE.Vector2(0.28, 0.28), envMapIntensity: 1.4 })); sea.rotation.x = -Math.PI / 2; scene.add(sea);
   sea.onBeforeRender = (r, sc, cam) => { const tt = performance.now() / 1000, T = 40000 / 110; sea.position.x = cam.position.x; sea.position.z = cam.position.z; wn.offset.set(cam.position.x / T + tt * 0.02, -cam.position.z / T + tt * 0.013); };
   const isl = new THREE.Group(), rock = M(0x4a5148, 1), jungle = M(0x24512c, 1), sand = M(0xcbb98a, 1);
   const beach = new THREE.Mesh(new THREE.CylinderGeometry(1500, 1650, 14, 40), sand); beach.position.y = 2; isl.add(beach);
@@ -435,9 +473,9 @@ function cockpit() {
 // ---------------------------------------------------------------------------------------------------------------- the dive
 function dive() {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 2, 0.5, 40000), glow = glowTex(), puff = puffTex();
-  scene.fog = new THREE.FogExp2(0xc4d8ea, 0.00011); scene.environment = skyEnv(0x2f6fc4, 0x9cc4ea, 0xf4e6cf); scene.environmentIntensity = 0.6;
-  const W = ocean(scene, glow, puff, false); W.isl.visible = false; clouds(scene, puff, 80, 0xffffff, 700, 2300, 20000, 2400, 0.8);
-  const sun = new THREE.DirectionalLight(0xfff0d8, 4.2); sun.position.set(-0.66, 0.5, -0.4); scene.add(sun); scene.add(new THREE.HemisphereLight(0xcfe0f6, 0x5f6c78, 2.3));
+  scene.fog = new THREE.FogExp2(SKY.fog, 0.00011); scene.environment = skyEnv(SKY.top, SKY.mid, SKY.bot); scene.environmentIntensity = 0.6;
+  const W = ocean(scene, glow, puff, false); W.isl.visible = false; clouds(scene, puff, 80, 0xffd9c8, 700, 2300, 20000, 2400, 0.75);
+  const sun = new THREE.DirectionalLight(SKY.sun, 4.4); sun.position.set(-0.7, 0.3, -0.5); scene.add(sun); scene.add(new THREE.HemisphereLight(SKY.hemiSky, 0x5f5a68, 2.2));
   const plane = buildPlane({ healthy: true }); scene.add(plane.root); const P = plane.root;
   const fire = sprite(glow, 0xff7a20, 9, 0, 0, 0, 0), fire2 = sprite(glow, 0xffd070, 4, 0, 0, 0, 0), flash = sprite(glow, 0xfff2c0, 60, 0, 0, 0, 0); scene.add(fire, fire2, flash);
   const trail = []; for (let i = 0; i < 60; i++) { const s = sprite(puff, 0x1c1b1a, 6, 0, -999, 0, 0, false); scene.add(s); trail.push({ s, age: 99 }); }
