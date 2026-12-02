@@ -242,6 +242,18 @@ export function makeAnimals(scene, ctx) {
               if (d < hold - 0.35) { const p = { x: a.x - dx / Math.max(d, 0.01) * 2.2 * dt, z: a.z - dz / Math.max(d, 0.01) * 2.2 * dt }; grid.resolve(p, cfg.r, a.y); structures.collide(p, cfg.r, a.y); a.x = p.x; a.z = p.z; a.circ.x = a.x; a.circ.z = a.z; }   // too close: it gives ground
             } else steer(a, dt, aim, sp * (d < hold + 3 ? 0.35 + 0.65 * (d - hold) / 3 : 1), 1.0);
             a.hpT = a.kind === 'elephant' ? -0.15 : 0.12; if (a.kind === 'elephant') { a.ear += (0.8 - a.ear) * Math.min(1, dt * 6); a.trunk += (0.7 - a.trunk) * Math.min(1, dt * 4); }
+            // threat display before the charge, as the real animals do: a bear stands to its full height and roars; an elephant stops,
+            // spreads its ears, throws its trunk up and trumpets, stamping. Then it comes, faster than before.
+            { const DISP = a.kind === 'bear' ? [11, 1.5] : a.kind === 'elephant' ? [19, 1.8] : null, nowT = performance.now();
+              if (DISP && !(a.dispT > 0) && (!a.bluffAt || nowT - a.bluffAt > 30000) && d < DISP[0] && d > hold + 3 && !(a.wary > 0)) { a.bluffAt = nowT; a.dispT = DISP[1]; audio.call(a.kind === 'elephant' ? 'trumpet' : 'bear', d, 0); }
+              if (a.dispT > 0) {
+                a.dispT -= dt; a.speed *= Math.pow(0.0005, dt); let dh = toward - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += clamp(dh, -cfg.turn * 2 * dt, cfg.turn * 2 * dt);
+                if (a.kind === 'bear') { a.rear += (1.0 - a.rear) * Math.min(1, dt * 16); a.hpT = -0.2; }
+                else { a.ear += (1.2 - a.ear) * Math.min(1, dt * 10); a.trunk += (1.2 - a.trunk) * Math.min(1, dt * 8); a.hop = Math.abs(Math.sin(t * 8)) * 0.06; a.hpT = -0.3; }
+                if (a.dispT <= 0) { a.surge = 5; a.hop = 0; a.stam = Math.max(a.stam, cfg.stam || 6); }
+                break;
+              }
+              if (a.surge > 0) { a.surge -= dt; a.speed = Math.min(cfg.run * 1.3, a.speed + cfg.run * 0.6 * dt); } }
             if (a.wary > 0) {                                                               // just thrown off: it keeps its distance and circles, head toward you
               a.wary -= dt; const ca = toward + Math.PI / 2 * (a.id % 2 ? 1 : -1) + (d < 6 ? 0.5 * (a.id % 2 ? 1 : -1) : 0); steer(a, dt, ca, cfg.run * 0.45, 1.0); break;
             }

@@ -279,7 +279,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
    *  its seats and bodies, the debris metals, the ground along the approach. The graphics card then has it all when the film runs. */
   out.prewarm = (site) => {
     try {
-      if (!game.renderer || !site) return; const yaw = (site.yaw || 0) + yawFix, D = new V3(Math.cos(yaw), 0, Math.sin(yaw)), C = new V3(site.x, groundH(site.x, site.z), site.z);
+      if (!game.renderer || !site || out._warmed) return; out._warmed = true; const yaw = (site.yaw || 0) + yawFix, D = new V3(Math.cos(yaw), 0, Math.sin(yaw)), C = new V3(site.x, groundH(site.x, site.z), site.z);
       const p0 = camera.position.clone(), q0 = camera.quaternion.clone(), plane = buildPlane(); plane.root.position.set(C.x, C.y + 6, C.z); scene.add(plane.root);
       const mats = [new THREE.MeshStandardMaterial({ color: 0xc9ced2, roughness: 0.55, metalness: 0.4 }), new THREE.MeshStandardMaterial({ color: 0x1b1d1f, roughness: 0.9 })], boxes = mats.map((m, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); b.position.set(C.x + i * 2, C.y + 3, C.z); scene.add(b); return b; });
       const wreck = (site.id && scene.getObjectByName(site.id)) || scene.getObjectByName('plane'), wv = wreck ? wreck.visible : false; if (wreck) wreck.visible = true;
