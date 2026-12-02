@@ -139,6 +139,7 @@ function startLoad(kind) {
   $('tmenuWrap').classList.add('hidden'); $('tload').classList.remove('hidden'); $('tLoadT').textContent = (selMode === 'open' ? 'Open World' : 'Story Mode') + (kind === 'continue' ? ' · continuing' : ' · new game');
   $('go').classList.add('hidden'); document.querySelector('#intro .bar').style.opacity = 1;
   boot().then(async () => {
+    await new Promise((r) => setTimeout(r, 30)); if (window.__game && window.__game.preEnter) { $('status').textContent = 'Preparing your gear…'; await new Promise((r) => setTimeout(r, 30)); window.__game.preEnter(); }
     // a new story opens with a film: everything it needs is prepared here, under the loading bar, so that pressing Enter starts it at once
     if (selMode === 'story' && kind === 'new' && window.__game && window.__game.cuts && window.__game.cuts.ready && !window.__game.noCine) { try { $('status').textContent = 'Preparing the opening…'; await Promise.race([window.__game.cuts.ready(), new Promise((r) => setTimeout(r, 45000))]); } catch (e) { /* play anyway */ } }
     phase = 'ready'; $('go').classList.remove('hidden'); $('go').textContent = isTouch ? 'Tap to enter' : 'Enter the island'; $('status').textContent = isTouch ? '' : 'Press Enter or click'; document.querySelector('#intro .bar').style.opacity = 0; if (params.has('auto')) enterGame(); })
@@ -352,11 +353,11 @@ async function boot() {
   function enter() {
     phase = 'entered'; stopTitle();
     $('intro').style.display = 'none'; $('hud').classList.remove('off'); $('touch').classList.toggle('hidden', !isTouch);
-    applyMode(selMode);
-    bag.makeIcons(); weapons.touch();
+    const T0 = performance.now(); applyMode(selMode); const T1 = performance.now();
+    bag.makeIcons(); weapons.touch(); const T2 = performance.now(); setTimeout(() => { window.__enterMs = Object.assign(window.__enterMs || {}, { mode: Math.round(T1 - T0), icons: Math.round(T2 - T1), firstFrame: Math.round(performance.now() - T2) }); }, 0);
     audio.start(); state = 'playing'; player.active = true; if (!isTouch) player.requestLock();
     const sv = startKind === 'continue' ? Saves.read(selMode) : null;
-    if (selMode === 'story') story.begin();
+    { const Tb = performance.now(); if (selMode === 'story') story.begin(); window.__enterMs = Object.assign(window.__enterMs || {}, { begin: Math.round(performance.now() - Tb) }); }
     else {
       sky.setHours(10); sky.setWeather(0); if (!sv) weapons.giveAll(); if (heli.repair) heli.repair();
       ui.toast('Open World: you cannot die. G fly · Tab bag · N map · T / [ ] time · K rain', 6000, true);
@@ -366,6 +367,8 @@ async function boot() {
     document.documentElement.style.cursor = 'none'; ui.tipsT = 0;
   }
   enterGame = enter;
+  // the slow one-off parts of entering (item pictures, the weapon models' first draw) can be done ahead, under the loading bar
+  game.preEnter = () => { try { const T = performance.now(); bag.makeIcons(); weapons.touch(); window.__preEnterMs = Math.round(performance.now() - T); } catch (e) { /* done on entering instead */ } };
   function syncMenu() {
     { const n = $('lockNote'); const on = !isTouch && player.dragMode && !player.locked; n.style.display = on ? 'block' : 'none'; if (on) n.textContent = lockMsg + ' Arrow keys, or holding the button and dragging, also turn.'; }
     $('sTime').value = sky.hours; $('vTime').textContent = fmtH(sky.hours);
