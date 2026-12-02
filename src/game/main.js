@@ -1,6 +1,8 @@
 import { makeRadio } from './radio.js';
 import { makeRain } from './rain.js';
 import { makeTrail } from './trail.js';
+import { makeRoads } from './roads.js';
+import { makeHomestead } from './homestead.js';
 import { loadPeople, person, turn } from './intro3d.js';
 import { makeShop, KILL_COINS } from './shop.js';
 import { makeCutscenes } from './cutscenes.js';
@@ -239,7 +241,7 @@ async function boot() {
     combat.pushCd = 1.6; combat.slowT = Math.max(combat.slowT, 1.1); game.shakeT = Math.max(game.shakeT || 0, 0.3); audio.thud(1); ui.toast('Pushed back — shoot!');
   }
   const game = { pool, grid, groundH, structures, sites, renderer, scene, camera, sky, terrain, water, world, fields, grass, place, fauna, player, audio, animals, dinos, volcano, dinoWorld, ruins, pos: player.pos, dead: false, dimension: 0, mode: selMode };
-  window.__game = game; game.customStatus = CUSTOM_STATUS; game.sites = sites; game.structures = structures;
+  window.__game = game; game.world = world; game.customStatus = CUSTOM_STATUS; game.sites = sites; game.structures = structures;
   const vehicles = makeVehicles(scene, { pool, structures, grid, audio, camera, player, animals: creatures, game }); game.vehicles = vehicles; vehicles.onCoins = (n, why) => game.shop && game.shop.add(n, why);
   const ui = new UI(game); game.ui = ui; const radio = makeRadio(game); game.radio = radio; game.audio = audio; game.shove = shove; game.combat = combat;
   // a hit shows the animal's health above it for a few seconds; a head hit slows time for a beat and calls it
@@ -250,10 +252,13 @@ async function boot() {
   const tgtCache = [];
   weapons.targets = () => { if (dimension.dim) return dinos.list; tgtCache.length = 0; for (const a of animals.list) tgtCache.push(a); for (const w of wraiths.list) tgtCache.push(w); return tgtCache; };
   let lastHead = false;
-  weapons.onKill = (e) => { if (shop) { const c = (KILL_COINS[e.kind] != null ? KILL_COINS[e.kind] : 15) + (lastHead ? 5 : 0); if (c) shop.add(c, lastHead ? 'headshot' : ''); } const nm = e.cfg && e.cfg.name ? e.cfg.name : e.kind[0].toUpperCase() + e.kind.slice(1); const gun = weapons.S.cur && weapons.WEAPONS[weapons.S.cur]; ui.feed('You', nm + (gun ? '  ·  ' + gun.name : '')); ui.toast(nm + ' down', 1600); story.onKill(e); };
+  weapons.onKill = (e) => { if (LOOT[e.kind]) { shop.gain('meat', LOOT[e.kind][0], true); shop.gain('hide', LOOT[e.kind][1], true); setTimeout(() => ui.toast('+' + LOOT[e.kind][0] + ' meat, +' + LOOT[e.kind][1] + ' hide', 2200), 1700); } if (shop) { const c = (KILL_COINS[e.kind] != null ? KILL_COINS[e.kind] : 15) + (lastHead ? 5 : 0); if (c) shop.add(c, lastHead ? 'headshot' : ''); } const nm = e.cfg && e.cfg.name ? e.cfg.name : e.kind[0].toUpperCase() + e.kind.slice(1); const gun = weapons.S.cur && weapons.WEAPONS[weapons.S.cur]; ui.feed('You', nm + (gun ? '  ·  ' + gun.name : '')); ui.toast(nm + ' down', 1600); story.onKill(e); };
   weapons.onShot = () => { if (dimension.dim) dinos.gunshot(player.pos.x, player.pos.z); };
   const pickups = makePickups(scene, { weapons, audio, toast: (m, ms) => ui.toast(m, ms), structures, sites, ruins }); game.pickups = pickups;
   const shop = makeShop(game, { weapons, ui, audio, $ }); game.shop = shop;
+  const homestead = makeHomestead(scene, { world, groundH, player, animals, weapons, shop, ui, audio, structures, game, $ }); game.homestead = homestead;
+  game.sleep = () => { sky.setHours(7); };
+  const LOOT = { wolf: [1, 1], tiger: [2, 1], bear: [3, 1], elephant: [4, 1], cow: [3, 1], horse: [2, 1], raptor: [2, 1], trike: [4, 1], steg: [4, 1], trex: [6, 2] };
   const bag = makeInventory(game, { weapons, pickups, ui, audio, $ }); game.bag = bag; weapons.icon = (k) => bag.icon(k);
   const dimension = makeDimension(game); game.dim = dimension;
   const hauntZones = world.extras.filter((e) => e.kind === 'graves' || e.kind === 'hamlet' || e.kind === 'well').map((e) => ({ x: e.x, z: e.z, r: e.kind === 'graves' ? 44 : 34, w: e.kind === 'graves' ? 0.6 : 0.2, night: 1 })); game.hauntZones = hauntZones;
@@ -408,7 +413,7 @@ async function boot() {
   game.resume = resume; game.enter = enter; game.pause = pause;
   function openMap() { if (state !== 'playing') return; state = 'map'; player.active = false; player.keys.clear(); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; ui.toggleMap(true); }
   function openJournal() { if (state !== 'playing') return; state = 'map'; player.active = false; player.keys.clear(); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; story.renderJournal(); $('journal').classList.remove('hidden'); }
-  function openShop() { if (state !== 'playing' || game.dead) return; state = 'map'; player.active = false; player.keys.clear(); weapons.setTrigger(false); weapons.setAim(false); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; shop.open(); }
+  function openShop(at) { if (state !== 'playing' || game.dead) return; at = at || homestead.near(); if (!at) { ui.toast('Nothing to trade out here. The stations are in the homestead by the cabin.', 3400); return; } state = 'map'; player.active = false; player.keys.clear(); weapons.setTrigger(false); weapons.setAim(false); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; shop.open(at); }
   game.openShop = openShop; game.resume = () => resume();
   // a cutscene freezes play exactly like the map does, and gives control back when it ends
   game.holdForCut = (on) => { if (on) { if (state === 'playing') { state = 'map'; player.active = false; player.keys.clear(); weapons.setTrigger(false); weapons.setAim(false); if (document.pointerLockElement) document.exitPointerLock(); } } else if (state === 'map' && !shop.isOpen && !bag.shown) resume(); };
@@ -534,15 +539,16 @@ async function boot() {
   // ------------------------------------------------------------------ frame
   const teal = new THREE.Color(0.03, 0.2, 0.22);
   let wet = 0, perfT = 0, perfN = 0, caveAmt = 0;
-  const envV = { night: 0, day: 1, wet: 0 }, rainFx = makeRain(scene), trail = makeTrail(scene, groundH);
+  const envV = { night: 0, day: 1, wet: 0 }, rainFx = makeRain(scene), trail = makeTrail(scene, groundH), roads = makeRoads(scene, world, groundH); game.roads = roads;
   // ---- the survivor's body, seen in third-person view: the same model as the opening, walking when you walk
   const avatar = { g: null, B: null, base: null, ph: 0 }; player.groundAt = groundH;
   loadPeople(['male_adult_01']).then(() => { const g = person('male_adult_01', { pose: 'stand' }); if (!g) return; g.visible = false; g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.frustumCulled = false; } }); scene.add(g); avatar.g = g; avatar.B = g.userData.B; avatar.base = {}; for (const k of ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Spine']) if (avatar.B[k]) avatar.base[k] = avatar.B[k].quaternion.clone(); });
   function updateAvatar(dt) {
     const g = avatar.g; if (!g) return; const show = (player.thirdK || 0) > 0.5 && !player.seated && !game.cine && state !== 'ready'; g.visible = show; weapons.hideView = (player.thirdK || 0) > 0.5; if (!show) return;
     const B = avatar.B, sp = Math.hypot(player.vel.x, player.vel.z), run = clamp(sp / 6.5, 0, 1); avatar.ph += dt * (5 + sp * 1.1) * (sp > 0.3 ? 1 : 0);
-    g.position.set(player.pos.x, player.pos.y - player.eye, player.pos.z); g.rotation.set(0, player.yaw + Math.PI, 0); g.updateMatrixWorld(true);
+    const rid = player.mount; g.position.set(player.pos.x, player.pos.y - player.eye + (rid ? 0.86 : 0), player.pos.z); g.rotation.set(0, rid ? -rid.h + Math.PI / 2 : player.yaw + Math.PI, 0); g.updateMatrixWorld(true);
     for (const k in avatar.base) B[k].quaternion.copy(avatar.base[k]);
+    if (rid) { const fx = Math.cos(rid.h), fz = Math.sin(rid.h), lx = fz, lz = -fx; for (const [side, sg] of [['Left', 1], ['Right', -1]]) { turn(B[side + 'UpLeg'], lx, 0, lz, -1.05); turn(B[side + 'UpLeg'], fx, 0, fz, sg * 0.42); turn(B[side + 'Leg'], lx, 0, lz, 1.15); turn(B[side + 'Arm'], lx, 0, lz, -0.5); turn(B[side + 'ForeArm'], lx, 0, lz, -0.7); } g.position.y += Math.abs(Math.sin(rid.ph * 12.566)) * 0.05 * Math.min(1, rid.speed / 4); return; }
     const sw = Math.sin(avatar.ph) * (0.25 + 0.5 * run) * (sp > 0.3 ? 1 : 0), ax = Math.cos(player.yaw), az = -Math.sin(player.yaw);      // the body's own left-right axis in the world
     turn(B.LeftUpLeg, ax, 0, az, sw); turn(B.RightUpLeg, ax, 0, az, -sw); turn(B.LeftLeg, ax, 0, az, -Math.max(0, -Math.sin(avatar.ph + 0.6)) * (0.5 + 0.6 * run) * (sp > 0.3 ? 1 : 0)); turn(B.RightLeg, ax, 0, az, -Math.max(0, Math.sin(avatar.ph + 0.6)) * (0.5 + 0.6 * run) * (sp > 0.3 ? 1 : 0));
     turn(B.LeftArm, ax, 0, az, -sw * 0.8); turn(B.RightArm, ax, 0, az, sw * 0.8); turn(B.LeftForeArm, ax, 0, az, 0.25 + 0.5 * run); turn(B.RightForeArm, ax, 0, az, 0.25 + 0.5 * run); turn(B.Spine, ax, 0, az, 0.12 * run);
@@ -588,6 +594,7 @@ async function boot() {
     if (game.cine) game.crash.update(sdt);
     vehicles.update(psdt, U.uTime.value, envV);        // after the player so a driven camera is final before the sky, water and terrain follow it
     heli.update(psdt, U.uTime.value);
+    homestead.update(psdt, U.uTime.value);
     const pos = player.pos, camPos = camera.position;
     dimension.update(dt, state === 'playing');
     if (dinos.shake > 0.0004 && dimension.dim) camPos.y += Math.sin(U.uTime.value * 63) * dinos.shake;
@@ -649,6 +656,7 @@ async function boot() {
     updateAvatar(dt);
     { const gt = game.mode === 'story' && !dimension.dim && story.gate ? story.gate() : null; beam.visible = !!gt && !game.cine; if (gt) { const open = story.st && story.st.put && story.st.put.every((q) => q); beam.position.set(gt.x, gt.y + 258, gt.z); const pu = 0.85 + 0.15 * Math.sin(t * (open ? 3 : 1.3)); beam.children[0].material.opacity = (open ? 0.6 : 0.34) * pu; beam.children[1].material.opacity = (open ? 0.2 : 0.1) * pu; const c = open ? 0xfff2c8 : 0xff8a4a; beam.children[0].material.color.setHex(c); beam.children[1].material.color.setHex(c); } }
     trail.update(dt, player, state === 'playing' && !game.cine && !game.dead && game.mode === 'story' && story.tracked ? story.tracked() : null);
+    roads.update(player.pos.x, player.pos.z);
     rainFx.update(dt, camera, indoors || dimension.dim || game.cine ? 0 : clamp((wth - 0.3) / 0.5, 0, 1), envV.night || 0); player.night = dimension.dim ? 0 : (envV.night || 0);
     if (state === 'playing') {
       const i = Math.round((pos.x + HALF) / CELL), j = Math.round((pos.z + HALF) / CELL);

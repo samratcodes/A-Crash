@@ -77,7 +77,10 @@ export default {
   hit: [[0.15, 0.95, 0.62], [-0.55, 1.0, 0.5], [1.7, 1.2, 0.3, 1], [0.2, 0.35, 0.35]],
   // where it lives. S.add(kind, count, centre, rMin, rMax, variantFn, homeRadius) / S.wild(kind, count, x, z, rMin, rMax, herd)
   spawn(S) {
-    S.add('cow', 6, S.camp, 22, 70, (i) => (i % 3 === 2 ? 2 : i % 2), 60);
+    // a few near the camp, the rest loose across the island: find them, rope them, bring them in
+    S.add('cow', 3, S.camp, 22, 70, (i) => (i % 3 === 2 ? 2 : i % 2), 60);
+    if (S.poi.temple) S.add('cow', 3, S.poi.temple, 45, 120, (i) => i % 3, 60);
+    if (S.poi.lighthouse) S.add('cow', 2, S.poi.lighthouse, 40, 110, (i) => (i + 1) % 3, 60);
   },
 
   // ---- 4. YOUR OWN 3D MODEL (optional) ------------------------------------------------------------------------

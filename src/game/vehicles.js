@@ -546,7 +546,8 @@ export function makeVehicles(scene, ctx) {
   // ------------- spawning
   const slope = (x, z) => Math.hypot(groundH(x + 2, z) - groundH(x - 2, z), groundH(x, z + 2) - groundH(x, z - 2)) / 4;
   const clear = (x, z, r) => { const pt = { x, z }; const pen = GRID.resolve(pt, r, groundH(x, z) + 0.3); const o = { x, z }; SM.collide(o, r, groundH(x, z)); return pen < 0.02 && Math.hypot(o.x - x, o.z - z) < 0.02; };
-  const okSpot = (x, z, r = 2.6) => groundH(x, z) > 2.6 && waterDepth(x, z, groundH(x, z)) < 0.05 && slope(x, z) < 0.09 && clear(x, z, r);
+  const yard = world.homestead, offYard = (x, z) => !yard || Math.hypot(x - yard.x, z - yard.z) > 25;      // nothing parks on the homestead's yard
+  const okSpot = (x, z, r = 2.6) => offYard(x, z) && groundH(x, z) > 2.6 && waterDepth(x, z, groundH(x, z)) < 0.05 && slope(x, z) < 0.09 && clear(x, z, r);
   function spawnNear(kind, cx, cz, rMin, rMax, seed, headingTo, optional) {
     let sx = cx + rMin, sz = cz, found = false; const big = kind === 'truck', rr = big ? 3.6 : 2.6, off = big ? 3.4 : 2.5;
     for (let k = 0; k < 400; k++) {

@@ -88,7 +88,9 @@ export default {
   hit: [[0.1, 1.35, 0.6], [-0.7, 1.3, 0.5], [1.55, 1.95, 0.3, 1], [0.2, 0.6, 0.35]],
   // where it lives. S.add(kind, count, centre, rMin, rMax, variantFn, homeRadius) / S.wild(kind, count, x, z, rMin, rMax, herd)
   spawn(S) {
-    S.add('horse', 4, S.camp, 30, 80, (i) => i, 75);
+    S.add('horse', 2, S.camp, 30, 80, (i) => i, 75);
+    if (S.poi.temple) S.add('horse', 2, S.poi.temple, 60, 140, (i) => i + 2, 75);
+    if (S.poi.lighthouse) S.add('horse', 2, S.poi.lighthouse, 50, 130, (i) => i + 1, 75);
   },
 
   // ---- 4. YOUR OWN 3D MODEL (optional) ------------------------------------------------------------------------

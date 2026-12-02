@@ -341,6 +341,19 @@ export async function generateWorld(progress = () => { }) {
   const cf = { x: cabin.x + Math.cos(toLake) * 11.5 + Math.sin(toLake) * 3, z: cabin.z + Math.sin(toLake) * 11.5 - Math.cos(toLake) * 3 };   // campfire in front of the door
   cf.y = cabinH;
   flatten(hm, cf.x, cf.z, cabinH - 0.1, 5, 10);
+  // the homestead: a levelled yard near the cabin for the work stations, the house plot and the cattle shed (see homestead.js)
+  let hs = null;
+  {
+    let best = 1e9;
+    for (let r = 40; r <= 64; r += 8) for (let k = 0; k < 20; k++) {
+      const an = k / 20 * Math.PI * 2, x = cabin.x + Math.cos(an) * r, z = cabin.z + Math.sin(an) * r, h = sampleH(x, z);
+      if (h < lk0.L + 2.2 || Math.hypot(x - lk0.x, z - lk0.z) < lk0.R * 1.6 + 26) continue;
+      let mn = 1e9, mx = -1e9; for (let q = 0; q < 12; q++) { const hh = sampleH(x + Math.cos(q * 0.524) * 20, z + Math.sin(q * 0.524) * 20); mn = Math.min(mn, hh); mx = Math.max(mx, hh); }
+      const cost = (mx - mn) + Math.abs(h - cabinH) * 0.4 + (mn < lk0.L + 1 ? 50 : 0); if (cost < best) { best = cost; hs = { x, z, y: h, yaw: Math.atan2(cabin.z - z, cabin.x - x) }; }
+    }
+    if (!hs) hs = { x: cabin.x - Math.cos(toLake) * 46, z: cabin.z - Math.sin(toLake) * 46, y: cabinH, yaw: toLake };
+    flatten(hm, hs.x, hs.z, hs.y, 21, 36); world.homestead = hs;
+  }
   // pier: starts at the lake bank, points to the centre
   let pier = null;
   for (const sgn of [1, -1]) {
@@ -370,6 +383,21 @@ export async function generateWorld(progress = () => { }) {
       const sh = caveShape(Math.min(u, CAVE_LEN)), wo = (u > CAVE_LEN ? 6 : sh.w + 6), ca = Math.cos(cv.yaw), sa = Math.sin(cv.yaw);
       const x = cv.x + ca * u - sa * sh.v, z = cv.z + sa * u + ca * sh.v;
       flatten(hm, x, z, cv.y, wo + 1.5, wo + 11); cv.zones.push({ x, z, r: wo + 2 });
+    }
+    // bury the passage in a real hill: the ground climbs on both flanks and behind the end chamber, so only the rocky spine of the hull
+    // shows above the turf and the doorway is a face in the hillside (it used to lie on the meadow like a stone tube)
+    {
+      const ca = Math.cos(cv.yaw), sa = Math.sin(cv.yaw), SM = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
+      const R = CAVE_LEN + 70, i0 = Math.max(0, Math.floor((cv.x - R + HALF) / CELL)), i1 = Math.min(W - 1, Math.ceil((cv.x + R + HALF) / CELL)), j0 = Math.max(0, Math.floor((cv.z - R + HALF) / CELL)), j1 = Math.min(W - 1, Math.ceil((cv.z + R + HALF) / CELL));
+      const endV = caveShape(CAVE_LEN).v;
+      for (let j = j0; j <= j1; j++) for (let i = i0; i <= i1; i++) {
+        const dx = i * CELL - HALF - cv.x, dz = j * CELL - HALF - cv.z, u = dx * ca + dz * sa, v = -dx * sa + dz * ca; if (u < 0 || u > CAVE_LEN + 60) continue;
+        let d, inner, H;
+        if (u <= CAVE_LEN) { const sh = caveShape(u); d = Math.abs(v - sh.v); inner = sh.w + 3.4; H = (Math.max(sh.h, u > 28 ? 6.5 : 0) + 3.2) * 0.92; }
+        else { d = Math.hypot(u - CAVE_LEN, v - endV); inner = 3.4; H = (6.5 + 3.2) * 0.92; }
+        const t = SM(inner, inner + 6, d) * (1 - SM(inner + 10, inner + 44, d)) * SM(0.5, 10, u); if (t <= 0) continue;
+        const k = j * W + i, tgt = cv.y + H * t * (0.9 + 0.2 * vnoise(dx * 0.07, dz * 0.07, 71)); if (tgt > hm[k]) hm[k] = tgt;
+      }
     }
     cv.mid = { x: cv.x + Math.cos(cv.yaw) * 24, z: cv.z + Math.sin(cv.yaw) * 24 };
   }
@@ -483,6 +511,7 @@ export async function generateWorld(progress = () => { }) {
   world.clearZones = world.clearZones.concat([
     { x: cabin.x, z: cabin.z, r: 15, flat: 12 },
     { x: cf.x, z: cf.z, r: 8, flat: 6 },
+    { x: hs.x, z: hs.z, r: 24, flat: 20 },
     { x: lh.x, z: lh.z, r: 14, flat: 10 },
     { x: tp.x, z: tp.z, r: 36, flat: 30 },
     { x: cv.mid.x, z: cv.mid.z, r: 34, flat: 30 },
@@ -515,7 +544,7 @@ export async function generateWorld(progress = () => { }) {
   // Each leg is routed over the heightmap (cheapest climb, never through water, a lake or a volcano, and happy to share a track that is
   // already there), then smoothed, cut gently into the ground and painted into the control map.
   buildRoads(hm, [
-    [PL.plane, tp], [tp, cabin], [cabin, lh], [lh, cv], [cv, PL.graves], [PL.graves, PL.colossus], [PL.colossus, PL.colonnade], [PL.colonnade, PL.jungle], [PL.jungle, tp], [tp, PL.mine], [PL.mine, PL.radio], [PL.radio, cabin],
+    [PL.plane, tp], [tp, cabin], [cabin, lh], [lh, cv], [cv, PL.graves], [PL.graves, PL.colossus], [PL.colossus, PL.colonnade], [PL.colonnade, PL.jungle], [PL.jungle, tp], [tp, PL.mine], [PL.mine, PL.radio], [PL.radio, cabin], [cabin, hs],
     [world.dino.portal, world.planD.lab], [world.planD.lab, world.planD.pod], [world.planD.pod, world.planD.tarpit], [world.planD.tarpit, world.dino.nests], [world.dino.nests, world.dino.portal],
   ].filter((l) => l[0] && l[1]));
   progress(0.53, 'Cutting roads'); await yieldUI();

@@ -357,9 +357,10 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
     /** everything the save file needs about the player's gear */
     markDirty() { dirty = true; },
     _hurt: (e, dmg, head) => hurt(e, dmg, e.x, e.z, head, 0, e.x, (e.y || 0) + 1, e.z, 0, 0),
-    snapshot() { return { coins: S.coins, have: { ...S.have }, mag: { ...S.mag }, ammo: { ...S.ammo }, med: S.med, bandage: S.bandage, armor: S.armor, armorBag: S.armorBag, relics: S.relics, kills: S.kills, cap: S.cap, slots: S.slots.slice(), stash: S.stash.slice(), cur: S.cur }; },
+    snapshot() { return { coins: S.coins, have: { ...S.have }, mag: { ...S.mag }, ammo: { ...S.ammo }, med: S.med, bandage: S.bandage, armor: S.armor, armorBag: S.armorBag, relics: S.relics, kills: S.kills, cap: S.cap, slots: S.slots.slice(), stash: S.stash.slice(), cur: S.cur, home: S.home ? JSON.parse(JSON.stringify(S.home)) : null }; },
     restore(o) {
       if (!o) return;
+      if (o.home && S.home) Object.assign(S.home, o.home); if (api.onHome) api.onHome();
       for (const k of ORDER) { S.have[k] = !!(o.have && o.have[k]); S.mag[k] = Math.max(0, Math.min(WEAPONS[k].mag, (o.mag && o.mag[k]) | 0)); }
       for (const a in AMMO) S.ammo[a] = Math.max(0, Math.min(AMMO[a].cap, (o.ammo && o.ammo[a]) | 0));
       S.med = Math.max(0, o.med | 0); S.bandage = Math.max(0, o.bandage | 0); S.armor = Math.max(0, Math.min(100, +o.armor || 0)); S.armorBag = Math.max(0, o.armorBag | 0); S.relics = Math.max(0, o.relics | 0); S.kills = Math.max(0, o.kills | 0); S.coins = Math.max(0, o.coins | 0); if (o.cap) S.cap = o.cap;

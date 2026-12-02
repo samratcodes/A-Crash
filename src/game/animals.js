@@ -86,7 +86,7 @@ export function makeAnimals(scene, ctx) {
   function pickTarget(a, maxR) {
     if (a.guard) { for (let k = 0; k < 10; k++) { const ang = rs() * TAU, r = 2 + rs() * a.guard.r, x = a.guard.x + Math.cos(ang) * r, z = a.guard.z + Math.sin(ang) * r; if (wetAt(x, z) < 0.3 && free(x, z, a.cfg.r)) { a.tx = x; a.tz = z; return true; } } a.tx = a.guard.x; a.tz = a.guard.z; return false; }
     for (let k = 0; k < 8; k++) {
-      const ang = rs() * TAU, r = 6 + rs() * (maxR || a.home.r), x = a.home.x + Math.cos(ang) * r, z = a.home.z + Math.sin(ang) * r;
+      const ang = rs() * TAU, r = (a.penned ? 0.4 : 6) + rs() * (maxR || a.home.r), x = a.home.x + Math.cos(ang) * r, z = a.home.z + Math.sin(ang) * r;
       if (okLand(x, z, a.cfg.r) && (a.cfg.kind === 'tame' || ctrlAt(x, z, 0) > 0.25)) { a.tx = x; a.tz = z; return true; }
     }
     a.tx = a.home.x; a.tz = a.home.z; return false;
@@ -189,9 +189,15 @@ export function makeAnimals(scene, ctx) {
       const toward = Math.atan2(dz, dx);
       if (cfg.kind === 'tame') {
         // cows and horses: graze, wander, glance at the player, drift away when someone charges at them
-        const scare = d < 7 && tgt.speed > 5.5;
+        if (a.ridden) { gait(a, dt); place(a, dt); applyUniforms(a, t, dt); nearest = Math.min(nearest, 99); continue; }   // the rider drives it (homestead.js)
+        const scare = !a.led && !a.penned && d < 7 && tgt.speed > 5.5;
         if (scare && a.state !== 'flee') { a.state = 'flee'; a.st = 2.5; a.tx = a.x - dx / d * 25; a.tz = a.z - dz / d * 25; if (a.kind === 'horse' && d < 14) audio.call('whinny', d, camR.x * dx / d + camR.z * dz / d); }
-        if (a.state === 'idle' || a.state === 'graze') {
+        if (a.led) {
+          // on the rope: it walks after you, hurries when the rope goes tight, and stands when you stand
+          a.graze += (0 - a.graze) * Math.min(1, dt * 3); a.hyT = clamp(Math.atan2(Math.sin(toward - a.h), Math.cos(toward - a.h)), -0.6, 0.6); a.hpT = 0.05; a.state = 'idle'; a.st = 3;
+          if (d > 3.6) steer(a, dt, toward, Math.min(Math.max(cfg.run, 4.4), Math.max(cfg.walk, (tgt.speed || 0) * 1.04 + (d > 6.5 ? 2.2 : 0.3)))); else a.speed *= Math.pow(0.01, dt);
+          if (d > 26 || a.stuck > 4) { a.led = false; a.stuck = 0; if (out.onRopeLost) out.onRopeLost(a); }
+        } else if (a.state === 'idle' || a.state === 'graze') {
           a.speed *= Math.pow(0.02, dt); a.graze += ((a.state === 'graze' ? 1 : 0) - a.graze) * Math.min(1, dt * 3);
           a.hpT = a.state === 'graze' ? (cfg.grazeP ?? -1.0) : 0;
           if (d < 9) { a.hyT = clamp(Math.atan2(Math.sin(toward - a.h), Math.cos(toward - a.h)), -0.7, 0.7); a.hpT = 0.05; }

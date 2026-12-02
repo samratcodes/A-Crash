@@ -636,3 +636,5 @@ body.driving #tips{opacity:0!important}
 #lore ol{margin:10px 0 12px;padding-left:22px}#lore li{margin:6px 0}#lore b{color:#ffd27a;font-weight:600}
 #lore em{display:block;font:600 10px system-ui;letter-spacing:.2em;text-transform:uppercase;color:#9a917e;font-style:normal;margin-top:8px}
 @keyframes loreIn{from{opacity:0;transform:translate(-50%,-46%)}to{opacity:1;transform:translate(-50%,-50%)}}
+
+#coinsPanel .res{display:inline-block;margin-top:6px;color:#cfd6c8}#coinsPanel .res b{color:#ffe08a}

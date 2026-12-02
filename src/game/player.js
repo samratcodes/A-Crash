@@ -168,7 +168,7 @@ export class Player {
   _collideCreatures(p) {
     const LL = this.creatures; if (!LL) return;
     for (const L of LL) for (const a of L) {
-      if (a.dead || a.dormant || !a.circ || (a.mesh && a.mesh.visible === false)) continue;   // a carcass never blocks the way (a dead tiger used to plug the cave tunnel)
+      if (a.dead || a.dormant || a.ridden || !a.circ || (a.mesh && a.mesh.visible === false)) continue;   // a carcass never blocks the way (a dead tiger used to plug the cave tunnel)
       const far = Math.abs(p.x - a.x) + Math.abs(p.z - a.z); if (far > 16) continue;
       const sc = a.scale || 1, r0 = (a.radius || a.cfg.r * sc) * 0.9, hit = a.cfg.hit || [], cx = Math.cos(a.h), cz = Math.sin(a.h);
       let fr = 0, bk = 0; if (a.ext) { fr = a.ext.fr; bk = a.ext.bk; } else for (const h of hit) { if (h[0] > fr) fr = h[0]; if (h[0] < bk) bk = h[0]; }
@@ -256,13 +256,13 @@ export class Player {
       } else {
         // ---- walking
         const wade = this.depth > 0.25 ? clamp(1 - (this.depth - 0.25) * 0.42, 0.45, 1) : 1;
-        const crouching = wantDown && this.grounded;
+        const crouching = wantDown && this.grounded && !this.mount;
         const target = crouching ? 1 : 0;
         this.crouch += (target - this.crouch) * (1 - Math.exp(-dt * 10));
-        this.eye = lerp(EYE, EYE_CROUCH, this.crouch);
+        this.eye = lerp(EYE, EYE_CROUCH, this.mount ? 0 : this.crouch) + (this.mount ? 0.92 : 0);
         // slope effort (the same idea as the vehicles' climb physics): uphill is slower the steeper it gets, downhill a little faster,
         // and ground steeper than ~55 degrees cannot be stood on - you slide back down it
-        const dx0 = fx * fw + rx * st, dz0 = fz * fw + rz * st, dl0 = Math.hypot(dx0, dz0);
+        const stM = this.mount ? st * 0.25 : st, dx0 = fx * fw + rx * stM, dz0 = fz * fw + rz * stM, dl0 = Math.hypot(dx0, dz0);
         let slopeT = 1;
         if (this.grounded && this.structures.floorHeight(pos.x, pos.z, pos.y - this.eye) < groundH(pos.x, pos.z) + 0.05) {
           const e = 0.7, gx = (groundH(pos.x + e, pos.z) - groundH(pos.x - e, pos.z)) / (2 * e), gz = (groundH(pos.x, pos.z + e) - groundH(pos.x, pos.z - e)) / (2 * e), gm = Math.hypot(gx, gz);
@@ -271,9 +271,9 @@ export class Player {
           if (gm > 1.45) { const k = clamp((gm - 1.45) / 0.5, 0, 1) * 7 * dt; this.vel.x -= gx / gm * k; this.vel.z -= gz / gm * k; }
         } else this.slopeDeg = 0;
         this.slopeMul += (slopeT - this.slopeMul) * (1 - Math.exp(-dt * 6));
-        const sp = (crouching ? 1.9 : wantRun ? 6.6 : 3.7) * wade * this.slopeMul;
+        const sp = (this.mount ? (wantRun ? 12.5 : fw < 0 ? 2.2 : 5.0) : crouching ? 1.9 : wantRun ? 6.6 : 3.7) * wade * (this.mount ? 0.5 + 0.5 * this.slopeMul : this.slopeMul);
         const tx = dx0 * sp, tz = dz0 * sp;
-        const a = (1 - Math.exp(-dt * (this.grounded ? 11 : 1.6))) * (this.stun > 0 ? 0.18 : 1);
+        const a = (1 - Math.exp(-dt * (this.mount ? 2.4 : this.grounded ? 11 : 1.6))) * (this.stun > 0 ? 0.18 : 1);
         this.vel.x += (tx - this.vel.x) * a; this.vel.z += (tz - this.vel.z) * a;
         if (this.grounded && (wantJump) && !crouching) { this.vel.y = 5.4 * (this.depth > 0.4 ? 0.8 : 1); this.grounded = false; }
         this.vel.y -= 17 * dt;
