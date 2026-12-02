@@ -96,6 +96,12 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     sky.setHours(17.5); sky.setWeather(0.45); sky.wxT = 200;
     player.cine = true; game.cine = true; if (player.keys) player.keys.clear();
     const fade = $('fade'); if (fade) { fade.classList.add('on'); setTimeout(() => fade.classList.remove('on'), 120); }
+    // Draw everything this film will show once now, behind the fade: the wreck with its seats and bodies, the debris metals.
+    // Otherwise the graphics card builds them at the moment of the explosion and the picture stops for a second.
+    try { if (game.renderer) { const p0 = camera.position.clone(), q0 = camera.quaternion.clone(); const warm = dbMats.map((m, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); b.position.set(C.x + i * 2, gC + 3, C.z); scene.add(b); return b; });
+      if (wreck) wreck.visible = true; camera.position.set(C.x + 34, gC + 14, C.z + 34); camera.lookAt(C.x, gC + 2, C.z); camera.updateMatrixWorld(); game.renderer.render(scene, camera);
+      camera.position.set(C.x + 3, gC + 4, C.z + 1); camera.lookAt(C.x - 6, gC + 3.4, C.z); camera.updateMatrixWorld(); game.renderer.render(scene, camera);
+      if (wreck) wreck.visible = false; for (const b of warm) { scene.remove(b); b.geometry.dispose(); } camera.position.copy(p0); camera.quaternion.copy(q0); camera.updateMatrixWorld(); } } catch (e) { /* warm-up only */ }
     S = { t: 0, plane, smoke, fire, debris, tailOff: null, shake: 0, exploded: false, small: false, cut: false, look: new V3(), nextRoar: 0, nextScr: 0, spt: 0, sputT: [3.2, 5.6, 7.3, 9.1], hint, fading: false, wreck, lightFire, lightBoom, done: false, onDone, dbMats, C, D, N, camA, camB, startLoc, flash: 0, finished: false };
     const skip = (e) => { if (e.type === 'keydown' && e.code !== 'Space' && e.code !== 'Enter') return; if (e.type === 'keydown') e.preventDefault(); finish(); };
     S.skip = skip; window.addEventListener('keydown', skip, true); window.addEventListener('mousedown', skip, true);

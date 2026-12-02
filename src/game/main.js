@@ -333,6 +333,8 @@ async function boot() {
 
   // ------------------------------------------------------------------ state machine
   let state = 'ready'; game.getState = () => state;
+  // build the island's shaders in the background while the title is up (parallel compile where the browser has it), so pressing Start does not freeze
+  try { if (renderer.compileAsync) renderer.compileAsync(scene, camera).catch(() => {}); } catch (e) { /* older three */ }
   const hideHUD = () => $('hud').classList.toggle('off');
   // Story: mortal, no flying, a fixed clock, supplies are used by hand from the bag, and the quest drives everything.
   // Open World: immortal, fly + time + weather + teleport, a full loadout, no objectives.
