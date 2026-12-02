@@ -25,7 +25,9 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
   const paint = () => { if (num) num.textContent = S.coins; };
   const render = () => {
     if (!list) return;
-    list.innerHTML = ITEMS.map((it, i) => { const ok = it.can(), afford = S.coins >= it.price; return `<button data-i="${i}" ${ok && afford ? '' : 'disabled'} class="${ok ? '' : 'na'}"><span><b>${it.name}</b><small>${ok ? it.note : it.ammo ? (S.ammo[it.ammo] >= AMMO[it.ammo].cap ? 'Pouch full' : 'No gun for this') : 'Already carried'}</small></span><em>${it.price}</em></button>`; }).join('');
+    const bag = game.bag; if (bag && bag.makeIcons) bag.makeIcons();
+    const pic = (it) => { const k = it.ammo || it.id, src = bag && bag.icon ? bag.icon(k) : ''; return src ? `<img alt="" draggable="false" src="${src}">` : '<i class="noimg"></i>'; };
+    list.innerHTML = ITEMS.map((it, i) => { const ok = it.can(), afford = S.coins >= it.price; return `<button data-i="${i}" ${ok && afford ? '' : 'disabled'} class="${ok ? '' : 'na'}" title="${it.name}: ${it.note}">${pic(it)}<span><b>${it.name}</b><small>${ok ? it.note : it.ammo ? (S.ammo[it.ammo] >= AMMO[it.ammo].cap ? 'Pouch full' : 'No gun for this') : 'Already carried'}</small></span><em>${it.price}</em></button>`; }).join('');
     const h = $('shopCoins'); if (h) h.textContent = S.coins;
   };
   const out = {
