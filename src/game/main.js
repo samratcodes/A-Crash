@@ -138,7 +138,10 @@ function startLoad(kind) {
   document.body.dataset.mode = selMode; phase = 'loading';
   $('tmenuWrap').classList.add('hidden'); $('tload').classList.remove('hidden'); $('tLoadT').textContent = (selMode === 'open' ? 'Open World' : 'Story Mode') + (kind === 'continue' ? ' · continuing' : ' · new game');
   $('go').classList.add('hidden'); document.querySelector('#intro .bar').style.opacity = 1;
-  boot().then(() => { phase = 'ready'; $('go').classList.remove('hidden'); $('go').textContent = isTouch ? 'Tap to enter' : 'Enter the island'; $('status').textContent = isTouch ? '' : 'Press Enter or click'; document.querySelector('#intro .bar').style.opacity = 0; if (params.has('auto')) enterGame(); })
+  boot().then(async () => {
+    // a new story opens with a film: everything it needs is prepared here, under the loading bar, so that pressing Enter starts it at once
+    if (selMode === 'story' && kind === 'new' && window.__game && window.__game.cuts && window.__game.cuts.ready && !window.__game.noCine) { try { $('status').textContent = 'Preparing the opening…'; await Promise.race([window.__game.cuts.ready(), new Promise((r) => setTimeout(r, 45000))]); } catch (e) { /* play anyway */ } }
+    phase = 'ready'; $('go').classList.remove('hidden'); $('go').textContent = isTouch ? 'Tap to enter' : 'Enter the island'; $('status').textContent = isTouch ? '' : 'Press Enter or click'; document.querySelector('#intro .bar').style.opacity = 0; if (params.has('auto')) enterGame(); })
     .catch((e) => { console.error(e); $('status').textContent = 'Error: ' + e.message; window.__error = e.message + '\n' + (e.stack || ''); });
 }
 $('go').addEventListener('click', () => { if (phase === 'ready') enterGame(); });
