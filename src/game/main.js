@@ -1,6 +1,7 @@
 import { makeRadio } from './radio.js';
 import { makeRain } from './rain.js';
 import { makeTrail } from './trail.js';
+import { loadPeople, person, turn } from './intro3d.js';
 import { makeShop, KILL_COINS } from './shop.js';
 import { makeCutscenes } from './cutscenes.js';
 import * as THREE from 'three';
@@ -228,6 +229,7 @@ async function boot() {
     let best = null, bd = 1e9;
     for (const a of (dimension.dim ? dinos.list : animals.list.concat(wraiths.list))) { if (a.dead || a.dormant || !a.push) continue; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < bd && facing(a, 4.6 + (a.radius || 0), 0.25)) { bd = d; best = a; } }
     combat.pushCd = 0.9; if (weapons.shove) weapons.shove(); if (audio.grunt) audio.grunt();
+    if (best && (best.mass || 1) <= 5) { setTimeout(() => { audio.thud(1.4); player.roll = (player.roll || 0) + 0.035; }, 120); }      // the hit lands as the arms reach full stretch
     if (!best) { ui.toast('Nothing close enough to push'); return; }
     if ((best.mass || 1) > 5) { ui.toast('Too heavy to push — move!'); return; }
     const dx = best.x - player.pos.x, dz = best.z - player.pos.z, d = Math.hypot(dx, dz) || 1, m = best.mass || 1;
@@ -533,6 +535,22 @@ async function boot() {
   const teal = new THREE.Color(0.03, 0.2, 0.22);
   let wet = 0, perfT = 0, perfN = 0, caveAmt = 0;
   const envV = { night: 0, day: 1, wet: 0 }, rainFx = makeRain(scene), trail = makeTrail(scene, groundH);
+  // ---- the survivor's body, seen in third-person view: the same model as the opening, walking when you walk
+  const avatar = { g: null, B: null, base: null, ph: 0 }; player.groundAt = groundH;
+  loadPeople(['male_adult_01']).then(() => { const g = person('male_adult_01', { pose: 'stand' }); if (!g) return; g.visible = false; g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.frustumCulled = false; } }); scene.add(g); avatar.g = g; avatar.B = g.userData.B; avatar.base = {}; for (const k of ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Spine']) if (avatar.B[k]) avatar.base[k] = avatar.B[k].quaternion.clone(); });
+  function updateAvatar(dt) {
+    const g = avatar.g; if (!g) return; const show = (player.thirdK || 0) > 0.5 && !player.seated && !game.cine && state !== 'ready'; g.visible = show; weapons.hideView = (player.thirdK || 0) > 0.5; if (!show) return;
+    const B = avatar.B, sp = Math.hypot(player.vel.x, player.vel.z), run = clamp(sp / 6.5, 0, 1); avatar.ph += dt * (5 + sp * 1.1) * (sp > 0.3 ? 1 : 0);
+    g.position.set(player.pos.x, player.pos.y - player.eye, player.pos.z); g.rotation.set(0, player.yaw + Math.PI, 0); g.updateMatrixWorld(true);
+    for (const k in avatar.base) B[k].quaternion.copy(avatar.base[k]);
+    const sw = Math.sin(avatar.ph) * (0.25 + 0.5 * run) * (sp > 0.3 ? 1 : 0), ax = Math.cos(player.yaw), az = -Math.sin(player.yaw);      // the body's own left-right axis in the world
+    turn(B.LeftUpLeg, ax, 0, az, sw); turn(B.RightUpLeg, ax, 0, az, -sw); turn(B.LeftLeg, ax, 0, az, -Math.max(0, -Math.sin(avatar.ph + 0.6)) * (0.5 + 0.6 * run) * (sp > 0.3 ? 1 : 0)); turn(B.RightLeg, ax, 0, az, -Math.max(0, Math.sin(avatar.ph + 0.6)) * (0.5 + 0.6 * run) * (sp > 0.3 ? 1 : 0));
+    turn(B.LeftArm, ax, 0, az, -sw * 0.8); turn(B.RightArm, ax, 0, az, sw * 0.8); turn(B.LeftForeArm, ax, 0, az, 0.25 + 0.5 * run); turn(B.RightForeArm, ax, 0, az, 0.25 + 0.5 * run); turn(B.Spine, ax, 0, az, 0.12 * run);
+    g.position.y += Math.abs(Math.sin(avatar.ph)) * 0.04 * run;
+  }
+  // ---- the temple's light: a column you can see from anywhere on the island. Dull red while the gateway is sealed, white-gold once all five shards are home.
+  const beam = new THREE.Group(); { const mk = (r, o) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, 520, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xff8a4a, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.add(mk(1.1, 0.34), mk(3.4, 0.1)); beam.visible = false; scene.add(beam); }
+
   const cone = { cull: false, fx: 1, fz: 0, yaw: 0, half: 3 }, camDir = new THREE.Vector3(); let fieldI = 0, shadowTick = 0;
   const cabI = cab;
   function indoorsNow() {
@@ -628,6 +646,8 @@ async function boot() {
       if (game.dead) { health.deadT += dt; if (health.deadT > 3.6) respawn(); }
     }
     $('rainfx').style.opacity = indoors ? 0 : clamp((wth - 0.5) * 1.4, 0, 0.6);
+    updateAvatar(dt);
+    { const gt = game.mode === 'story' && !dimension.dim && story.gate ? story.gate() : null; beam.visible = !!gt && !game.cine; if (gt) { const open = story.st && story.st.put && story.st.put.every((q) => q); beam.position.set(gt.x, gt.y + 258, gt.z); const pu = 0.85 + 0.15 * Math.sin(t * (open ? 3 : 1.3)); beam.children[0].material.opacity = (open ? 0.6 : 0.34) * pu; beam.children[1].material.opacity = (open ? 0.2 : 0.1) * pu; const c = open ? 0xfff2c8 : 0xff8a4a; beam.children[0].material.color.setHex(c); beam.children[1].material.color.setHex(c); } }
     trail.update(dt, player, state === 'playing' && !game.cine && !game.dead && game.mode === 'story' && story.tracked ? story.tracked() : null);
     rainFx.update(dt, camera, indoors || dimension.dim || game.cine ? 0 : clamp((wth - 0.3) / 0.5, 0, 1), envV.night || 0); player.night = dimension.dim ? 0 : (envV.night || 0);
     if (state === 'playing') {

@@ -537,7 +537,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
     },
     /** draw the viewmodel on top of the world (own depth range) */
     render(renderer) {
-      api.renderer = renderer; if (!api.visible) return;
+      api.renderer = renderer; if (!api.visible || api.hideView) return;
       vcam.fov = camera.fov; vcam.aspect = camera.aspect; vcam.near = 0.02; vcam.far = 10; vcam.updateProjectionMatrix();
       const ac = renderer.autoClear; renderer.autoClear = false; renderer.clearDepth(); renderer.render(vm, vcam); renderer.autoClear = ac;
     },

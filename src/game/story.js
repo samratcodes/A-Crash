@@ -553,6 +553,8 @@ export function makeStory(game, ctx) {
       const dx = gate.x - px, dz = gate.z - pz;
       if (dx * dx + dz * dz < 9 * 9 && Math.abs(py - (gate.y - 1.2)) < 6) {
         st.templeSeen = true; giveJournal('temple'); audio.page();
+        try { const d = document.createElement('div'); d.id = 'lore'; d.innerHTML = '<small>The inscription on the altar</small><h2>The gateway is sealed</h2><p>Those who fall from the sky do not leave this island. One road leads away.</p><ol><li>Find the <b>five Sun Shards</b>: the cabin, the lighthouse, the caves, the ruins, the dark jungle.</li><li>Bring each one back and set it in the <b>altar</b>. The red light over the temple turns gold.</li><li>The <b>gateway</b> under the temple opens onto the lost world.</li><li>In that world there is a machine that can fly you home.</li></ol><em>Enter to close · J opens your journal</em>';
+          document.body.appendChild(d); const close = (e) => { if (e && e.type === 'keydown' && e.code !== 'Enter' && e.code !== 'Escape') return; d.classList.add('out'); setTimeout(() => d.remove(), 500); removeEventListener('keydown', close, true); }; addEventListener('keydown', close, true); setTimeout(close, 26000); } catch (e) { /* the spoken lines still tell it */ }
         if (!game.weapons.S.have.launcher) { game.weapons.give('launcher', true); game.weapons.give('ammoG', true); game.weapons.give('ammoG', true); }
         setTimeout(() => { if (game.ui) game.ui.say('Wrapped in oilcloth behind the altar: a 40 mm grenade launcher and a box of shells. Now you can hit them from far away (slot ' + (game.weapons.slotOf ? game.weapons.slotOf('launcher') + 1 : 1) + ').', 5200, 'nar'); }, 21000);
         sayNow('The portal is dead. Cold stone, and five empty sockets in the altar before it.', 4200, 'nar');
@@ -666,7 +668,27 @@ export function makeStory(game, ctx) {
         game.sky.setHours(7.4); game.sky.setWeather(0.4); game.sky.wxT = 80;
         // no music from the crash until he is on his feet: first the cabin and the people in it, then his eyes open
         const go = () => { if (audio.holdMusic) audio.holdMusic(false); chapterCard(0, 600); say('You were thrown clear. Nobody else was. Search the wreck.', 4800, 'think'); };
-        const eyes = () => { wake(); ui.hold = 4.4; if (game.cuts && !game.noCine) setTimeout(() => game.cuts.play('wake', { onDone: go }), 1200); else go(); };
+        const eyes = () => { wake(); ui.hold = 4.4; if (!game.noCine) firstLook(go); else go(); };
+        // The first minute awake, played for you: the wreck ("oh my God"), the volcano beyond, the thought of the compass. Then control.
+        const firstLook = (done) => {
+          const pl = game.player, vol = world.volcanoes.filter((v) => v.x < 0).sort((p, q) => Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z) - Math.hypot(q.x - pl.pos.x, q.z - pl.pos.z))[0] || world.volcanoes[0];
+          const SHOTS = [
+            { at: 1.6, x: planeE.x, z: planeE.z, y: groundH(planeE.x, planeE.z) + 2.2, clip: 'wake_a', text: 'Oh my God... oh my God. No... no, no.', ms: 4600 },
+            { at: 7.0, x: vol ? vol.x : pl.pos.x + 200, z: vol ? vol.z : pl.pos.z, y: (vol && vol.h ? vol.h : 140) * 0.8, clip: 'wake_b', text: 'What is this place?... Is that... a volcano?', ms: 4400 },
+            { at: 12.2, x: planeE.x, z: planeE.z, y: groundH(planeE.x, planeE.z) + 1.4, clip: 'wake_c', text: 'Okay. Think. I need to know which way is which. There has to be a compass in that plane.', ms: 6600 },
+          ];
+          let t0 = performance.now(), cur = -1, snd = null, ended = false; pl.active = false; pl.keys && pl.keys.clear(); pl.pitch = -0.5;
+          const fin = () => { if (ended) return; ended = true; if (game.getState && game.getState() === 'playing') pl.active = true; removeEventListener('keydown', skip, true); done(); };
+          const skip = (e) => { if (e.code === 'Escape') { if (snd) try { snd.pause(); } catch (e2) { /* ignore */ } fin(); } }; addEventListener('keydown', skip, true);
+          let last = t0; const step = (now) => {
+            if (ended) return; const tt = (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now; pl.active = false; if (pl.keys) pl.keys.clear();
+            let k = -1; for (let i = 0; i < SHOTS.length; i++) if (tt >= SHOTS[i].at) k = i;
+            if (k !== cur && k >= 0) { cur = k; const s = SHOTS[k]; say(s.text, s.ms, 'think'); try { snd = new Audio('/audio/vo/' + s.clip + '.mp3'); snd.volume = 0.95; const pr = snd.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* no sound */ } }
+            if (k >= 0) { const s = SHOTS[k], dx = s.x - pl.pos.x, dz = s.z - pl.pos.z, yw = Math.atan2(-dx, -dz), pt = Math.atan2(s.y - pl.pos.y, Math.hypot(dx, dz)); let dy = yw - pl.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const sp = Math.min(1, dt * 1.7); pl.yaw += dy * sp; pl.pitch += (Math.max(-0.5, Math.min(0.45, pt)) - pl.pitch) * sp; }
+            else pl.pitch += (-0.15 - pl.pitch) * Math.min(1, dt * 0.8);                 // lids opening: his eyes come up off the grass
+            if (tt > 19.2) return fin(); requestAnimationFrame(step);
+          }; requestAnimationFrame(step);
+        };
         if (game.cuts && !game.noCine) game.cuts.play('after', { onDone: eyes }); else eyes();
       };
       // a fresh story opens at the airport, then the airliner comes down (Space / Esc skip)

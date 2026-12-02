@@ -627,3 +627,12 @@ body.driving #tips{opacity:0!important}
 .ttl h1{font-size:clamp(40px,6vw,84px)}
 
 #cut.wait{background:#000}
+
+/* the altar's inscription: the whole quest on one stone tablet */
+#lore{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%);z-index:44;width:min(560px,86vw);padding:26px 30px 20px;background:linear-gradient(180deg,#1b1712f2,#0f0d0af2);border:1px solid #c9a45a66;box-shadow:0 20px 80px #000c,inset 0 0 60px #0008;color:#efe6d2;font:15px/1.55 Georgia,serif;animation:loreIn .6s ease}
+#lore.out{opacity:0;transition:opacity .45s}
+#lore small{display:block;letter-spacing:.3em;text-transform:uppercase;font:600 10px system-ui;color:#c9a45a;margin-bottom:6px}
+#lore h2{margin:0 0 10px;font:400 30px/1.1 Georgia,serif;color:#fff;letter-spacing:.02em}
+#lore ol{margin:10px 0 12px;padding-left:22px}#lore li{margin:6px 0}#lore b{color:#ffd27a;font-weight:600}
+#lore em{display:block;font:600 10px system-ui;letter-spacing:.2em;text-transform:uppercase;color:#9a917e;font-style:normal;margin-top:8px}
+@keyframes loreIn{from{opacity:0;transform:translate(-50%,-46%)}to{opacity:1;transform:translate(-50%,-50%)}}
