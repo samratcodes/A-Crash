@@ -286,6 +286,8 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       for (const [k, h, up] of [[-400, 170, 5], [-120, 60, 4], [-36, 34, 2], [0, 34, 12], [0, 4, 3]]) { camera.position.set(C.x + D.x * k - D.z * h, groundH(C.x + D.x * k - D.z * h, C.z + D.z * k + D.x * h) + up, C.z + D.z * k + D.x * h); camera.lookAt(C.x, C.y + 3, C.z); camera.updateMatrixWorld(); game.renderer.render(scene, camera); }
       for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2, ex = C.x - D.x * 17, ez = C.z - D.z * 17; camera.position.set(ex, groundH(ex, ez) + 1.7, ez); camera.lookAt(ex + Math.cos(an) * 30, groundH(ex, ez) + 2, ez + Math.sin(an) * 30); camera.updateMatrixWorld(); game.renderer.render(scene, camera); }
       if (wreck) wreck.visible = wv; scene.remove(plane.root); for (const b of boxes) { scene.remove(b); b.geometry.dispose(); } camera.position.copy(p0); camera.quaternion.copy(q0); camera.updateMatrixWorld();
+      // make the graphics card actually finish that work now (otherwise it lands on the first frame after the Enter button appears)
+      try { const gl = game.renderer.getContext(); gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } catch (e2) { /* not essential */ }
     } catch (e) { /* warm-up only */ }
   };
   out.skip = finish; out.time = () => (S ? S.t : -1);

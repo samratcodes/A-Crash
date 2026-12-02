@@ -42,7 +42,7 @@ export function makeCutscenes(game) {
   // while the title is up: fetch the character models, then build and warm every scene of the opening so it plays without a hitch
   const ALLART = ['airport', 'cabin', 'dive', 'after']; let warm = null; const warmUp = () => warm || (warm = (() => { const T0 = performance.now(); return loadPeople().then(() => { window.__peopleMs = Math.round(performance.now() - T0); return stage.prepare(ALLART); }).catch(() => {}); })());
   // ...and, still under the title, draw the crash film's views of the island once, so that cost is not paid after Start
-  let readyP = null; const allReady = () => readyP || (readyP = warmUp().then(() => new Promise((r) => setTimeout(r, 50))).then(() => { try { if (game.crash && game.crash.prewarm) { const e = game.world && game.world.extras && game.world.extras.find((q) => q.kind === 'plane'); if (e) game.crash.prewarm(e); } } catch (e2) { /* optional */ } }));
+  let readyP = null; const allReady = () => readyP || (readyP = warmUp().then(() => new Promise((r) => setTimeout(r, 50))).then(() => { try { if (game.crash && game.crash.prewarm) { const e = game.world && game.world.extras && game.world.extras.find((q) => q.kind === 'plane'); if (e) game.crash.prewarm(e); } } catch (e2) { /* optional */ } }).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
   setTimeout(() => { try { allReady(); } catch (e) { /* later */ } }, 400);
   const C = {
     /** resolves when the opening film and the crash can play without loading anything more */
