@@ -41,6 +41,7 @@ export function makeDinos(scene, ctx) {
     a.mesh.scale.setScalar(a.scale); a.radius = cfg.r * a.scale;
     const hv = hitVolume(sp, kind, sp.hit); a.bound = { y: hv.y * a.scale, r: hv.r * a.scale };      // hand-placed spheres + gap fillers (hitfill.js)
     a.hitSpheres = (out) => {
+      if (!a.dead && a.model && a.model.hitSpheres && a.model.root.visible && a.model.hitSpheres(out, a)) return;
       const c = Math.cos(a.h), s = Math.sin(a.h), k = a.scale;
       for (const [lx, ly, r, head, lz = 0] of hv.list) { const fx = lx * k, fy = ly * k, fz = lz * k; if (a.dead) out.push([a.x + (c * fx) * (1 - a.fall) - s * fy * a.fall * 0.2, a.y + fy * (1 - a.fall) + r * k * 0.6, a.z + (s * fx) * (1 - a.fall) + c * fy * a.fall * 0.2, r * k, 0]); else out.push([a.x + c * fx - s * fz, a.y + fy, a.z + s * fx + c * fz, r * k, head ? 1 : 0]); }
     };

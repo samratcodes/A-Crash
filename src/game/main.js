@@ -224,7 +224,7 @@ async function boot() {
     if (!best) { ui.toast('Nothing close enough to push'); return; }
     if ((best.mass || 1) > 5) { ui.toast('Too heavy to push — move!'); return; }
     const dx = best.x - player.pos.x, dz = best.z - player.pos.z, d = Math.hypot(dx, dz) || 1, m = best.mass || 1;
-    best.push(dx / d * 21 * Math.sqrt(m), dz / d * 21 * Math.sqrt(m));                    // push() divides by the mass: lighter animals fly further
+    best.push(dx / d * 15 * Math.sqrt(m), dz / d * 15 * Math.sqrt(m)); if (best.cfg && best.cfg.stamina) best.stam = best.cfg.stamina;   // thrown a few metres, and it does not lose interest: it gets up and comes again                    // push() divides by the mass: lighter animals fly further
     if (best.state === 'attack' || best.state === 'chase' || best.state === 'charge') { best.state = 'chase'; best.windup = 0; best.hitDone = true; best.rear = 0; }
     best.cd = Math.max(best.cd || 0, 2.2); best.speed = 0; best.downT = 1.9;               // knocked down: it lies there, then gets up and comes again
     combat.pushCd = 1.6; combat.slowT = Math.max(combat.slowT, 1.1); game.shakeT = Math.max(game.shakeT || 0, 0.3); audio.thud(1); ui.toast('Pushed back — shoot!');

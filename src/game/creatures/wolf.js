@@ -82,9 +82,10 @@ export default {
   model: {
     file: 'wolf_grey.glb',
     fit: 'height',
-    size: 1.15,          // ~0.95 m at the head after the per-wolf size; nose-to-tail then matches the built-in hit spheres
-    facing: '+x',
+    size: 1.3,          // ~0.95 m at the head after the per-wolf size; nose-to-tail then matches the built-in hit spheres
+    facing: '+z',
     anim: { idle: 'Idle', walk: 'Walk', run: ['Run', 'Trot'], attack: 'Attack' },
     walkSpeed: 1.7, runSpeed: 9.0,
+    brightness: 1.3,     // the scan is very dark; a grey wolf in daylight is a light grey-brown
   },
 };

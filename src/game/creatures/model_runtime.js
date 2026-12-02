@@ -30,6 +30,9 @@ export const MODEL_DEFAULTS = {
   inPlace: true,           // remove forward drift from looping clips so a "root motion" walk cycle does not slide the model away
   fade: 0.25,              // seconds of cross-fade between clips
   shadows: true,
+  brightness: 1,           // multiplies the model's colours (dark scans look flat in daylight)
+  fur: 0.55,               // soft light on the silhouette, the way fur and short hair catch the sky (0 = off)
+  restDist: 18,            // an animal with a `rest` clip (lying down) only uses it while the player is at least this far away
 };
 
 const FACING = { '+x': 0, '-x': Math.PI, '+z': Math.PI / 2, '-z': -Math.PI / 2 };
@@ -85,7 +88,7 @@ export async function parseBuffer(buf) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- clips
-export const ROLES = ['idle', 'walk', 'run', 'graze', 'alert', 'attack', 'death'];
+export const ROLES = ['idle', 'rest', 'walk', 'run', 'graze', 'alert', 'attack', 'death'];
 const AUTO = {      // tested in this order; a clip is only given to one role
   death: /death|dying|\bdie\b|dead|collaps|knock/i,
   attack: /attack|bite|strike|slash|claw|swipe|kick|stomp|gore|\bram\b|smash|lunge|pounce/i,
@@ -95,7 +98,7 @@ const AUTO = {      // tested in this order; a clip is only given to one role
   alert: /alert|scan|sniff|look|roar|howl|bellow|trumpet|growl|threat|call|taunt|scream|snort|whinny/i,
   idle: /idle|stand|breath|rest|wait|neutral|\bt.?pose\b|default/i,
 };
-const LOOPING = new Set(['idle', 'walk', 'run', 'graze', 'alert']);
+const LOOPING = new Set(['idle', 'rest', 'walk', 'run', 'graze', 'alert']);
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
 function findClip(clips, want) {
   const w = norm(want); return clips.find((c) => norm(c.name) === w) || clips.find((c) => norm(c.name).includes(w)) || null;
@@ -147,12 +150,34 @@ export function makeTemplate(gltf, cfgIn, target) {
   return { cfg, gltf, rotY, scale: s, off, size: size.clone().multiplyScalar(s), clips, clipNames: (gltf.animations || []).map((c) => c.name), roleNames: Object.fromEntries(Object.entries(roles).map(([r, c]) => [r, c.name])), notes, rootBone };
 }
 
+// Hide and fur: no metal, no gloss, sharper texture at glancing angles, and a soft rim of light where the coat turns away from the eye.
+function furLook(m, cfg) {
+  if (!m || m.userData.furLook) return; m.userData.furLook = true;
+  if (m.color && cfg.brightness && cfg.brightness !== 1) m.color.multiplyScalar(cfg.brightness);
+  if ('metalness' in m) m.metalness = 0; if ('roughness' in m) m.roughness = Math.max(m.roughness, 0.82);
+  if (m.map) { m.map.anisotropy = 8; m.map.needsUpdate = true; }
+  const k = cfg.fur; if (!(k > 0) || !m.isMeshStandardMaterial) return;
+  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float fz = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 2.4); outgoingLight += outgoingLight * fz * ${k.toFixed(3)}; }\n#include <opaque_fragment>`); };
+  m.customProgramCacheKey = () => 'fur' + k.toFixed(3); m.needsUpdate = true;
+}
+
+// which part of the animal a bone belongs to (by its name), and how thick that part is as a share of the animal's height
+const B_SKIP = /pole|^ik|tgt|^ff|root|nub$|nub_/i, B_HEAD = /head|jaw|skull|snout|muzzle|ponytail/i, B_EAR = /ear/i, B_TAIL = /tail/i, B_NECK = /neck/i;
+const B_LEGTOP = /clavicle|shoulder|thigh|upperarm|backleg|hind_upper|front_upper/i, B_LEG = /leg|arm|hand|finger|calf|horselink|foot|toe|paw|pastern|lower|upper|hind|front|knee|elbow/i;
+function classify(bone, headBone) {
+  const n = bone.name; if (B_SKIP.test(n)) return null;
+  if (B_EAR.test(n)) return [0.08, 1]; if (B_HEAD.test(n)) return [0.17, 1];
+  if (headBone) for (let p = bone.parent; p; p = p.parent) if (p === headBone) return [0.09, 1];      // whiskers, lips ... anything hanging off the head
+  if (B_TAIL.test(n)) return [0.1, 0]; if (B_NECK.test(n)) return [0.2, 0]; if (B_LEGTOP.test(n)) return [0.15, 0]; if (B_LEG.test(n)) return [0.1, 0];
+  return [0.29, 0];                                                                                       // spine, chest, hips
+}
+
 /** a fresh, independently animated copy of a template. root is what you add to the scene (origin = between the feet, facing +x). */
 export function instantiate(tpl) {
   const scene = cloneSkinned(tpl.gltf.scene), yawG = new THREE.Group(), fit = new THREE.Group(), root = new THREE.Group();
   yawG.rotation.y = tpl.rotY; yawG.add(scene); fit.scale.setScalar(tpl.scale); fit.position.copy(tpl.off); fit.add(yawG); root.add(fit);
   const meshes = [];
-  scene.traverse((o) => { if (o.isMesh) { meshes.push(o); o.receiveShadow = true; o.castShadow = tpl.cfg.shadows !== false; if (o.isSkinnedMesh) o.frustumCulled = false; } });
+  scene.traverse((o) => { if (o.isMesh) { meshes.push(o); o.receiveShadow = true; o.castShadow = tpl.cfg.shadows !== false; if (o.isSkinnedMesh) o.frustumCulled = false; for (const m of [].concat(o.material)) furLook(m, tpl.cfg); } });
   return new ModelBody(root, scene, meshes, tpl);
 }
 
@@ -166,11 +191,33 @@ export class ModelBody {
     this.animated = !!this.mixer;
     this.radius = Math.max(tpl.size.x, tpl.size.y, tpl.size.z) * 0.75 + 1;
     this.play(this.actions.idle ? 'idle' : this.actions.walk ? 'walk' : null, true);
+    // the skeleton doubles as the hit volume: a shot that strikes a leg, the tail or an ear counts, in whatever pose the animal is in
+    this.parts = []; const seen = new Set();
+    for (const m of meshes) if (m.isSkinnedMesh) {
+      const head = m.skeleton.bones.find((b) => /head/i.test(b.name) && !/nub/i.test(b.name)) || null;
+      for (const b of m.skeleton.bones) { if (seen.has(b)) continue; seen.add(b); const c = classify(b, head); if (c) this.parts.push({ b, r: c[0], head: c[1], par: null }); }
+    }
+    const byBone = new Map(this.parts.map((p) => [p.b, p])); for (const p of this.parts) p.par = byBone.get(p.b.parent) || null;
+  }
+  /** world-space hit spheres [x, y, z, r, isHead] from the posed skeleton; false if this model has no skeleton */
+  hitSpheres(out, a) {
+    if (!this.parts.length) return false;
+    const H = this.H || this.tpl.size.y * (a.scale || 1), minY = a.y - 0.1;
+    for (const p of this.parts) {
+      const e = p.b.matrixWorld.elements, x = e[12], y = e[13], z = e[14], r = p.r * H;
+      out.push([x, Math.max(y, minY + r * 0.5), z, r, p.head]);
+      if (p.par) {                                                // long bones: fill the gap to the parent joint
+        const q = p.par.b.matrixWorld.elements, dx = q[12] - x, dy = q[13] - y, dz = q[14] - z, d = Math.sqrt(dx * dx + dy * dy + dz * dz), rr = (p.r + p.par.r) * 0.5 * H;
+        const n = Math.min(4, Math.floor(d / (rr * 1.2)));
+        for (let i = 1; i <= n; i++) { const t = i / (n + 1); out.push([x + dx * t, Math.max(y + dy * t, minY + rr * 0.5), z + dz * t, rr, p.head && p.par.head ? 1 : 0]); }
+      }
+    }
+    return true;
   }
   setShadow(v) { if (v === this.shadow) return; this.shadow = v; for (const m of this.meshes) m.castShadow = v && this.cfg.shadows !== false; }
   play(role, instant) {
     if (role === this.cur) return;
-    const next = role && this.actions[role], prev = this.curAct, fade = instant ? 0 : this.cfg.fade;
+    const next = role && this.actions[role], prev = this.curAct, fade = instant ? 0 : (this.cur === 'rest' || role === 'rest' ? 0.7 : this.cfg.fade);
     if (next) { next.enabled = true; next.reset(); next.setEffectiveWeight(1); if (!next.timeScale) next.timeScale = 1; if (fade > 0) next.fadeIn(fade); next.play(); }
     if (prev && prev !== next) { if (fade > 0) prev.fadeOut(fade); else prev.stop(); }
     this.cur = role; this.curAct = next || null;
@@ -194,13 +241,29 @@ export class ModelBody {
       else role = A.idle ? 'idle' : null;
     } else if (a.state === 'graze' && A.graze) role = 'graze';
     else if ((a.state === 'alert' || a.state === 'warn') && A.alert) role = 'alert';
+    else if (A.rest && (a.state === 'idle' || a.state === 'rest') && a.dist > (this.cur === 'rest' ? this.cfg.restDist : this.cfg.restDist + 8) && !(a.hurtT > 0)) role = 'rest';   // lies down only while nobody is near
     else role = A.idle ? 'idle' : A.walk ? 'walk' : null;
     if (role !== this.cur) { this.play(role); }
     const act = this.curAct;
-    if (act) { const want = role === 'walk' && !A.idle && sp <= 0.3 ? 0 : Math.min(2.6, Math.max(0.35, rate)); act.timeScale += (want - act.timeScale) * Math.min(1, dt * 8); }
+    if (act) {
+      let want = role === 'walk' && !A.idle && sp <= 0.3 ? 0 : Math.min(2.6, Math.max(0.35, rate));
+      if (role === 'attack') want = Math.min(3, Math.max(0.7, act.getClip().duration / 0.8));      // the strike lands when the game says it does
+      act.timeScale += (want - act.timeScale) * Math.min(1, dt * 8);
+    }
     // far creatures animate at a lower rate
     this.acc += dt; const step = a.dist < 70 ? 1 : a.dist < 160 ? 2 : 4;
     if (++this.tick % step === 0) { this.mixer.update(this.acc); this.acc = 0; }
+    if (this.tick % 24 === 3 && this.parts.length && a.dist < 90) this.measure(a);
+  }
+  /** the real size of the posed animal, from its skeleton (the file's rest pose is often turned or folded differently) */
+  measure(a) {
+    const c = Math.cos(a.h), s = Math.sin(a.h), k = a.scale || 1, o = this.root.matrixWorld.elements, ox = o[12], oy = o[13], oz = o[14]; let fr = -1e9, bk = 1e9, top = 0, wid = 0;   // measured from where the model was drawn
+    for (const p of this.parts) { const e = p.b.matrixWorld.elements, dx = e[12] - ox, dz = e[14] - oz, al = dx * c + dz * s, sd = Math.abs(-dx * s + dz * c); if (al > fr) fr = al; if (al < bk && !B_TAIL.test(p.b.name)) bk = al; if (e[13] - oy > top) top = e[13] - oy; if (sd > wid) wid = sd; }
+    if (!(fr > bk) || !(top > 0.05) || top > this.tpl.size.y * k * 2.4 || fr - bk > 12 * top) return;       // a frame that makes no sense (just spawned or moved)
+    if (!(a.fall > 0.2) && this.cur !== 'rest') this.H = Math.max(this.H || 0, top * 1.1);                 // standing height (kept while it lies down)
+    const H = this.H || top * 1.1, pad = 0.14 * H;
+    a.ext = { fr: (fr + pad) / k, bk: (bk - pad) / k, wid: (wid * 2 + pad) / k, h: H / k };
+    if (a.bound) a.bound = { y: H * 0.5, r: Math.max(fr - bk, H) * 0.9 + 1.0 };
   }
 }
 /** call once per frame before updating creatures (for the view-frustum test) */
@@ -223,6 +286,8 @@ export function bind(a, def, variant = 0) {
     if (!tpl) { tpl = makeTemplate(gltf, m, { length: a.sp.len, height: def.height || a.sp.height || a.sp.len * 0.7 }); templates.set(key, tpl); }
     const body = instantiate(tpl);
     a.mesh.add(body.root); a.mat.visible = false; a.model = body;
+    a.ext = { fr: tpl.size.x * 0.5, bk: -tpl.size.x * 0.5, wid: tpl.size.z, h: tpl.size.y };                 // the real size of what is on screen (creature units, before a.scale)
+    if (body.parts.length && a.bound) { const k = a.scale || 1; a.bound = { y: tpl.size.y * 0.5 * k, r: Math.max(tpl.size.x, tpl.size.y) * 0.8 * k }; }
     setStatus(def.id, { state: 'using', file, clips: tpl.clipNames, roles: tpl.roleNames, notes: tpl.notes, sizeMetres: tpl.size.toArray().map((v) => +v.toFixed(2)) });
     if (!tpl.reported) { tpl.reported = true; console.info(`[creatures] ${def.id}: using ${file}  (animations: ${tpl.clipNames.join(', ') || 'none'}${tpl.notes.length ? ' | ' + tpl.notes.join(' | ') : ''})`); }
   };

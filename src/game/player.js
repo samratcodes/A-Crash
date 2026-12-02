@@ -170,9 +170,9 @@ export class Player {
       if (a.dormant || !a.circ || (a.mesh && a.mesh.visible === false)) continue;
       const far = Math.abs(p.x - a.x) + Math.abs(p.z - a.z); if (far > 16) continue;
       const sc = a.scale || 1, r0 = (a.radius || a.cfg.r * sc) * 0.9, hit = a.cfg.hit || [], cx = Math.cos(a.h), cz = Math.sin(a.h);
-      let fr = 0, bk = 0; for (const h of hit) { if (h[0] > fr) fr = h[0]; if (h[0] < bk) bk = h[0]; }
+      let fr = 0, bk = 0; if (a.ext) { fr = a.ext.fr; bk = a.ext.bk; } else for (const h of hit) { if (h[0] > fr) fr = h[0]; if (h[0] < bk) bk = h[0]; }
       const lying = a.dead || a.fall > 0.4, side = lying ? (a.height || 1) * 0.45 : 0, pad = RADIUS + 0.2;
-      for (const o of [0, fr * 0.5 * sc, fr * sc, bk * 0.55 * sc]) for (const sd of lying ? [-side, 0, side] : [0]) {
+      for (const o of [0, fr * 0.45 * sc, fr * 0.85 * sc, bk * 0.5 * sc, bk * 0.8 * sc]) for (const sd of lying ? [-side, 0, side] : [0]) {
         const x = a.x + cx * o - cz * sd, z = a.z + cz * o + cx * sd, r = r0 * (o === 0 ? 1 : 0.8) + pad, dx = p.x - x, dz = p.z - z, d2 = dx * dx + dz * dz;
         if (d2 < r * r && d2 > 1e-6) { const d = Math.sqrt(d2); p.x = x + dx / d * r; p.z = z + dz / d * r; }
       }

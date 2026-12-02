@@ -46,6 +46,7 @@ export function makeAnimals(scene, ctx) {
     // hit volumes: the hand-placed spheres from the creature file plus small ones that cover the legs, neck, tail ... (see hitfill.js)
     const hv = hitVolume(sp, kind, HIT[kind]); a.bound = { y: hv.y * a.scale, r: hv.r * a.scale };
     a.hitSpheres = (o) => {
+      if (a.model && a.model.hitSpheres && a.model.root.visible && a.model.hitSpheres(o, a)) return;
       const c = Math.cos(a.h), s = Math.sin(a.h), k = a.scale, fl = a.fall;
       for (const [lx, ly, r, head, lz = 0] of hv.list) {
         if (fl > 0.4) o.push([a.x + c * lx * k * (1 - fl) - s * ly * k * fl * 0.5, a.y + ly * k * (1 - fl) + r * k * 0.7, a.z + s * lx * k * (1 - fl) + c * ly * k * fl * 0.5, r * k, 0]);
@@ -65,6 +66,8 @@ export function makeAnimals(scene, ctx) {
     bindModel(a, CREATURES[kind], variant);       // optional imported 3D model (creatures/<id>.js -> model); the built-in body stays if it cannot be used
     return a;
   }
+  // how far the animal's nose is in front of its centre, in metres (the imported model's real length when there is one)
+  const frontOf = (a) => { if (a.ext) return a.ext.fr * a.scale; let fr = 0; for (const h of a.cfg.hit || HIT[a.kind] || []) if (h[0] > fr) fr = h[0]; return (fr + 0.2) * a.scale; };
   function place(a, dt) {
     const c = Math.cos(a.h), s = Math.sin(a.h), L = a.sp.len * 0.32 * a.scale, Wd = a.sp.wid * 0.5 * a.scale;
     const hF = groundH(a.x + c * L, a.z + s * L), hB = groundH(a.x - c * L, a.z - s * L), hL = groundH(a.x - s * Wd, a.z + c * Wd), hR = groundH(a.x + s * Wd, a.z - c * Wd);
@@ -73,7 +76,8 @@ export function makeAnimals(scene, ctx) {
     a.y += ((hF + hB + hL + hR) / 4 - a.y) * k;
     const animatedModel = a.model && a.model.animated;     // an imported model with its own animation clips: no procedural bounce
     const m = a.mesh; m.position.set(a.x, a.y - 0.02 + (animatedModel ? 0 : Math.sin(a.ph * TAU * 2) * 0.012 * a.amp), a.z);
-    const rp = a.kind === 'bear' ? 0.75 : a.kind === 'tiger' || a.kind === 'wolf' ? 0.25 : 0.15; m.position.y += (a.kind === 'bear' ? 0.55 : 0.2) * a.rear;
+    const ownAtk = animatedModel && a.model.actions.attack;       // a model with its own attack animation does not also get tipped up by code
+    const rp = ownAtk ? 0 : a.kind === 'bear' ? 0.75 : a.kind === 'tiger' || a.kind === 'wolf' ? 0.25 : 0.15; if (!ownAtk) m.position.y += (a.kind === 'bear' ? 0.55 : 0.2) * a.rear;
     if (a.fall > 0) m.position.y += a.height * 0.28 * a.fall;
     m.rotation.set(a.roll + a.fall * 1.5, -a.h, a.pitch + (a.rear || 0) * rp, 'YZX');
   }
@@ -231,9 +235,13 @@ export function makeAnimals(scene, ctx) {
             if (!alive) { a.state = 'idle'; a.st = 6; a.cd = 8; break; }
             a.stam -= dt;
             const aim = Math.atan2(dz + (tgt.vz || 0) * 0.25, dx + (tgt.vx || 0) * 0.25), sp = cfg.run * (a.stam < 1.5 ? 0.55 : 1);
-            steer(a, dt, aim, sp, 1.0);
+            const hold = a.state === 'chase' ? frontOf(a) + 1.2 : 0;                    // nose about a metre from you
+            if (d < hold) {
+              a.speed *= Math.pow(0.0005, dt); let dh = toward - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += clamp(dh, -cfg.turn * 1.5 * dt, cfg.turn * 1.5 * dt);
+              if (d < hold - 0.35) { const p = { x: a.x - dx / Math.max(d, 0.01) * 2.2 * dt, z: a.z - dz / Math.max(d, 0.01) * 2.2 * dt }; grid.resolve(p, cfg.r, a.y); structures.collide(p, cfg.r, a.y); a.x = p.x; a.z = p.z; a.circ.x = a.x; a.circ.z = a.z; }   // too close: it gives ground
+            } else steer(a, dt, aim, sp * (d < hold + 3 ? 0.35 + 0.65 * (d - hold) / 3 : 1), 1.0);
             a.hpT = a.kind === 'elephant' ? -0.15 : 0.12; if (a.kind === 'elephant') { a.ear += (0.8 - a.ear) * Math.min(1, dt * 6); a.trunk += (0.7 - a.trunk) * Math.min(1, dt * 4); }
-            if (d < cfg.reach + 0.6 && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; if (out.onAttack) out.onAttack(a); }
+            if (d < Math.max(cfg.reach + 0.6, hold + 0.7) && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; if (out.onAttack) out.onAttack(a); }
             if (a.guard && Math.hypot(a.x - a.guard.x, a.z - a.guard.z) > a.guard.leash) { a.state = 'return'; a.stuck = 0; break; }
             if (d > cfg.lose || a.stam < -5 || a.stuck > 2.5) { a.state = a.guard ? 'return' : 'idle'; a.st = 8; a.cd = 10; a.warned = false; a.stuck = 0; }
             a.nextCall -= dt; if (a.nextCall <= 0) { audio.call(cfg.snd, d, (camR.x * dx + camR.z * dz) / Math.max(1, d)); a.nextCall = 4 + rs() * 3; }
@@ -255,7 +263,7 @@ export function makeAnimals(scene, ctx) {
             else { a.rear += (0.6 * Math.min(1, w) - a.rear) * Math.min(1, dt * 10); a.trunk += (1.0 - a.trunk) * Math.min(1, dt * 8); }
             if (w >= 1 && !a.hitDone) {
               a.hitDone = true;
-              if (d < cfg.reach + 1.7 && out.hurt) { out.hurt(cfg.dmg, a.x, a.z, a.kind); }
+              if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 1.7 && out.hurt) { out.hurt(cfg.dmg, a.x, a.z, a.kind); }
               if (a.kind === 'tiger' || a.kind === 'bear' || a.kind === 'wolf') audio.call('growl', d, 0);
             }
             if (w >= 1.5) { a.state = 'chase'; a.cd = cfg.cd; }
