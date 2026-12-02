@@ -321,7 +321,7 @@ export class Vehicle {
       // rider assist: on the ground the bike goes where it points. Sideways slip and spin are bled off, so it tracks cleanly across
       // hills and rough ground; holding the handbrake on level ground switches this off, which is how you drift on purpose.
       if (nContact > 0 && !(inp.hand && this.up.y > 0.95)) {
-        const rg = this.rgt, vl = v.dot(rg), kS = 1 - Math.exp(-h * (this.up.y > 0.95 ? 5 : 9)); v.addScaledVector(rg, -vl * kS);
+        const rg = this.rgt, vl = v.dot(rg), kS = 1 - Math.exp(-h * (this.up.y > 0.95 ? 9 : 15)); v.addScaledVector(rg, -vl * kS);
         const wy = w.dot(this.up), wMax = Math.min(2.4, 11 / Math.max(Math.abs(this.vf), 2.5)); if (Math.abs(wy) > wMax) w.addScaledVector(this.up, (Math.sign(wy) * wMax - wy) * (1 - Math.exp(-h * 14)));
       }
     }

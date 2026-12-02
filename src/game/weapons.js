@@ -464,7 +464,8 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
         if (body) { body.visible = true; hands.visible = false; poseArms(e); body.position.set(0, -1.6, 0.16 - 0.1 * e); }
         else hands.visible = true;
         for (const arm of hands.children) { const sd = arm.userData.sd; arm.position.set(sd * (0.2 - 0.05 * e), -0.3 + 0.17 * e, -0.2 - 0.36 * e); arm.rotation.set(-0.35 + 0.5 * e, sd * -0.12 * e, sd * 0.15); }
-      } else { if (hands.visible) hands.visible = false; if (body && body.visible) body.visible = false; }      // (the gun's own hands hold it; the full arms only come up for the shove)
+      } else if (warmArms > 0 && body) { warmArms--; body.visible = true; body.position.set(0, -1.6, 3); api.visible = true; }      // (behind the camera: only so the graphics card prepares it)
+      else { if (hands.visible) hands.visible = false; if (body && body.visible) body.visible = false; }      // (the gun's own hands hold it; the full arms only come up for the shove)
       if (!envDone && api.renderer) { try { pmrem = new THREE.PMREMGenerator(api.renderer); vm.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture; vm.environmentIntensity = 0.55; } catch (e) { /* no env: still lit */ } envDone = true; }
       if (active && S.cur) {
         const w = S.cur, m = models[w], U = m.userData, P = U.parts, cfg = WEAPONS[w], wk = Math.hypot(0, speed);
@@ -557,14 +558,14 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
       arm.userData.sd = sd; hands.add(arm); } }
   api.shove = () => { shoveT = 0.6; };
   // The real arms: the survivor's own body model stands under the camera, and the shove raises his arms into view (skin, sleeves, fingers).
-  let body = null, BB = null, base = null;
+  let body = null, BB = null, base = null, warmArms = 0;
   loadPeople(['male_adult_01']).then(() => {
     const g = person('male_adult_01', { pose: 'stand' }); if (!g) return; BB = g.userData.B; if (!BB.LeftArm || !BB.RightArm) return;
     if (BB.Head) BB.Head.scale.setScalar(0.001);                                   // no head in front of the lens
     g.rotation.y = Math.PI; g.position.set(0, -1.6, 0.16); g.visible = false; vm.add(g); g.updateMatrixWorld(true);
     base = {}; for (const k of ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand', 'Spine2']) if (BB[k]) base[k] = BB[k].quaternion.clone();
     g.traverse((n) => { if (/Finger/.test(n.name)) fingers.push({ n, q: n.quaternion.clone(), thumb: /Finger0/.test(n.name), left: /_L_/.test(n.name) }); });
-    body = g;
+    body = g; warmArms = 3;
   });
   const fingers = [], _fq = new THREE.Quaternion(), _fa = new THREE.Vector3();
   function curl(c) { const h = (typeof window !== 'undefined' && window.__hold) || HOLD, ax = h.fax || 'z'; _fa.set(ax === 'x' ? 1 : 0, ax === 'y' ? 1 : 0, ax === 'z' ? 1 : 0); for (const f of fingers) { f.n.quaternion.copy(f.q); if (c) f.n.quaternion.multiply(_fq.setFromAxisAngle(_fa, (f.thumb ? 0.35 : 1) * c * (h.fs || -1))); } }
