@@ -351,7 +351,7 @@ async function boot() {
   }
   game.applyMode = applyMode;
   function enter() {
-    phase = 'entered'; stopTitle();
+    (window.__marks = window.__marks || []).push(['enter', Math.round(performance.now())]); phase = 'entered'; stopTitle(); (window.__marks).push(['titleStopped', Math.round(performance.now())]);
     $('intro').style.display = 'none'; $('hud').classList.remove('off'); $('touch').classList.toggle('hidden', !isTouch);
     const T0 = performance.now(); applyMode(selMode); const T1 = performance.now();
     bag.makeIcons(); weapons.touch(); const T2 = performance.now(); setTimeout(() => { window.__enterMs = Object.assign(window.__enterMs || {}, { mode: Math.round(T1 - T0), icons: Math.round(T2 - T1), firstFrame: Math.round(performance.now() - T2) }); }, 0);
@@ -365,7 +365,7 @@ async function boot() {
     }
     if (sv && saver.apply(sv)) ui.toast('Saved game loaded', 2400, true);
     saver.mode = selMode; saver.enabled = true; saver.t = 0;
-    document.documentElement.style.cursor = 'none'; ui.tipsT = 0;
+    document.documentElement.style.cursor = 'none'; ui.tipsT = 0; (window.__marks).push(['enterEnd', Math.round(performance.now())]); requestAnimationFrame(() => (window.__marks).push(['raf1', Math.round(performance.now())]));
   }
   enterGame = enter;
   // the slow one-off parts of entering (item pictures, the weapon models' first draw) can be done ahead, under the loading bar

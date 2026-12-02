@@ -73,7 +73,7 @@ export function makeCutscenes(game) {
       window.addEventListener('keydown', key, true); el.addEventListener('click', next);
       run = { end };
       // scenes with 3D art wait (briefly) for the character models
-      if (scenes.some((q) => q.art)) { txt.textContent = ''; who.textContent = ''; el.classList.add('wait'); game.filmOn = true; txt.textContent = 'Loading…'; Promise.race([warmUp(), new Promise((r) => setTimeout(r, 20000))]).then(() => new Promise((r) => setTimeout(() => { try { if (before) before(); } catch (e) { /* optional */ } r(); }, 60))).then(() => { next(); setTimeout(() => el.classList.remove('wait'), 400); }); } else next();      // black, not the island, while the models arrive
+      if (scenes.some((q) => q.art)) { txt.textContent = ''; who.textContent = ''; el.classList.add('wait'); game.filmOn = true; txt.textContent = 'Loading…'; const mk = (n) => { (window.__marks = window.__marks || []).push([n, Math.round(performance.now())]); }; mk('play'); Promise.race([warmUp(), new Promise((r) => setTimeout(r, 20000))]).then(() => { mk('warm'); return new Promise((r) => setTimeout(() => { mk('t60'); try { if (before) before(); } catch (e) { /* optional */ } mk('before'); r(); }, 60)); }).then(() => { next(); mk('next'); setTimeout(() => el.classList.remove('wait'), 400); }); } else next();      // black, not the island, while the models arrive
       return true;
     },
     stop() { if (run) run.end(); },

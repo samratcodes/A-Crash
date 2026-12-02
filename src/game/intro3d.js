@@ -558,6 +558,7 @@ export function makeIntro3D() {
   const size = () => { if (!renderer || !host) return; const w = host.clientWidth || 1280, h = host.clientHeight || 560; renderer.setSize(w, h, false); if (cur) { cur.cam.aspect = w / h; cur.cam.updateProjectionMatrix(); } };
   const tick = (now) => {
     raf = requestAnimationFrame(tick); if (!cur) return; const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    const TT = performance.now(); if (!cur._t1) { cur._t1 = 1; setTimeout(() => { (window.__marks = window.__marks || []).push(['firstTick ' + key, Math.round(TT), Math.round(performance.now() - TT)]); }, 0); }
     if (frozen != null) cur.update(frozen, line, frozen, 0.016); else cur.update((now - t0) / 1000, line, (now - l0) / 1000, dt); if (camOv) { cur.cam.position.set(camOv[0], camOv[1], camOv[2]); cur.cam.lookAt(camOv[3], camOv[4], camOv[5]); } renderer.render(cur.scene, cur.cam);
   };
   return {
