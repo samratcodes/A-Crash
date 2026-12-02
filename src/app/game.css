@@ -618,3 +618,6 @@ body.driving #tips{opacity:0!important}
 /* a painted backdrop fills exactly the band between the two bars, so nothing important hides behind the dialogue */
 #cut.art{background:#000}
 #cut.art #cutArt{top:11vh;bottom:24vh;overflow:hidden}
+
+/* a caption line: small, spaced capitals (place and time), not speech */
+#cut.cap #cutTxt{font:700 clamp(13px,1.3vw,16px)/1.4 system-ui,sans-serif;letter-spacing:.32em;text-transform:uppercase;font-style:normal;color:#ffd27a}

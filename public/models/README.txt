@@ -34,3 +34,7 @@ wolf_grey.glb — "Grey Wolf Rebuilt" by kenchoo (https://sketchfab.com/3d-model
   based on "Grey Wolf" by Xfdfgd (https://sketchfab.com/3d-models/grey-wolf-6a9f281a9fb344f3a7b8bcab3c6f4c9a). Licensed CC BY 4.0
   (https://creativecommons.org/licenses/by/4.0/). Animated GLB taken from github.com/miskibin/warbell (assets/animals/wolf.glb);
   textures resized to 1024 px WebP and animations resampled here.
+
+people/*.glb — pilots, cabin crew and passengers of the opening scenes
+  Microsoft Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox), MIT License, (c) 2020 Microsoft.
+  Converted from FBX to glTF, textures reduced to 1024 px.

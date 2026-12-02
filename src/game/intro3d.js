@@ -1,0 +1,350 @@
+// The opening of the story as real 3D scenes (airport at dawn, the cabin, the cockpit, the dive), rendered with the game's own
+// aeroplane model. Each scene has one camera move per spoken line. Used by cutscenes.js; falls back to the drawn panels if WebGL fails.
+import * as THREE from 'three';
+import { buildPlane } from './plane_model.js';
+import { makeSeats } from './seat.js';
+import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
+import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
+
+// ---------------------------------------------------------------------------------------------------------------- people
+// Two rigged human models (public/models/person_m.glb, person_f.glb; credits in public/models/README.txt), posed here by turning
+// their bones: seated, asleep, standing. Clothes are re-coloured per person so a cabin is not forty copies of one man.
+export const PEOPLE = ['pilot_male_01', 'pilot_male_02', 'business_female_01', 'male_adult_01', 'male_adult_05', 'female_adult_01', 'female_adult_04', 'business_male_02'];
+const ASSETS = {}; let assetsP = null;
+export function loadPeople() {
+  if (!assetsP) { const L = new GLTFLoader(); assetsP = Promise.all(PEOPLE.map((n) => new Promise((res) => L.load('/models/people/' + n + '.glb', (g) => { ASSETS[n] = g; res(); }, undefined, () => res())))); }
+  return assetsP;
+}
+const _pq = new THREE.Quaternion(), _rq = new THREE.Quaternion(), _ax = new THREE.Vector3();
+/** turn a bone about a WORLD axis (x right-of-screen for a figure facing +z, y up, z forward) by `ang` radians */
+function turn(bone, x, y, z, ang) { if (!bone) return; bone.parent.updateWorldMatrix(true, false); bone.parent.getWorldQuaternion(_pq); _rq.setFromAxisAngle(_ax.set(x, y, z).normalize(), ang); bone.quaternion.premultiply(_pq).premultiply(_rq).premultiply(_pq.invert()); bone.updateMatrixWorld(true); }
+const BONE = { Pelvis: 'Hips', Spine: 'Spine', Spine1: 'Spine1', Spine2: 'Spine2', Neck: 'Neck', Head: 'Head', L_UpperArm: 'LeftArm', R_UpperArm: 'RightArm', L_Forearm: 'LeftForeArm', R_Forearm: 'RightForeArm', L_Hand: 'LeftHand', R_Hand: 'RightHand', L_Thigh: 'LeftUpLeg', R_Thigh: 'RightUpLeg', L_Calf: 'LeftLeg', R_Calf: 'RightLeg', L_Foot: 'LeftFoot', R_Foot: 'RightFoot', LEyeBlinkTop: 'LLid', REyeBlinkTop: 'RLid', MJaw: 'Jaw' };
+function person(name, o = {}) {
+  const src = ASSETS[name]; if (!src) return null;
+  const root = skClone(src.scene), B = {};
+  root.traverse((n) => {
+    if (n.isBone || /^Bip01/.test(n.name)) { const k = BONE[n.name.replace(/^Bip01_?/, '')]; if (k) B[k] = n; }
+    if (n.isMesh) { n.frustumCulled = false; if (n.material.normalScale) n.material.normalScale.set(0.6, 0.6); }
+  });
+  const g = new THREE.Group(); g.add(root); g.updateMatrixWorld(true);
+  const box = new THREE.Box3().setFromObject(root), k = (o.height || (/female/.test(name) ? 1.68 : 1.8)) / Math.max(0.01, box.max.y - box.min.y); root.scale.multiplyScalar(k); root.position.y = -box.min.y * k; root.position.x = -(box.min.x + box.max.x) / 2 * k; root.position.z = -(box.min.z + box.max.z) / 2 * k; g.updateMatrixWorld(true);
+  g.userData.B = B; g.userData.arm = o.arm == null ? 0.55 : o.arm;
+  if (o.pose) pose(g, o.pose, o);
+  return g;
+}
+function pose(g, kind, o = {}) {
+  const B = g.userData.B, A = g.userData.arm; g.updateMatrixWorld(true);
+  // arms down from the T-pose, elbows a little bent
+  turn(B.LeftArm, 0, 0, 1, -A); turn(B.RightArm, 0, 0, 1, A);
+  if (kind === 'sit' || kind === 'sleep') {
+    turn(B.LeftUpLeg, 1, 0, 0, -1.5); turn(B.RightUpLeg, 1, 0, 0, -1.5); turn(B.LeftLeg, 1, 0, 0, 1.45); turn(B.RightLeg, 1, 0, 0, 1.45);
+    turn(B.LeftArm, 0, 0, 1, -0.15); turn(B.RightArm, 0, 0, 1, 0.15); turn(B.LeftArm, 1, 0, 0, -0.12); turn(B.RightArm, 1, 0, 0, -0.12); turn(B.LeftForeArm, 1, 0, 0, -0.7); turn(B.RightForeArm, 1, 0, 0, -0.7); turn(B.LeftForeArm, 0, 1, 0, -0.35); turn(B.RightForeArm, 0, 1, 0, 0.35);
+    turn(B.Spine, 1, 0, 0, -0.1);
+    if (kind === 'sleep') { turn(B.Neck, 1, 0, 0, o.nod == null ? 0.35 : o.nod); turn(B.Head, 0, 0, 1, o.loll == null ? 0.4 : o.loll); turn(B.Head, 1, 0, 0, 0.2); }
+    else { turn(B.Head, 0, 1, 0, o.look || 0); }
+    g.children[0].position.y -= 0.4; g.children[0].position.z -= 0.06;      // hips down onto the cushion
+  } else if (kind === 'serve') { turn(B.LeftForeArm, 1, 0, 0, -1.3); turn(B.RightForeArm, 1, 0, 0, -1.3); turn(B.Head, 1, 0, 0, 0.12); }
+  else if (kind === 'walk') { turn(B.LeftUpLeg, 1, 0, 0, -0.45); turn(B.RightUpLeg, 1, 0, 0, 0.35); turn(B.RightLeg, 1, 0, 0, 0.5); turn(B.LeftArm, 1, 0, 0, 0.4); turn(B.RightArm, 1, 0, 0, -0.4); turn(B.LeftForeArm, 1, 0, 0, -0.4); turn(B.RightForeArm, 1, 0, 0, -0.6); }
+}
+// a line-up for checking the models and poses:  /intro?s=cast
+function cast() {
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 2, 0.1, 100); scene.background = new THREE.Color(0x9fb4c8);
+  scene.add(new THREE.HemisphereLight(0xffffff, 0x777777, 2.6)); const d = new THREE.DirectionalLight(0xffffff, 2.5); d.position.set(1, 2, 3); scene.add(d);
+  scene.add(box(12, 0.05, 4, M(0x8a8f96), 0, -0.025, 0));
+  const PO = [null, 'stand', 'sit', 'sleep', 'serve', 'walk', 'sit', 'sleep'];
+  PEOPLE.forEach((n, i) => { const o = { pose: PO[i] }, p = person(n, o); if (!p) return; const sit = o.pose === 'sit' || o.pose === 'sleep'; p.position.set((i - 3.5) * 1.15, 0, 0); scene.add(p); if (sit) scene.add(makeSeats([{ x: p.position.x, z: 0 }], { worn: i > 5 })); });
+  scene.add(makeSeats([{ x: -5.2, z: 0.6, ry: 0.7 }, { x: 5.2, z: 0.6, ry: -2.4 }]));
+  return { scene, cam, update(t, line) { const a = line * 0.9; cam.position.set(Math.sin(a) * 9, 1.5, Math.cos(a) * 9); cam.lookAt(0, 0.95, 0); } };
+}
+
+
+const TAU = Math.PI * 2, lerp = (a, b, t) => a + (b - a) * t, sat = (x) => Math.max(0, Math.min(1, x)), ease = (t) => { t = sat(t); return t * t * (3 - 2 * t); };
+let seed = 7; const R = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+const tex = (w, h, draw, rep) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8; if (rep) { t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); } return t; };
+const M = (c, r = 0.9, m = 0, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
+const box = (w, h, d, mat, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); b.position.set(x, y, z); return b; };
+const glowTex = () => tex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
+const puffTex = () => tex(128, 128, (g) => { for (let i = 0; i < 14; i++) { const x = 44 + R() * 40, y = 48 + R() * 32, r0 = 14 + R() * 20, r = g.createRadialGradient(x, y, 0, x, y, r0); r.addColorStop(0, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); } });
+function skyDome(top, mid, bot) {
+  return new THREE.Mesh(new THREE.SphereGeometry(6000, 24, 14), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color(top) }, b: { value: new THREE.Color(mid) }, c: { value: new THREE.Color(bot) } },
+    vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
+    fragmentShader: 'uniform vec3 a, b, c; varying float h; void main(){ float t = clamp(h, 0.0, 1.0); vec3 col = mix(c, b, smoothstep(0.0, 0.16, t)); col = mix(col, a, smoothstep(0.1, 0.7, t)); gl_FragColor = vec4(col, 1.0);\n#include <colorspace_fragment>\n}' }));
+}
+const sprite = (map, color, size, x, y, z, opacity = 1, add = true) => { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map, color, transparent: true, opacity, depthWrite: false, blending: add ? THREE.AdditiveBlending : THREE.NormalBlending, fog: !add })); s.scale.set(size, size, 1); s.position.set(x, y, z); return s; };
+const clouds = (scene, puff, n, col, yMin, yMax, spread, size, op) => { const g = new THREE.Group(); for (let i = 0; i < n; i++) { const s = sprite(puff, col, size * (0.6 + R()), (R() - 0.5) * spread, lerp(yMin, yMax, R()), (R() - 0.5) * spread, op * (0.5 + 0.5 * R()), false); s.scale.y *= 0.45; g.add(s); } scene.add(g); return g; };
+// landing gear for the parked / rolling aeroplane (the flying model has none)
+function addGear(plane) {
+  const g = new THREE.Group(), strut = M(0xb8bcc0, 0.4, 0.7), tyre = M(0x151515, 0.95);
+  for (const [x, z, r] of [[0, 10.2, 0.42], [-2.9, -0.6, 0.6], [2.9, -0.6, 0.6]]) {
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.9, 8), strut); s.position.set(x, -2.6, z); g.add(s);
+    for (const dx of [-0.24, 0.24]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.26, 18), tyre); w.rotation.z = Math.PI / 2; w.position.set(x + dx, -3.55 + r - 0.02, z); g.add(w); }
+  }
+  plane.root.add(g); return g;
+}
+const GEAR_Y = 3.55;      // model origin above the tarmac when it stands on its wheels
+
+// ---------------------------------------------------------------------------------------------------------------- airport
+function airport() {
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 2, 0.5, 9000), glow = glowTex();
+  scene.fog = new THREE.FogExp2(0xd99a72, 0.00042);
+  const dome = skyDome(0x24335c, 0xe9a070, 0xffd9a0); scene.add(dome);
+  const sunDir = new THREE.Vector3(-0.72, 0.13, -0.68).normalize();
+  const sun = new THREE.DirectionalLight(0xffc58a, 5.0); sun.position.copy(sunDir).multiplyScalar(100); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xb4c2e6, 0x7a6252, 3.2));
+  const fill = new THREE.DirectionalLight(0xffd9b8, 1.6); fill.position.set(0.5, 0.5, 0.8); scene.add(fill);      // dawn sky bouncing back onto the near side
+  scene.add(sprite(glow, 0xffe2b0, 900, sunDir.x * 5000, sunDir.y * 5000, sunDir.z * 5000, 1), sprite(glow, 0xffb070, 3200, sunDir.x * 5000, sunDir.y * 5000 - 80, sunDir.z * 5000, 0.5));
+  // ground, apron, runway
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), M(0x566246, 1)); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.05; scene.add(grass);
+  const asph = tex(256, 256, (g, w, h) => { g.fillStyle = '#5a5d62'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},${0.03 + R() * 0.05})`; g.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); } g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1.5; g.strokeRect(0, 0, w, h); }, [40, 30]);
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(520, 380), M(0xffffff, 0.92, 0, { map: asph })); apron.rotation.x = -Math.PI / 2; apron.position.set(40, 0, 0); scene.add(apron);
+  const rw = tex(128, 1024, (g, w, h) => { g.fillStyle = '#3c3f44'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2200; i++) { g.fillStyle = `rgba(255,255,255,${0.02 + R() * 0.04})`; g.fillRect(R() * w, R() * h, 2, 2 + R() * 5); } g.fillStyle = '#e9e6dc'; g.fillRect(5, 0, 3, h); g.fillRect(w - 8, 0, 3, h); for (let y = 40; y < h; y += 256) g.fillRect(w / 2 - 2, y, 4, 128); g.fillStyle = 'rgba(10,10,10,.35)'; g.fillRect(w / 2 - 22, 0, 14, h); g.fillRect(w / 2 + 8, 0, 14, h); }, [1, 12]);
+  const runway = new THREE.Mesh(new THREE.PlaneGeometry(60, 3000), M(0xffffff, 0.85, 0, { map: rw })); runway.rotation.x = -Math.PI / 2; runway.position.set(-190, 0.02, 0); scene.add(runway);
+  const taxi = new THREE.Mesh(new THREE.PlaneGeometry(26, 700), M(0x2c2e31, 0.9)); taxi.rotation.x = -Math.PI / 2; taxi.rotation.z = Math.PI / 2; taxi.position.set(-190 + 170, 0.015, 150); scene.add(taxi);
+  // runway and taxiway lights
+  const lamps = []; for (let z = -1500; z <= 1500; z += 60) for (const sx of [-32, 32]) lamps.push([-190 + sx, 0.4, z, 0xfff0c8, 5]); for (let x = -150; x < 200; x += 22) for (const sz of [-15, 15]) lamps.push([x, 0.3, 150 + sz, 0x5aa0ff, 3.2]);
+  for (const [x, y, z, c, s] of lamps) scene.add(sprite(glow, c, s, x, y, z, 0.95));
+  // terminal: a long glazed concourse, lit inside, with a roof slab and jet bridges
+  const glass = tex(512, 128, (g, w, h) => { g.fillStyle = '#10161f'; g.fillRect(0, 0, w, h); for (let i = 0; i < 32; i++) for (let j = 0; j < 3; j++) { const lit = R() < 0.72; g.fillStyle = lit ? `rgba(${240 + R() * 15 | 0},${190 + R() * 40 | 0},${120 + R() * 50 | 0},${0.75 + R() * 0.25})` : '#1b2533'; g.fillRect(i * 16 + 2, j * 40 + 8, 12, 30); } });
+  const term = new THREE.Group(); term.position.set(150, 0, -10); scene.add(term);
+  term.add(box(46, 15, 300, M(0xffffff, 0.35, 0.2, { map: glass, emissive: 0xffffff, emissiveMap: glass, emissiveIntensity: 1.5 }), 0, 7.5, 0));
+  term.add(box(54, 1.2, 312, M(0xd8dade, 0.6, 0.2), -2, 15.6, 0), box(47, 2.2, 301, M(0x8a8f96, 0.8), 0, 1.1, 0));
+  for (const z of [-90, 0, 90]) { term.add(box(34, 2.8, 3.2, M(0xc9cdd2, 0.6, 0.3), -40, 5.2, z), box(1.2, 5, 1.2, M(0x6d7278, 0.7), -52, 2.5, z)); }
+  // control tower
+  const tower = new THREE.Group(); tower.position.set(215, 0, -210); scene.add(tower);
+  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.4, 46, 20), M(0xcfd3d8, 0.75)); shaft.position.y = 23; tower.add(shaft);
+  const cabT = tex(256, 64, (g, w, h) => { g.fillStyle = '#0d141c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(150,220,235,${0.55 + R() * 0.4})`; g.fillRect(i * 16 + 1.5, 8, 13, 48); } });
+  const cab = new THREE.Mesh(new THREE.CylinderGeometry(9, 7, 6.5, 20), M(0xffffff, 0.2, 0.3, { map: cabT, emissive: 0xffffff, emissiveMap: cabT, emissiveIntensity: 1.3 })); cab.position.y = 49.5; tower.add(cab);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(9.8, 9.8, 1.2, 20), M(0x9aa0a8, 0.6)); cap.position.y = 53.4; tower.add(cap, box(0.3, 9, 0.3, M(0x777777), 0, 58, 0)); scene.add(sprite(glow, 0xff3020, 9, 215, 63, -210, 1));
+  // hangars, apron floodlights, service trucks, far hills
+  for (const [x, z, w] of [[110, 230, 90], [10, 250, 70]]) { const h = new THREE.Mesh(new THREE.CylinderGeometry(22, 22, w, 20, 1, false, 0, Math.PI), M(0x9ba1a8, 0.55, 0.5)); h.rotation.z = Math.PI / 2; h.rotation.y = Math.PI / 2; h.position.set(x, 0, z); scene.add(h); }
+  for (const [x, z] of [[90, -150], [90, 110], [-40, -170], [-40, 175]]) { scene.add(box(0.5, 24, 0.5, M(0x7a7f86, 0.6, 0.5), x, 12, z), box(4, 0.8, 1.2, M(0x333333), x, 24, z)); scene.add(sprite(glow, 0xfff1d0, 26, x, 23.6, z, 0.9)); }
+  for (const [x, z, c] of [[104, 30, 0xf2c230], [98, -34, 0xe8e8e8], [112, 52, 0x2f6fd0]]) { scene.add(box(5.2, 2.2, 2.4, M(c, 0.6, 0.1), x, 1.5, z), box(1.8, 1.5, 2.3, M(0x22262b, 0.4, 0.3), x + 2.3, 2.7, z)); }
+  for (let i = 0; i < 9; i++) { const r = 500 + R() * 700, h = 90 + R() * 200, m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), M(0x3b4658, 1)); const a = -2.6 + i * 0.36; m.position.set(Math.cos(a) * 3600, h / 2 - 12, Math.sin(a) * 3600); scene.add(m); }
+  // the aeroplane
+  const plane = buildPlane({ healthy: true }); addGear(plane); scene.add(plane.root);
+  const P = plane.root; const park = () => { P.position.set(72, GEAR_Y, 0); P.rotation.set(0, -Math.PI / 2 - 0.25, 0); };
+  park();
+  const look = new THREE.Vector3();
+  return {
+    scene, cam,
+    update(t, line, lt, dt) {
+      for (const p of plane.props) p.g.rotation.z += p.rate * dt * (line < 2 ? 0.55 : 1);
+      if (line === 0) { park(); const k = ease(lt / 9); cam.fov = 36; cam.position.set(lerp(22, 32, k), lerp(5.5, 4.2, k), lerp(58, 46, k)); look.set(78, 6, -6); }
+      else if (line === 1) { park(); const k = ease(lt / 9); cam.fov = 36; cam.position.set(lerp(40, 46, k), lerp(2.2, 3.0, k), lerp(34, 29, k)); look.set(76, 5.4, -4); }
+      else {                                                                                        // the take-off roll and rotation
+        const a = 5.2, tt = lt + 3.2, z = -640 + 0.5 * a * tt * tt, v = a * tt, up = Math.max(0, tt - 9.2);
+        P.position.set(-190, GEAR_Y + up * up * 3.4, z); P.rotation.set(-Math.min(0.2, Math.max(0, tt - 8.4) * 0.16), 0, 0);
+        cam.fov = 32; cam.position.set(-146, 2.2, -395); look.set(-190, P.position.y + 1, z + v * 0.2);
+      }
+      cam.updateProjectionMatrix(); cam.lookAt(look); dome.position.copy(cam.position);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- cabin
+function cabin() {
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 2, 0.05, 200), glow = glowTex();
+  scene.background = new THREE.Color(0x0b0d12); scene.fog = new THREE.Fog(0x1a1e26, 9, 30);
+  scene.add(new THREE.HemisphereLight(0xeef2ff, 0x6a6258, 1.9));
+  const LEN = 26, shell = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, LEN, 40, 1, true), M(0xe4e2dc, 0.85, 0, { side: THREE.BackSide })); shell.rotation.x = Math.PI / 2; shell.position.y = 0.95; scene.add(shell);
+  const carpet = tex(64, 64, (g, w, h) => { g.fillStyle = '#1c2740'; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(120,150,220,${R() * 0.12})`; g.fillRect(R() * w, R() * h, 2, 2); } }, [6, 40]);
+  scene.add(box(4.5, 0.1, LEN, M(0xffffff, 1, 0, { map: carpet }), 0, -0.05, 0));
+  for (const s of [-1, 1]) { scene.add(box(0.95, 0.42, LEN, M(0xd9d7d0, 0.6), s * 1.5, 2.02, 0), box(0.06, 0.03, LEN, new THREE.MeshBasicMaterial({ color: 0xfff3da }), s * 0.98, 1.84, 0)); }
+  scene.add(box(0.5, 0.04, LEN, new THREE.MeshBasicMaterial({ color: 0xf4f7ff }), 0, 2.36, 0));
+  for (let z = -11; z <= 11; z += 3.2) { const l = new THREE.PointLight(0xffeed8, 9, 9, 1.6); l.position.set(0, 2.15, z); scene.add(l); }
+  // windows: bright morning outside
+  const win = tex(64, 96, (g, w, h) => { g.clearRect(0, 0, w, h); const r = 22; g.beginPath(); g.moveTo(r, 4); g.arcTo(w - 4, 4, w - 4, h - 4, r); g.arcTo(w - 4, h - 4, 4, h - 4, r); g.arcTo(4, h - 4, 4, 4, r); g.arcTo(4, 4, w - 4, 4, r); g.closePath(); const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9fd0ff'); gr.addColorStop(0.62, '#e6f4ff'); gr.addColorStop(0.7, '#ffffff'); gr.addColorStop(1, '#cfe2f2'); g.fillStyle = gr; g.fill(); g.lineWidth = 5; g.strokeStyle = '#b8b6ae'; g.stroke(); });
+  const wm = new THREE.MeshBasicMaterial({ map: win, transparent: true });
+  for (let z = -12; z <= 12; z += 0.84) for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.42), wm); w.position.set(s * 2.08, 1.12, z + 0.2); w.rotation.y = -s * Math.PI / 2; w.rotation.x = 0; scene.add(w); if (Math.round(z * 10) % 3 === 0) scene.add(sprite(glow, 0xdcecff, 1.5, s * 1.9, 1.12, z + 0.2, 0.32)); }
+  // seats (2 + 2) and the passengers in them
+  const XS = [-1.56, -1.0, 1.0, 1.56], rows = []; for (let z = -11.2; z <= 11.3; z += 0.84) rows.push(z);
+  const SL = []; for (const z of rows) for (const x of XS) SL.push({ x, z: z - 0.02 }); scene.add(makeSeats(SL));
+  const PAX = ['male_adult_01', 'female_adult_01', 'business_male_02', 'female_adult_04', 'male_adult_05', 'business_female_01'];
+  let pi = 0; for (const z of rows) for (const x of XS) { if (z < -8.5 || z > 6 || R() > 0.62) continue; const asleep = R() < 0.3, p = person(PAX[(pi++ * 5 + ((R() * 3) | 0)) % PAX.length], { pose: asleep ? 'sleep' : 'sit', look: (R() - 0.5) * 0.7, loll: (R() - 0.5) * 0.8, nod: 0.15 + R() * 0.3 }); if (!p) continue; p.position.set(x, 0, z); p.scale.setScalar(0.95 + R() * 0.08); scene.add(p); }
+  // the flight attendant with her trolley, further up the aisle
+  const fa = person('business_female_01', { pose: 'serve' }) || new THREE.Group(); fa.position.set(0, 0, 4.4); scene.add(fa);
+  const cart = new THREE.Group(); cart.add(box(0.36, 0.95, 0.8, M(0xb9bec6, 0.35, 0.7), 0, 0.52, 0), box(0.38, 0.03, 0.82, M(0x70757c, 0.4, 0.6), 0, 1.01, 0));
+  for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.09, 10), M([0xffffff, 0xd94a3a, 0x3a7bd9][k % 3], 0.4)); c.position.set((k % 2 - 0.5) * 0.16, 1.07, (k / 2 | 0) * 0.2 - 0.2); cart.add(c); }
+  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.2, 12), M(0xdadde2, 0.2, 0.9)); pot.position.set(0, 1.12, 0.3); cart.add(pot); cart.position.set(0, 0, 3.9); scene.add(cart);
+  const look = new THREE.Vector3();
+  return {
+    scene, cam,
+    update(t, line, lt) {
+      const sway = Math.sin(t * 0.9) * 0.012, bob = Math.sin(t * 1.3) * 0.008;
+      if (line === 0) { const k = ease(lt / 10); cam.fov = 50; cam.position.set(0.02 + sway, 1.52 + bob, lerp(-10.2, -6.4, k)); look.set(0, 1.25, 8); fa.position.z = 7.5; cart.position.z = 7.0; }
+      else if (line === 1) { const k = ease(lt / 7); fa.position.z = lerp(3.4, 1.9, k); cart.position.z = fa.position.z - 0.55; fa.rotation.y = Math.PI; cam.fov = 42; cam.position.set(-0.3 + sway, 1.22 + bob, -1.3); look.set(0.05, 1.42, fa.position.z); }
+      else { const k = ease(lt / 9); fa.position.z = 6.5; cart.position.z = 5.95; fa.rotation.y = 0; cam.fov = 44; cam.position.set(sway, lerp(1.95, 1.8, k) + bob, lerp(-5.6, -3.4, k)); look.set(0, 1.05, 7); }      // over the heads, down the length of the cabin
+      cam.updateProjectionMatrix(); cam.lookAt(look);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- after the crash
+// The same cabin, minutes later: dark, smoke, a fire somewhere behind, daylight through the break in the hull. The same seats,
+// some torn loose; the same passengers, none of them moving. The last shot finds the one man who does.
+function after() {
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(44, 2, 0.05, 120), glow = glowTex(), puff = puffTex();
+  scene.background = new THREE.Color(0x060504); scene.fog = new THREE.Fog(0x14100c, 2.5, 17);
+  scene.add(new THREE.HemisphereLight(0x8c97a8, 0x2a1c12, 0.55));
+  const LEN = 18, shell = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, LEN, 32, 1, true), M(0x4a4640, 1, 0, { side: THREE.BackSide })); shell.rotation.x = Math.PI / 2; shell.position.y = 0.95; scene.add(shell);
+  scene.add(box(4.5, 0.1, LEN, M(0x10141c, 1), 0, -0.05, 0));
+  for (const sd of [-1, 1]) { const bin = box(0.95, 0.42, LEN, M(0x5c5952, 0.8), sd * 1.5, 2.02, 0); bin.rotation.z = sd * 0.05; scene.add(bin); }
+  // the break: the tube ends in torn metal and grey daylight
+  const day = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), new THREE.MeshBasicMaterial({ color: 0xb9c2c6, fog: false })); day.position.set(0, 1, 8.6); day.rotation.y = Math.PI; scene.add(day);
+  for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, t = new THREE.Mesh(new THREE.ConeGeometry(0.3 + R() * 0.3, 0.8 + R() * 1.3, 3), M(0x2c2a28, 0.8, 0.4)); t.position.set(Math.cos(a) * 2.2, 0.95 + Math.sin(a) * 2.2, 8.2); t.rotation.set(0, 0, a - Math.PI / 2 + (R() - 0.5) * 0.6); scene.add(t); }
+  const sun = new THREE.SpotLight(0xcfd8e2, 60, 22, 0.5, 0.8, 1.2); sun.position.set(0.5, 2.2, 9.5); sun.target.position.set(-0.3, 0.6, 0); scene.add(sun, sun.target);
+  const fire = new THREE.PointLight(0xff7a2a, 14, 11, 1.6); fire.position.set(1.5, 0.7, -7); scene.add(fire); const fire2 = new THREE.PointLight(0xff5a1a, 6, 7, 1.6); fire2.position.set(-1.7, 0.4, 3.4); scene.add(fire2);
+  const fg = sprite(glow, 0xff6a1a, 1.6, -1.8, 0.35, 3.4, 0.8); scene.add(fg);
+  // seats: the rows still stand, more or less
+  const SL = [], PP = [], XS = [-1.56, -1.0, 1.0, 1.56];
+  for (let z = -7.4; z <= 6.5; z += 0.84) for (const x of XS) { const q = R(); if (q < 0.12) continue; const loose = q < 0.3; SL.push({ x: x + (loose ? (R() - 0.5) * 0.3 : 0), z, y: loose ? 0.02 : 0, ry: loose ? (R() - 0.5) * 0.9 : (R() - 0.5) * 0.05, rx: loose ? (R() - 0.3) * 0.7 : (R() - 0.5) * 0.06, rz: loose ? (R() - 0.5) * 0.7 : 0 }); if (!loose && R() < 0.55 && !(x === -1.0 && Math.abs(z + 1.52) < 0.3)) PP.push([x, z]); }
+  SL.push({ x: 0.2, z: 2.2, y: 0.25, rx: 1.5, ry: 0.6 }, { x: -0.3, z: 5.2, y: 0.3, rx: -1.4, ry: 2.2 }); scene.add(makeSeats(SL, { worn: true }));
+  const PAX = ['female_adult_01', 'business_male_02', 'female_adult_04', 'male_adult_05', 'business_female_01'];
+  PP.forEach(([x, z], i) => { const p = person(PAX[i % PAX.length], { pose: 'sleep', nod: 0.45 + R() * 0.35, loll: (R() < 0.5 ? -1 : 1) * (0.3 + R() * 0.5) }); if (!p) return; p.position.set(x, 0, z); p.rotation.z = (R() - 0.5) * 0.25; scene.add(p); });
+  // Alex, in 14A
+  const alex = person('male_adult_01', { pose: 'sleep', nod: 0.55, loll: -0.45 }); let head = null, hq = null; if (alex) { alex.position.set(-1.0, 0, -1.52); scene.add(alex); head = alex.userData.B.Head; hq = head ? head.quaternion.clone() : null; }
+  const lift = new THREE.Quaternion(), e3 = new THREE.Euler();
+  // oxygen masks hanging, smoke drifting
+  const masks = new THREE.Group(); for (let z = -7; z <= 6.5; z += 0.84) for (const x of [-1.3, 1.3]) { if (R() < 0.3) continue; const len = 0.35 + R() * 0.35, m = new THREE.Group(); m.add(box(0.006, len, 0.006, M(0xd8d8d0, 0.8), 0, -len / 2, 0)); const cup = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.07, 10, 1, true), M(0xe0b82a, 0.6, 0, { side: THREE.DoubleSide })); cup.position.y = -len - 0.03; m.add(cup); m.position.set(x + (R() - 0.5) * 0.3, 1.84, z); m.userData.ph = R() * 6; masks.add(m); } scene.add(masks);
+  const smoke = []; for (let k = 0; k < 16; k++) { const sp = sprite(puff, 0x8a8782, 2.5 + R() * 2.5, (R() - 0.5) * 3, 1.2 + R() * 1.1, -8 + R() * 16, 0.16 + R() * 0.12, false); sp.userData.v = 0.12 + R() * 0.2; scene.add(sp); smoke.push(sp); }
+  const look = new THREE.Vector3();
+  return {
+    scene, cam,
+    update(t, line, lt) {
+      fire.intensity = 12 + Math.sin(t * 9) * 3 + Math.sin(t * 23) * 2; fire2.intensity = 5 + Math.sin(t * 11 + 1) * 2; fg.material.opacity = 0.6 + Math.sin(t * 13) * 0.2;
+      for (const m of masks.children) m.rotation.z = Math.sin(t * 1.3 + m.userData.ph) * 0.12;
+      for (const sp of smoke) { sp.position.z += sp.userData.v * 0.016; if (sp.position.z > 8) sp.position.z = -8; }
+      if (line === 0) { const k = ease(lt / 12); cam.fov = 46; cam.position.set(0.05, 1.35, lerp(-7.6, -4.6, k)); look.set(0, 1.0, 8); }                        // down the aisle toward the light
+      else if (line === 1) { const k = ease(lt / 10); cam.fov = 38; cam.position.set(0.2, 1.25, lerp(3.2, 0.6, k)); look.set(lerp(1.4, -1.2, k), 0.95, lerp(1.6, -0.6, k)); }   // across the faces
+      else { const k = ease(lt / 7); cam.fov = lerp(34, 26, k); cam.position.set(0.15, 1.12, -0.35); look.set(-1.0, 1.02, -1.5); if (head && hq) { const u = ease(clamp((lt - 2.2) / 2.4, 0, 1)); head.quaternion.copy(hq).multiply(lift.setFromEuler(e3.set(-0.5 * u, 0.25 * u, 0))); } }
+      cam.updateProjectionMatrix(); cam.lookAt(look);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- outside world shared by the cockpit and the dive
+function ocean(scene, glow, puff, stormy) {
+  const dome = skyDome(stormy ? 0x1b2536 : 0x2f6fc0, stormy ? 0x5d6b7c : 0x9fc6ea, stormy ? 0x8b97a2 : 0xdcebf6); scene.add(dome);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000, 1, 1), M(stormy ? 0x1d3340 : 0x1f5b86, 0.32, 0.35)); sea.rotation.x = -Math.PI / 2; scene.add(sea);
+  const isl = new THREE.Group(), rock = M(0x4a5148, 1), jungle = M(0x24512c, 1), sand = M(0xcbb98a, 1);
+  const beach = new THREE.Mesh(new THREE.CylinderGeometry(1500, 1650, 14, 40), sand); beach.position.y = 2; isl.add(beach);
+  for (let k = 0; k < 26; k++) { const a = R() * TAU, r = R() * 1150, hgt = 120 + R() * 360 * (1 - r / 1500), m = new THREE.Mesh(new THREE.ConeGeometry(240 + R() * 380, hgt, 9), jungle); m.position.set(Math.cos(a) * r, hgt / 2, Math.sin(a) * r); m.rotation.y = R() * 3; isl.add(m); }
+  const peak = new THREE.Mesh(new THREE.ConeGeometry(620, 980, 12), rock); peak.position.set(120, 470, -200); isl.add(peak);
+  const cap = new THREE.Mesh(new THREE.ConeGeometry(150, 240, 12), M(0x2a2624, 1)); cap.position.set(120, 850, -200); isl.add(cap);
+  isl.add(sprite(puff, 0x3a3836, 900, 180, 1250, -200, 0.75, false), sprite(puff, 0x4a4846, 1300, 420, 1650, -200, 0.55, false), sprite(glow, 0xff6a20, 260, 120, 990, -200, 0.9));
+  scene.add(isl);
+  return { dome, sea, isl };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- cockpit
+function cockpit() {
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 2, 0.05, 30000), glow = glowTex(), puff = puffTex();
+  scene.fog = new THREE.FogExp2(0xb9d2e6, 0.00006);
+  const W = ocean(scene, glow, puff, false); clouds(scene, puff, 60, 0xffffff, 1500, 2600, 26000, 2600, 0.8);
+  const sun = new THREE.DirectionalLight(0xfff4e0, 4.0); sun.position.set(-0.5, 0.8, 0.45); scene.add(sun); scene.add(new THREE.HemisphereLight(0xdcecff, 0x5a6470, 2.6));
+  const ALT = 760, C = new THREE.Group(); C.position.y = ALT; scene.add(C);
+  const dark = M(0x3a4049, 0.8), grey = M(0x6b7380, 0.8), trim = M(0x7b838f, 0.6, 0.3);
+  // shell: floor, side walls, ceiling, the frame of the windscreen
+  C.add(box(2.6, 0.1, 4, dark, 0, 0, 0.2), box(0.1, 1.2, 4, grey, -1.3, 0.55, 0.2), box(0.1, 1.2, 4, grey, 1.3, 0.55, 0.2), box(2.7, 0.12, 2.6, grey, 0, 2.02, -0.6));
+  const pillar = (x, lean) => { const p = box(0.09, 1.25, 0.09, dark, x, 1.55, 1.42); p.rotation.x = -0.5; p.rotation.z = lean; return p; };
+  C.add(pillar(0, 0), pillar(-0.72, 0.1), pillar(0.72, -0.1), pillar(-1.28, 0.16), pillar(1.28, -0.16));
+  const top = box(2.75, 0.14, 0.5, dark, 0, 2.02, 0.95); top.rotation.x = -0.35; C.add(top);
+  // overhead panel
+  const oh = tex(256, 256, (g, w, h) => { g.fillStyle = '#1a1e25'; g.fillRect(0, 0, w, h); for (let i = 0; i < 10; i++) for (let j = 0; j < 10; j++) { g.fillStyle = '#0c0f13'; g.fillRect(i * 25 + 5, j * 25 + 5, 16, 16); g.fillStyle = R() < 0.3 ? '#ffb347' : R() < 0.5 ? '#7fe0a8' : '#d8dde4'; g.fillRect(i * 25 + 10, j * 25 + 9, 6, 8); } });
+  const ohp = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.3), new THREE.MeshBasicMaterial({ map: oh })); ohp.rotation.x = Math.PI / 2; ohp.position.set(0, 1.95, 0.1); C.add(ohp);
+  // main instrument panel with its displays, glare shield, pedestal
+  const scr = tex(1024, 256, (g, w, h) => {
+    g.fillStyle = '#0d1014'; g.fillRect(0, 0, w, h);
+    const pfd = (x) => { g.save(); g.beginPath(); g.rect(x, 26, 150, 200); g.clip(); g.fillStyle = '#2a7fd0'; g.fillRect(x, 26, 150, 200); g.save(); g.translate(x + 75, 132); g.rotate(-0.16); g.fillStyle = '#8a5a2a'; g.fillRect(-150, 0, 300, 200); g.strokeStyle = '#fff'; g.lineWidth = 2; g.beginPath(); g.moveTo(-150, 0); g.lineTo(150, 0); for (let k = -3; k <= 3; k++) if (k) { g.moveTo(-18, k * 22); g.lineTo(18, k * 22); } g.stroke(); g.restore(); g.fillStyle = '#ffd400'; g.fillRect(x + 45, 130, 22, 4); g.fillRect(x + 83, 130, 22, 4); g.fillStyle = 'rgba(0,0,0,.55)'; g.fillRect(x, 26, 24, 200); g.fillRect(x + 126, 26, 24, 200); g.fillStyle = '#7fffa0'; g.font = '11px monospace'; for (let k = 0; k < 6; k++) { g.fillText(String(240 - k * 10), x + 2, 56 + k * 32); g.fillText(String(80 - k * 5) + '0', x + 127, 56 + k * 32); } g.restore(); };
+    const nd = (x) => { g.fillStyle = '#05080b'; g.fillRect(x, 26, 150, 200); g.strokeStyle = '#3fd27a'; g.lineWidth = 1.5; for (const r of [36, 68, 96]) { g.beginPath(); g.arc(x + 75, 200, r, Math.PI, TAU); g.stroke(); } g.strokeStyle = '#e04ad0'; g.beginPath(); g.moveTo(x + 75, 200); g.lineTo(x + 75, 60); g.stroke(); g.fillStyle = '#c33'; g.beginPath(); g.ellipse(x + 78, 96, 26, 14, 0.2, 0, TAU); g.fill(); g.fillStyle = '#fff'; g.font = '10px monospace'; g.fillText('TERR', x + 6, 42); };
+    const eng = (x) => { g.fillStyle = '#05080b'; g.fillRect(x, 26, 190, 200); for (let i = 0; i < 4; i++) for (let j = 0; j < 2; j++) { const cx = x + 28 + i * 45, cy = 74 + j * 86; g.strokeStyle = '#cfd6dd'; g.lineWidth = 2; g.beginPath(); g.arc(cx, cy, 17, 0.75 * Math.PI, 2.25 * Math.PI); g.stroke(); g.strokeStyle = i === 3 ? '#ff5a3a' : '#7fffa0'; g.beginPath(); g.moveTo(cx, cy); const a = 0.9 * Math.PI + (i === 3 ? 0.25 : 1.0 + R() * 0.3); g.lineTo(cx + Math.cos(a) * 15, cy + Math.sin(a) * 15); g.stroke(); } };
+    pfd(40); nd(205); eng(417); nd(669); pfd(834);
+  });
+  const panelM = new THREE.MeshBasicMaterial({ map: scr });
+  const panel = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 0.6), panelM); panel.position.set(0, 0.95, 1.14); panel.rotation.y = Math.PI; panel.rotation.x = 0.22; C.add(panel);
+  C.add(box(2.55, 0.62, 0.1, dark, 0, 0.92, 1.24)); const shield = box(2.6, 0.06, 0.5, dark, 0, 1.27, 1.12); shield.rotation.x = 0.06; C.add(shield);
+  C.add(box(0.5, 0.62, 1.35, trim, 0, 0.36, 0.42)); for (const x of [-0.12, -0.04, 0.04, 0.12]) { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.22, 6), M(0xd8dde4, 0.3, 0.8)); l.position.set(x, 0.76, 0.55); l.rotation.x = -0.5; C.add(l); const kn = new THREE.Mesh(new THREE.SphereGeometry(0.03, 10, 8), M(0x111111, 0.4)); kn.position.set(x, 0.86, 0.5); C.add(kn); }
+  const master = new THREE.Mesh(new THREE.PlaneGeometry(0.12, 0.06), new THREE.MeshBasicMaterial({ color: 0x401010 })); master.position.set(-0.38, 1.21, 1.1); master.rotation.y = Math.PI; C.add(master);
+  const warn = new THREE.PointLight(0xff2a1a, 0, 4, 1.5); warn.position.set(0, 1.3, 0.6); C.add(warn); const inst = new THREE.PointLight(0xcfe4ff, 5, 4, 1.4); inst.position.set(0, 1.75, -0.2); C.add(inst);
+  // the two pilots, asleep in their seats (uniformed, four stripes on the left, three on the right)
+  const heads = [];
+  for (const [x, who, tilt, nod] of [[-0.6, 'pilot_male_01', 0.5, 0.3], [0.6, 'pilot_male_02', -0.35, 0.5]]) {
+    C.add(makeSeats([{ x, z: -0.2 }]));
+    const p = person(who, { pose: 'sleep', loll: tilt, nod }); if (p) { p.position.set(x, 0, -0.18); C.add(p); }
+    heads.push({ h: new THREE.Object3D(), nod, tilt });
+  }
+
+  const look = new THREE.Vector3();
+  return {
+    scene, cam,
+    update(t, line, lt) {
+      // the island grows in the windscreen; from the alarm on, the nose is down and it fills the view
+      const D = line < 2 ? lerp(16000, 12000, sat(t / 22)) : line === 2 ? lerp(9000, 6500, sat(lt / 5)) : lerp(5600, 3000, sat(lt / 6));
+      W.isl.position.set(120, 0, D); W.dome.position.set(0, ALT, 0);
+      const alarm = line >= 2, flash = alarm && (t * 2.6) % 1 < 0.5; warn.intensity = flash ? 5 : 0; master.material.color.setHex(flash ? 0xff3a2a : 0x401010);
+      C.rotation.x = alarm ? lerp(0, 0.1, ease(line === 2 ? lt / 6 : 1)) + (line === 3 ? Math.sin(t * 17) * 0.004 : 0) : 0; C.rotation.z = alarm ? Math.sin(t * 0.8) * 0.03 : Math.sin(t * 0.4) * 0.008;
+      heads[0].h.rotation.x = heads[0].nod + Math.sin(t * 0.9) * 0.02; heads[1].h.rotation.x = line === 3 ? lerp(heads[1].nod, -0.1, ease(lt / 0.6)) : heads[1].nod + Math.sin(t * 0.8 + 1) * 0.02;
+      const p = new THREE.Vector3(), q = new THREE.Vector3();
+      if (line === 0) { const k = ease(lt / 9); p.set(0, 1.62, lerp(-1.7, -1.35, k)); q.set(0, 1.1, 2); cam.fov = 60; }
+      else if (line === 1) { const k = ease(lt / 9); p.set(lerp(0.15, -0.05, k), 1.5, lerp(-1.0, -0.82, k)); q.set(-0.55, 1.42, -0.2); cam.fov = 40; }
+      else if (line === 2) { p.set(0, 1.6, -1.3); q.set(-0.1, 1.1, 2); cam.fov = 58; }
+      else { const k = ease(lt / 5); p.set(lerp(-0.1, 0.05, k), 1.6, -1.2); q.set(0.5, 1.3, 1.2); cam.fov = 54; }
+      C.updateMatrixWorld(); cam.position.copy(C.localToWorld(p)); look.copy(C.localToWorld(q)); cam.up.set(0, 1, 0).applyQuaternion(C.quaternion); cam.updateProjectionMatrix(); cam.lookAt(look);
+    },
+  };
+}
+
+// ---------------------------------------------------------------------------------------------------------------- the dive
+function dive() {
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 2, 0.5, 40000), glow = glowTex(), puff = puffTex();
+  scene.fog = new THREE.FogExp2(0x78858f, 0.00009);
+  const W = ocean(scene, glow, puff, true); W.isl.position.set(0, 0, 5200); clouds(scene, puff, 70, 0x9aa3ab, 900, 2100, 16000, 2400, 0.75);
+  const sun = new THREE.DirectionalLight(0xdfe6ee, 2.2); sun.position.set(-0.4, 0.8, -0.3); scene.add(sun); scene.add(new THREE.HemisphereLight(0xc4d0de, 0x5a626c, 2.8));
+  const plane = buildPlane(); scene.add(plane.root); const P = plane.root;
+  const fire = sprite(glow, 0xff7a20, 9, 0, 0, 0, 1), fire2 = sprite(glow, 0xffd070, 4, 0, 0, 0, 1); scene.add(fire, fire2);
+  const trail = []; for (let i = 0; i < 46; i++) { const s = sprite(puff, 0x1c1b1a, 6, 0, -999, 0, 0, false); scene.add(s); trail.push({ s, age: 99 }); }
+  let ti = 0, acc = 0; const look = new THREE.Vector3(), e = new THREE.Vector3(), off = new THREE.Vector3();
+  return {
+    scene, cam,
+    update(t, line, lt, dt) {
+      for (const p of plane.props) p.g.rotation.z += p.rate * dt;
+      const v = 105, pitch = lerp(0.2, 0.36, sat(t / 12)), z = 600 + t * v * Math.cos(pitch), y = Math.max(140, 1900 - t * v * Math.sin(pitch));
+      P.position.set(Math.sin(t * 0.3) * 12, y, z); P.rotation.set(pitch, 0, 0.16 + Math.sin(t * 0.9) * 0.07, 'YXZ');
+      P.updateMatrixWorld(); e.set(10.4, -0.2, 2.5).applyMatrix4(P.matrixWorld); fire.position.copy(e); fire2.position.copy(e); const fl = 0.8 + 0.4 * Math.sin(t * 31) * Math.sin(t * 17); fire.scale.setScalar(9 * fl); fire2.scale.setScalar(4.5 * fl);
+      acc += dt; if (acc > 0.05) { acc = 0; const q = trail[ti++ % trail.length]; q.age = 0; q.s.position.copy(e); }
+      for (const q of trail) { q.age += dt; const k = q.age / 2.4; q.s.material.opacity = k < 1 ? 0.75 * (1 - k) : 0; q.s.scale.setScalar(5 + q.age * 16); q.s.position.y += dt * 3; }
+      const sh = Math.sin(t * 23) * 0.12;
+      if (line === 0) { off.set(-34, 9, -44); cam.fov = 38; } else if (line === 1) { off.set(24 + lt * 1.5, -4, 46); cam.fov = 44; } else { off.set(-16, 16 + lt, -60 - lt * 4); cam.fov = 50; }
+      cam.position.copy(P.position).add(off); cam.position.y += sh; look.copy(P.position); if (line === 2) look.z += 260, look.y -= 60; cam.updateProjectionMatrix(); cam.lookAt(look); W.dome.position.copy(cam.position);
+    },
+  };
+}
+
+const BUILD = { airport, cabin, cockpit, dive, after, cast };
+
+export function makeIntro3D() {
+  let renderer = null, canvas = null, host = null, cur = null, key = null, line = 0, t0 = 0, l0 = 0, last = 0, raf = 0, failed = false; const cache = {};
+  const size = () => { if (!renderer || !host) return; const w = host.clientWidth || 1280, h = host.clientHeight || 560; renderer.setSize(w, h, false); if (cur) { cur.cam.aspect = w / h; cur.cam.updateProjectionMatrix(); } };
+  const tick = (now) => {
+    raf = requestAnimationFrame(tick); if (!cur) return; const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    cur.update((now - t0) / 1000, line, (now - l0) / 1000, dt); renderer.render(cur.scene, cur.cam);
+  };
+  return {
+    has: (k) => !failed && !!BUILD[k],
+    /** show scene `k` inside `el`, on spoken line `ln` */
+    show(k, ln, el) {
+      try {
+        if (!renderer) { canvas = document.createElement('canvas'); canvas.style.cssText = 'width:100%;height:100%;display:block'; renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.outputColorSpace = THREE.SRGBColorSpace; window.addEventListener('resize', size); }
+        const now = performance.now();
+        if (k !== key) { seed = 7 + k.length * 131; cur = cache[k] || (cache[k] = BUILD[k]()); key = k; t0 = now; }
+        if (host !== el || canvas.parentNode !== el) { host = el; el.replaceChildren(canvas); }
+        line = ln; l0 = now; size(); if (!raf) { last = now; raf = requestAnimationFrame(tick); }
+        return true;
+      } catch (e) { console.warn('intro3d', e); failed = true; return false; }
+    },
+    hide() { if (raf) cancelAnimationFrame(raf); raf = 0; cur = null; key = null; if (canvas && canvas.parentNode) canvas.remove(); host = null; },
+    dispose() { this.hide(); window.removeEventListener('resize', size); if (renderer) { renderer.dispose(); renderer = null; } },
+    _state: () => ({ key, line }),
+  };
+}

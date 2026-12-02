@@ -664,12 +664,14 @@ export function makeStory(game, ctx) {
         st.intro = true; save();
         { const tg = slots.plane || planeE || startLoc; game.tele(startLoc.x, startLoc.z, 0, Math.atan2(-(tg.x - startLoc.x), -(tg.z - startLoc.z))); }
         game.sky.setHours(7.4); game.sky.setWeather(0.4); game.sky.wxT = 80;
-        wake(); ui.hold = 4.4;
-        const go = () => { chapterCard(0, 600); say('You have to get off this island. Search the wreck.', 4200, 'think'); };
-        if (game.cuts && !game.noCine) setTimeout(() => game.cuts.play('wake', { onDone: go }), 1200); else go();
+        // no music from the crash until he is on his feet: first the cabin and the people in it, then his eyes open
+        const go = () => { if (audio.holdMusic) audio.holdMusic(false); chapterCard(0, 600); say('You have to get off this island. Search the wreck.', 4200, 'think'); };
+        const eyes = () => { wake(); ui.hold = 4.4; if (game.cuts && !game.noCine) setTimeout(() => game.cuts.play('wake', { onDone: go }), 1200); else go(); };
+        if (game.cuts && !game.noCine) game.cuts.play('after', { onDone: eyes }); else eyes();
       };
       // a fresh story opens at the airport, then the airliner comes down (Space / Esc skip)
       const crash = () => { if (game.crash && planeE && !game.noCine) game.crash.play({ site: planeE, startLoc, onDone: afterCrash }); else afterCrash(); };
+      if (audio.holdMusic) audio.holdMusic(true);
       if (game.cuts && !game.noCine) game.cuts.play('intro', { onDone: crash }); else crash();
     } else {
       chapterCard(st.stage, 900);

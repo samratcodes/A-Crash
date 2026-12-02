@@ -8,3 +8,6 @@ Files in this folder are served from /audio/ (public/audio/roar.mp3 -> /audio/ro
 Leave a sound as '' to keep the built-in generated one.
 
 calm.mp3 — background music loop written for this game (generated from scratch by script, no samples). Free to use, no attribution needed.
+
+aftermath.mp3 — sound bed of the cabin after the crash (no music): made for this game from Kokoro-82M voices (Apache-2.0) and
+  generated noise (fire, wind). vo/after_*.mp3: same voice model.

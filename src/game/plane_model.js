@@ -94,7 +94,7 @@ const SCOOP = [[3.25, 0.2, 0.14, -0.52], [2.9, 0.3, 0.2, -0.56], [1.6, 0.3, 0.2,
 const TANK = [[3.4, 0.04, 0.04, 0], [2.9, 0.38, 0.38, 0], [1.8, 0.55, 0.55, 0], [-1.2, 0.55, 0.55, 0], [-2.6, 0.36, 0.36, 0], [-3.4, 0.05, 0.05, 0]];
 const POD = [[4.2, 0.05, 0.05, 0], [3.4, 0.36, 0.5, 0], [2.0, 0.62, 0.85, 0], [-2.0, 0.62, 0.85, 0], [-3.6, 0.36, 0.5, 0], [-4.6, 0.05, 0.05, 0]];
 
-export function buildPlane() {
+export function buildPlane({ healthy = false } = {}) {   // healthy: all four engines running (the airport scenes)
   const root = new THREE.Group(), bank = new THREE.Group(), tail = new THREE.Group(); root.add(bank); bank.add(tail);
   const M = (c, r, m, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, side: THREE.DoubleSide, ...o });
   const paint = M(0xdfe2e5, 0.46, 0.28), paintD = M(0x7d848b, 0.58, 0.38), stripe = M(0xd2501c, 0.5, 0.2), glass = M(0x0a1822, 0.08, 0.9);
@@ -126,7 +126,7 @@ export function buildPlane() {
     add(bank, new THREE.BoxGeometry(0.14, 0.62, 2.8), paintD, s * 7.8, 1.6, 3.0);
     for (const ax of [5.2, 10.4]) {
       const x = s * ax, g = new THREE.Group(); g.position.set(x, wingY(ax) - 1.05, 4.9); bank.add(g);
-      const burning = x === 10.4, hurt = x === 5.2;
+      const burning = !healthy && x === 10.4, hurt = !healthy && x === 5.2;
       add(g, loft(NACELLE, 3.3, -4.0, { seg: 16, flat: 1 }), burning ? burnt : paintD);
       add(g, new THREE.TorusGeometry(0.31, 0.03, 6, 16), black, 0, 0, 3.3);
       add(g, loft(SCOOP, 3.25, 0.7, { seg: 10, flat: 1 }), burning ? burnt : paintD);
@@ -175,7 +175,7 @@ function tailParts(tail, { paint, paintD, stripe }, add) {
 export function buildWreck() {
   const g = new THREE.Group();
   const M = (c, r, m, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, side: THREE.DoubleSide, ...o });
-  const paint = M(0x66696b, 0.9, 0.12), paintD = M(0x34383b, 0.92, 0.15), stripe = M(0x5a2716, 0.9, 0.08), glass = M(0x06090c, 0.35, 0.5);      // burnt out: soot-dark paint
+  const paint = M(0x85888a, 0.9, 0.12), paintD = M(0x474b4e, 0.92, 0.15), stripe = M(0x6e301b, 0.9, 0.08), glass = M(0x06090c, 0.35, 0.5);      // burnt out: soot-dark paint
   const black = M(0x1b1d1f, 0.85, 0.2), burnt = M(0x191614, 1, 0.05), propM = M(0x232527, 0.7, 0.4), metal = M(0x8d9093, 0.5, 0.6), inner = M(0x4b5054, 0.9, 0.2);
   const add = (p, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; p.add(m); return m; };
   const WH = HULL.filter((k) => k[0] >= BREAK_Z).concat([[-11, 2.15, 2.15, 0]]), END = -11;

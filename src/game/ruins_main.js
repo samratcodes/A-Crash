@@ -1,4 +1,5 @@
 // Extra ruins, camps and artifacts on Verdant Isle. Each builder gets (kit, extra, out) and works in the site's local frame (+x points toward the cabin).
+import { makeSeats } from './seat.js';
 import { buildWreck } from './plane_model.js';
 import * as THREE from 'three';
 import { makeOut, begin, end, pillar } from './ruins_common.js';
@@ -106,17 +107,27 @@ function plane(kit, e, out) {
   tick.push(H.lantern(st, g, -6.5, 0, FL + 2.5, { glow: 'glowOrange', color: 0xffb060, base: 7, dist: 15, day: 0.9, size: 0.07 }));
   tick.push(H.lantern(st, g, 1.5, 0, FL + 2.5, { glow: 'glowOrange', color: 0xffb060, base: 7, dist: 15, day: 0.9, size: 0.07 }));
   // interior
-  for (let i = 0; i < 4; i++) for (const sz of [-1, 1]) { const lx = -3 + i * 2.2, lz = sz * 1.3; st.put('cloth2', boxG(0.7, 0.45, 0.6, 1), lx, FL + 0.25, lz); st.put('cloth2', boxG(0.14, 0.7, 0.6, 1), lx - 0.3, FL + 0.7, lz); st.colBox(lx, lz, 0.38, 0.32, FL + 0.5); }
-  for (const [lx, lz, s] of [[-8, 1.2, 0.9], [-8, -1.2, 0.9], [-7.9, 0, 0.7], [-6.5, 1.3, 0.8]]) { const top = H.crate(st, lx, lz, s, R(), 'crate2'); void top; }
-  st.put('cloth2', boxG(0.7, 0.45, 0.6, 1), 8.5, FL + 0.25, 0.7); st.put('cloth2', boxG(0.7, 0.45, 0.6, 1), 8.5, FL + 0.25, -0.7);                       // cockpit seats
+  // the passenger cabin, as it was in the air: rows of seats two and two with the aisle between, now with rows torn loose, tipped
+  // over or missing where the fuselage broke. (The same seats as in the opening scenes.)
+  { const SL = [];
+    for (let lx = -9.6; lx <= 6.6; lx += 0.9) for (const lz of [-1.56, -1.0, 1.0, 1.56]) {
+      const q = R(); if (q < 0.14) continue;                                             // ripped out
+      const loose = q < 0.32; SL.push({ x: lx + (loose ? (R() - 0.5) * 0.3 : 0), y: FL + (loose ? 0.03 : 0), z: lz, ry: Math.PI / 2 + (loose ? (R() - 0.5) * 1.0 : (R() - 0.5) * 0.05), rx: loose ? (R() - 0.35) * 0.8 : (R() - 0.5) * 0.05, rz: loose ? (R() - 0.5) * 0.7 : 0 });
+    }
+    SL.push({ x: -4.4, y: FL + 0.26, z: 0.25, ry: 0.7, rx: 1.5 }, { x: 3.1, y: FL + 0.28, z: -0.2, ry: 2.6, rx: -1.45 }, { x: -12.6, y: st.gy(-12.6, 1.6) + 0.25, z: 1.6, ry: 1.1, rx: 1.4 }, { x: -14.2, y: st.gy(-14.2, -1.9) + 0.02, z: -1.9, ry: -0.6, rx: -0.2, rz: 0.3 });
+    SL.push({ x: 8.5, y: FL, z: 0.7, ry: Math.PI / 2 }, { x: 8.5, y: FL, z: -0.7, ry: Math.PI / 2 });                                                   // the two cockpit seats
+    const sg = makeSeats(SL, { worn: true, shadows: true }), [wx, wz] = st.W(0, 0); sg.position.set(wx, 0, wz); sg.rotation.y = -st.phi; g.add(sg);
+  }
+  st.colBox(-1.5, 1.24, 8.6, 0.6, FL + 1.0); st.colBox(-1.5, -1.24, 8.6, 0.6, FL + 1.0);                 // the seat blocks; the aisle stays clear
+  st.put('metal', boxG(0.8, 0.9, 0.36, 1), -3.2, FL + 0.2, 0.2, 0.4, 1.4, 0);                              // the drinks trolley, on its side in the aisle
   const ny = FL + 1.05; st.put('black', boxG(0.7, 0.95, 1.6, 1), 10.4, FL + 0.5, 0); st.colBox(10.4, 0, 0.4, 0.9, FL + 1.0);
   st.put('glowGreen', boxG(0.06, 0.3, 0.7, 1), 10.02, FL + 0.8, 0);
   tick.push(H.lantern(st, g, 9.4, 0, FL + 1.5, { glow: 'glowGreen', color: 0x78ff9a, base: 5, dist: 12, day: 0.6, size: 0.06 }));
   st.put('bone', new THREE.SphereGeometry(0.17, 8, 6), 8.4, FL + 0.95, 0.7); st.put('bone', boxG(0.2, 0.5, 0.14, 1), 8.45, FL + 0.55, 0.7);   // the pilot
   H.rubble(st, -22, 0, 12, 7, { mat: 'metal', s: 0.9 }); H.rubble(st, 5, -9, 6, 3, { mat: 'metal', s: 0.8 });
   st.put('ash', new THREE.CircleGeometry(7, 18).rotateX(-Math.PI / 2), -2, gh + 0.04, 0);
-  const crateTop = H.crate(st, 15.5, 3.6, 0.9, 0.4, 'crate2');                                  // thrown clear of the cockpit: the compass lies on it
-  end(c, out, [15.5, 3.6, crateTop + 0.05], [['rifle', -4.5, 0.8, FL + 0.2], ['ammoR', -9.5, 0.9, FL + 0.2], ['med', 5, -1, FL + 0.2], ['armor', 7, 1, FL + 0.2], ['med', -14.5, 2.4], ['ammoP', -13.5, -2.2]]);
+  // the compass is inside: on the first seat by the aisle, a few steps in from the break in the hull
+  end(c, out, [-9.1, 0.72, FL + 0.78], [['rifle', -4.5, 0.8, FL + 0.2], ['ammoR', -9.5, 0.9, FL + 0.2], ['med', 5, -1, FL + 0.2], ['armor', 7, 1, FL + 0.2], ['med', -14.5, 2.4], ['ammoP', -13.5, -2.2]]);
 }
 
 // ------------------------------------------------------------------ Sunken colonnade

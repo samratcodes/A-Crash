@@ -4,6 +4,7 @@
 // and place sound: rain, thunder, campfire, volcano, footsteps, animal calls, engines, UI.
 import { waterSurface } from './world.js';
 let AMBIENT = 0;
+let HOLD = 0;      // 1 while the opening and the crash play: the music only starts once the survivor is on his feet
 let MUSIC = 1;   // the calm background track (public/audio/calm.mp3): on unless switched off in Settings > Music
 import { clamp, mulberry32 } from './noise.js';
 
@@ -236,6 +237,7 @@ export class Audio {
   coin() { if (!this.ready) return; this._tone(1568, 1568, 0.12, 0.05, 0, 'triangle'); this._tone(2093, 2093, 0.22, 0.045, 0, 'triangle', 0.07); }
   /** the background music track on / off */
   setMusic(on) { MUSIC = on ? 1 : 0; }
+  holdMusic(on) { HOLD = on ? 1 : 0; }
   /** walkie-talkie squelch: two short blips and a breath of static */
   radio() { if (!this.ready) return; this._tone(1320, 1320, 0.06, 0.07, 0, 'square'); this._tone(990, 990, 0.07, 0.06, 0, 'square', 0.09); this._noise(this.white, 0.22, 'bandpass', 2400, 1.2, 0.035, 0); }
   suspend(s) { if (!this.ctx) return; s ? this.ctx.suspend() : this.ctx.resume(); }
@@ -534,7 +536,7 @@ export class Audio {
       const M = this.music;
       if (this.t > M.next) { M.chord = (M.chord + 1) % CHORDS.length; M.voices.forEach((o, i) => set(o.frequency, CHORDS[M.chord][i], 2.6)); M.next = this.t + 18 + this.rng() * 6; }
       set(M.f.frequency, 760 + 260 * Math.sin(this.t * 0.11), 0.5);
-      if (lv('music', MUSIC * (1 - 0.75 * clamp(st.threat || 0, 0, 1)) * (indoors ? 0.8 : 1) * mute, 1.8)) set(M.g.gain, 0, 0.5); else set(M.g.gain, BUILTIN_PAD ? AMBIENT * 0.075 * (indoors ? 0.7 : 1) * mute : 0, 2.5);
+      if (lv('music', MUSIC * (1 - HOLD) * (1 - 0.75 * clamp(st.threat || 0, 0, 1)) * (indoors ? 0.8 : 1) * mute, 1.8)) set(M.g.gain, 0, 0.5); else set(M.g.gain, BUILTIN_PAD ? AMBIENT * 0.075 * (indoors ? 0.7 : 1) * mute : 0, 2.5);
     }
     // birds / owls / thunder
     if (!under) {

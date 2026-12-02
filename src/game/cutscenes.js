@@ -2,18 +2,9 @@
 // briefings in the old open-world games. Each line is spoken: a recording from /audio/vo/<id>.mp3 if one exists, otherwise the
 // browser's voice (see public/audio/vo/README.txt). Space / click / Enter = next line, Esc = skip the scene.
 import { Settings } from './settings.js';
-
-// ---------------------------------------------------------------- the cast
-export const CAST = {
-  nar: { name: '', col: '#e8e4d8', pitch: 0.85, rate: 0.95 },
-  alex: { name: 'Captain Alex Rana', col: '#ffd27a', pitch: 0.9, rate: 1.02 },
-  maya: { name: 'Overwatch · Maya Reyes', col: '#6fe08a', pitch: 1.25, rate: 1.05, radio: true },
-  gate: { name: 'Gate agent', col: '#9fd0ff', pitch: 1.35, rate: 1.05 },
-  crew: { name: 'Flight attendant', col: '#ffb0c8', pitch: 1.4, rate: 1.05 },
-  fo: { name: 'First Officer Lin', col: '#b8c8ff', pitch: 1.0, rate: 1.1 },
-  gpws: { name: 'Cockpit warning', col: '#ff6a5a', pitch: 0.6, rate: 1.15 },
-  voss: { name: 'Dr. Elara Voss · recording', col: '#c9a8ff', pitch: 1.1, rate: 0.92, radio: true },
-};
+import { makeIntro3D, loadPeople } from './intro3d.js';
+import { CAST, CUTS } from './cutscript.js';
+export { CAST, CUTS };
 
 // ---------------------------------------------------------------- backdrops (drawn, not photographed)
 const sky = (id, a, b, c) => `<defs><linearGradient id="${id}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="${a}"/><stop offset=".6" stop-color="${b}"/><stop offset="1" stop-color="${c}"/></linearGradient></defs><rect width="1600" height="700" fill="url(#${id})"/>`;
@@ -26,43 +17,12 @@ const ART = {
   wreck: () => `${sky('a5', '#151a22', '#3a3640', '#7a5a48')}<path d="M0 520 Q400 470 800 500 T1600 480 V700 H0Z" fill="#1c2416"/><g transform="translate(820 500) rotate(-4)"><path d="M-420 0 C-420 -40 -360 -52 -300 -52 L160 -52 L210 -20 L180 34 L-300 34 C-360 34 -420 24 -420 0Z" fill="#3a3d40"/><path d="M-300 -10 H150" stroke="#5a2414" stroke-width="9"/><g fill="#0c0f12">${Array.from({ length: 18 }, (_, i) => `<rect x="${-280 + i * 23}" y="-38" width="11" height="13" rx="3"/>`).join('')}</g><path d="M160 -52 L210 -20 L180 34 L150 0Z" fill="#17191b"/><path d="M-60 30 L-260 150 L-170 150 L60 40Z" fill="#2c2f32"/></g><path d="M1180 470 L1120 330 L1178 330 L1262 440Z" fill="#4a2015"/><g fill="#ff9a3c"><path d="M1000 470 q20 -90 50 -30 q20 -110 60 -10 q30 -60 40 40z"/><path d="M520 520 q14 -60 34 -16 q16 -70 44 16z" opacity=".8"/></g><g fill="#22201f" opacity=".75"><ellipse cx="1080" cy="300" rx="120" ry="70"/><ellipse cx="1160" cy="190" rx="170" ry="90"/><ellipse cx="1290" cy="90" rx="230" ry="100"/></g>`,
 };
 
-// ---------------------------------------------------------------- the scripts
-// L(who, text): one spoken line.  scene = { art?: 'airport' | ... (omit to play over the live game), lines: [...] }
-const L = (who, text) => ({ who, text });
-export const CUTS = {
-  intro: [
-    { art: 'airport', lines: [L('nar', 'Port Calder International. Ten past six in the morning.'), L('gate', 'Final call for Meridian Air flight two-zero-nine. Forty-seven passengers, please have your boarding passes ready.'), L('nar', 'A routine three hour hop across the gulf.')] },
-    { art: 'cabin', lines: [L('nar', 'Seat fourteen A. Captain Alex Rana, off duty, riding home as a passenger.'), L('crew', 'Coffee, Captain? Must be strange, sitting back here for once.'), L('alex', 'Best seat on the aircraft. Somebody else does the flying, and I finally get some sleep.')] },
-    { art: 'cockpit', lines: [L('nar', 'Two hours out. Autopilot on. Open water in every direction.'), L('nar', 'In the cockpit the captain\'s eyes close. The first officer is already asleep. Nobody is flying flight two-zero-nine.'), L('gpws', 'Terrain. Terrain. Pull up.'), L('fo', 'What... Captain. Captain, wake up! Where did that island come from?')] },
-    { art: 'dive', lines: [L('alex', 'That is the terrain alarm. Why are we not climbing?'), L('gpws', 'Pull up. Pull up.'), L('nar', 'There is no island on any chart of this water. There is one now.')] },
-  ],
-  wake: [
-    { art: 'wreck', lines: [L('nar', 'Forty-seven people boarded flight two-zero-nine.'), L('alex', 'Hello? ... Anyone? Can anybody hear me?'), L('nar', 'One of them opens his eyes. Nobody answers him.'), L('alex', 'Get up, Alex. Find a radio. Find anything.')] },
-  ],
-  ch1: [{ lines: [L('maya', 'Unknown station, this is Port Calder rescue coordination, call sign Overwatch. Who is holding that radio?'), L('alex', 'Alex Rana. Captain, Meridian Air, I was a passenger on two-zero-nine. Everyone else is dead.'), L('maya', 'I am so sorry, Captain. My name is Maya. We have drones over you, and I am not going anywhere.'), L('maya', 'That brass compass was in your hold as survey equipment for something called Project Gateway. It is pointing at a temple. Follow it.')] }],
-  ch2: [{ lines: [L('maya', 'I pulled the Gateway file. Doctor Elara Voss, twelve researchers, a doorway under that temple. All of them missing for two years.'), L('alex', 'A doorway to where?'), L('maya', 'The file does not say. It says five shards power it. The old cabin is the closest, start there.')] }],
-  ch3: [{ lines: [L('maya', 'Captain, every reading around the temple just went off the scale. The gateway is waking up.'), L('alex', 'If Voss went through it, maybe that is where the way home is.'), L('maya', 'If you step through, I lose your signal. Find her lab on the other side. And Alex, come back.')] }],
-  ch4: [{ lines: [L('alex', 'Maya? ... Overwatch, do you read?'), L('nar', 'Static. Then, from an old speaker bolted to a tree, another voice.'), L('voss', 'This is Elara Voss. If you can hear this, you came through alive. My laboratory is north. Do not travel after dark.')] }],
-  ch5: [{ lines: [L('voss', 'Our helicopter is still on the pad. It will fly, if you can reach it.'), L('voss', 'We could not. Something very large decided the pad was its nest.'), L('alex', 'Of course it did.')] }],
-  ch6: [{ lines: [L('alex', 'It is down. The helicopter is dead though. No power.'), L('voss', 'The power cell was taken to the tar pits for testing. Watch where you put your feet.')] }],
-  ch7: [{ lines: [L('voss', 'The flight computer is in the raptor nests. They took anything that blinked.'), L('alex', 'Raptors. Naturally.'), L('voss', 'They hunt in packs. Keep moving, and never let them get to your side.')] }],
-  ch8: [{ lines: [L('maya', 'Alex! We have your signal back. Three days, Captain. I thought we had lost you.'), L('alex', 'There is a helicopter over there, Maya. It needs a toolkit and fuel from this side.'), L('maya', 'The old mine and the ranger station. I will mark them for you.')] }],
-  ch9: [{ lines: [L('maya', 'That is everything. Take it back through and get her running.'), L('alex', 'Clear me a place to land.'), L('maya', 'Port Calder is already clearing it.')] }],
-  ch10: [{ lines: [L('alex', 'Rotors turning. All gauges green.'), L('voss', 'Fly her through the gateway. Take our names home with you, Captain. Somebody should know what happened here.'), L('alex', 'I will, Doctor. All of them.')] }],
-  ch11: [{ lines: [L('maya', 'We see you, Alex! Turn east and follow the drones.'), L('alex', 'Overwatch, flight two-zero-nine has one soul on board. Coming home.')] }],
-  shard0: [{ lines: [L('alex', 'One. It is warm. It hums when I hold it near the compass.'), L('maya', 'Four to go. The lighthouse is next. Thermal shows wolves around the door, so go in ready.')] }],
-  shard1: [{ lines: [L('alex', 'Second shard. You can see the whole island from up here, Maya. I can see our wreck.'), L('maya', 'Do not look at it for long. The caves, Captain. Three big cats inside.')] }],
-  shard2: [{ lines: [L('alex', 'Three. The tigers were guarding it. Like they were put there.'), L('maya', 'Alex, the drone over the ruins is showing people. Walking. Dozens of them.'), L('alex', 'Survivors?'), L('maya', 'I do not think so. They are coming from the direction of your crash.')] }],
-  shard3: [{ lines: [L('alex', 'That was the man from nine C. He still had his boarding pass in his hand.'), L('alex', 'They are the passengers, Maya. Whatever this island is, it will not let them rest.'), L('maya', 'Then finish this and let them. One more shard. The dark jungle.')] }],
-  shard4: [{ lines: [L('alex', 'Five. That is all of them.'), L('maya', 'Take them to the altar in the temple. And Captain, whatever happens next, keep talking to me.')] }],
-};
-
 // ---------------------------------------------------------------- the player
 export function makeCutscenes(game) {
   const $ = (id) => document.getElementById(id);
   const el = $('cut'), art = $('cutArt'), who = $('cutWho'), txt = $('cutTxt'), port = $('cutPort');
   const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
-  let voices = [], run = null, seen = null;
+  let voices = [], run = null, seen = null; const stage = makeIntro3D();
   const loadVoices = () => { try { voices = synth ? synth.getVoices().filter((v) => /^en/i.test(v.lang)) : []; } catch (e) { voices = []; } };
   loadVoices(); try { if (synth) synth.addEventListener('voiceschanged', loadVoices); } catch (e) { /* ignore */ }
   const score = (v) => (/natural|neural|online/i.test(v.name) ? 8 : 0) + (/google/i.test(v.name) ? 5 : 0) - (/espeak|desktop/i.test(v.name) ? 4 : 0);
@@ -73,13 +33,11 @@ export function makeCutscenes(game) {
   try { fetch('/audio/vo/index.json').then((r) => (r.ok ? r.json() : [])).then((a) => { for (const k of a || []) recorded.add(String(k)); }).catch(() => {}); } catch (e) { /* offline */ }
   const hush = () => { try { if (synth) synth.cancel(); } catch (e) { /* ignore */ } if (audioEl) { audioEl.onended = audioEl.onerror = null; audioEl.pause(); audioEl = null; } };
   function speak(id, line, done) {
-    hush(); const c = CAST[line.who] || CAST.nar; let fired = false; const fin = () => { if (!fired) { fired = true; done(); } };
-    const tts = () => {
-      try { if (!synth || vol() <= 0) return; const u = new SpeechSynthesisUtterance(line.text), v = voiceFor(line.who); if (v) { u.voice = v; u.lang = v.lang; } u.pitch = c.pitch; u.rate = c.rate; u.volume = Math.min(1, vol() * 0.9); u.onend = () => setTimeout(fin, 350); synth.speak(u); } catch (e) { /* no speech: the timer below moves on */ }
-    };
-    if (!recorded.has(id)) { tts(); return setTimeout(fin, 2200 + line.text.length * 85); }
-    try { const a = new Audio('/audio/vo/' + id + '.mp3'); a.volume = Math.min(1, vol()); audioEl = a; a.onended = () => setTimeout(fin, 350); a.onerror = () => { if (audioEl === a) audioEl = null; tts(); }; const p = a.play(); if (p && p.catch) p.catch(() => { if (audioEl === a) { audioEl = null; tts(); } }); } catch (e) { tts(); }
-    return setTimeout(fin, 2200 + line.text.length * 85);          // never waits on a voice that does not come
+    hush(); let fired = false; const fin = () => { if (!fired && !C.manual) { fired = true; done(); } };
+    const read = line.who === 'cap' ? 2400 : 1600 + line.text.length * 70;
+    if (!recorded.has(id) || vol() <= 0) return C.manual ? 0 : setTimeout(fin, read);
+    try { const a = new Audio('/audio/vo/' + id + '.mp3'); a.volume = Math.min(1, vol()); audioEl = a; a.onended = () => setTimeout(fin, 320); a.onerror = () => setTimeout(fin, read); const p = a.play(); if (p && p.catch) p.catch(() => setTimeout(fin, read)); } catch (e) { return setTimeout(fin, read); }
+    return C.manual ? 0 : setTimeout(fin, 15000);          // never hangs on a file that does not play
   }
   const C = {
     active: false,
@@ -89,20 +47,25 @@ export function makeCutscenes(game) {
       if (!scenes || !el || (!again && seen[id]) || C.active) { if (onDone) onDone(); return false; }
       seen[id] = 1; if (game.story && game.story.save) game.story.save();
       C.active = true; if (game.holdForCut) game.holdForCut(true);
-      el.classList.add('on'); let si = 0, li = -1, timer = 0;
-      const end = () => { clearTimeout(timer); hush(); window.removeEventListener('keydown', key, true); el.removeEventListener('click', next); el.classList.remove('on', 'art'); C.active = false; run = null; if (game.holdForCut) game.holdForCut(false); if (onDone) onDone(); };
+      el.classList.add('on'); let si = 0, li = -1, timer = 0, amb = null, ambK = null;
+      const ambient = (k) => { if (k === ambK) return; ambK = k; if (amb) { const a = amb; amb = null; let v = a.volume; const iv = setInterval(() => { v -= 0.06; if (v <= 0) { clearInterval(iv); a.pause(); } else a.volume = v; }, 60); } if (k && vol() > 0) { try { amb = new Audio('/audio/' + k + '.mp3'); amb.loop = true; amb.volume = Math.min(1, vol() * 0.8); const pr = amb.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { amb = null; } } };
+      const end = () => { clearTimeout(timer); hush(); ambient(null); stage.hide(); art.innerHTML = ''; window.removeEventListener('keydown', key, true); el.removeEventListener('click', next); el.classList.remove('on', 'art'); C.active = false; run = null; if (game.holdForCut) game.holdForCut(false); if (onDone) onDone(); };
       const show = () => {
-        const sc = scenes[si], ln = sc.lines[li], c = CAST[ln.who] || CAST.nar;
-        if (li === 0) { if (sc.art && ART[sc.art]) { art.innerHTML = `<svg viewBox="0 0 1600 700" preserveAspectRatio="xMidYMid slice">${ART[sc.art]()}</svg>`; el.classList.add('art'); } else { art.innerHTML = ''; el.classList.remove('art'); } }
-        who.textContent = c.name; who.style.color = c.col; port.style.background = c.name ? c.col : 'transparent'; port.textContent = c.name ? c.name.replace(/^(Captain|Dr\.|Overwatch ·|First Officer) /, '').trim()[0] : ''; el.classList.toggle('radio', !!c.radio); el.classList.toggle('narr', !c.name);
+        const sc = scenes[si], ln = sc.lines[li], c = CAST[ln.who] || CAST.nar; ambient(sc.amb || null);
+        if (sc.art && stage.has(sc.art)) { el.classList.add('art'); if (!stage.show(sc.art, li, art) && ART[sc.art]) art.innerHTML = `<svg viewBox="0 0 1600 700" preserveAspectRatio="xMidYMid slice">${ART[sc.art]()}</svg>`; }      // a real 3D scene, one camera move per line
+        else if (li === 0) { stage.hide(); if (sc.art && ART[sc.art]) { art.innerHTML = `<svg viewBox="0 0 1600 700" preserveAspectRatio="xMidYMid slice">${ART[sc.art]()}</svg>`; el.classList.add('art'); } else { art.innerHTML = ''; el.classList.remove('art'); } }
+        who.textContent = c.name; who.style.color = c.col; port.style.background = c.name ? c.col : 'transparent'; port.textContent = c.name ? c.name.replace(/^(Captain|Dr\.|Overwatch ·|First Officer) /, '').trim()[0] : ''; el.classList.toggle('radio', !!c.radio); el.classList.toggle('narr', !c.name); el.classList.toggle('cap', ln.who === 'cap');
         txt.textContent = ln.text; txt.classList.remove('in'); void txt.offsetWidth; txt.classList.add('in');
         if (c.radio && game.audio && game.audio.radio) game.audio.radio();
         clearTimeout(timer); timer = speak(`${id}_${scenes.slice(0, si).reduce((n, s) => n + s.lines.length, 0) + li + 1}`, ln, next);
       };
-      function next() { clearTimeout(timer); li++; if (li >= scenes[si].lines.length) { si++; li = 0; } if (si >= scenes.length) return end(); show(); }
+      function next() { if (!run || si >= scenes.length) return; clearTimeout(timer); li++; if (li >= scenes[si].lines.length) { si++; li = 0; } if (si >= scenes.length) return end(); show(); }
       function key(e) { if (e.code === 'Escape') { e.preventDefault(); e.stopPropagation(); end(); } else if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); e.stopPropagation(); next(); } }
       window.addEventListener('keydown', key, true); el.addEventListener('click', next);
-      run = { end }; next(); return true;
+      run = { end };
+      // scenes with 3D art wait (briefly) for the character models
+      if (scenes.some((q) => q.art)) { txt.textContent = ''; who.textContent = ''; Promise.race([loadPeople(), new Promise((r) => setTimeout(r, 9000))]).then(() => next()); } else next();
+      return true;
     },
     stop() { if (run) run.end(); },
   };

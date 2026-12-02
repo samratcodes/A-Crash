@@ -39,7 +39,7 @@ const RLINES = {
 export function makeRadio(game) {
   const el = typeof document !== 'undefined' ? document.getElementById('radio') : null, txt = el ? el.querySelector('span') : null;
   const synth = typeof window !== 'undefined' ? window.speechSynthesis : null;
-  let voice = null, t = 0, cool = 0, scanT = 0, showT = 0, greeted = false, pushTold = false;
+  let voice = null, voiceEl = null, t = 0, cool = 0, scanT = 0, showT = 0, greeted = false, pushTold = false;
   const seen = new Map();
   // the most natural voice the browser has: neural / "Natural" / Google voices first, the old robotic system voices last
   const pickVoice = () => {
@@ -53,21 +53,19 @@ export function makeRadio(game) {
   const R = {
     has: false,
     /** one radio call: squelch, the line under the subtitles and in the radio chip, spoken when the browser has a voice */
-    say(text, ms) {
+    say(text, ms, clip) {
       if (!R.has) return;
       ms = ms || Math.max(2600, 1300 + text.length * 55);
       if (game.audio && game.audio.radio) game.audio.radio();
       if (el) { txt.textContent = text; el.classList.add('talk'); showT = ms / 1000 + 0.4; }
-      try {
-        pickVoice(); const vol = Math.max(0, Math.min(1, Number(Settings.get('vol', 0.55)) / 0.55));
-        if (synth && vol > 0) { synth.cancel(); const u = new SpeechSynthesisUtterance(text); if (voice) { u.voice = voice; u.lang = voice.lang; } u.rate = 1.04; u.pitch = 0.92; u.volume = Math.min(1, vol * 0.75); setTimeout(() => synth.speak(u), 260); }
-      } catch (e) { /* speech not available */ }
-      cool = ms / 1000 + 2;   // never talk over itself; repeats are stopped per animal / per pack (45 s) and for walkers (90 s)
+      // Maya's recorded voice (public/audio/vo/radio_<clip>.mp3); a call with no recording is text and squelch only
+      if (clip) try { const vol = Math.max(0, Math.min(1, Number(Settings.get('vol', 0.55)) / 0.55)); if (vol > 0) { if (voiceEl) voiceEl.pause(); voiceEl = new Audio('/audio/vo/radio_' + clip + '.mp3'); voiceEl.volume = Math.min(1, vol * 0.95); const pr = voiceEl.play(); if (pr && pr.catch) pr.catch(() => {}); } } catch (e) { /* no audio */ }
+      cool = ms / 1000 + 2;
     },
     /** the player now carries the radio; first = play the hello from Overwatch */
     give(first) {
       R.has = true; if (el) el.classList.add('on');
-      if (first && !greeted) { greeted = true; setTimeout(() => R.say('Captain, this is Overwatch. We have drones over you. We will call it if anything gets close.', 5200), 600); }
+      if (first && !greeted) { greeted = true; setTimeout(() => R.say('Captain, this is Overwatch. We have drones over you. We will call it if anything gets close.', 5200, 'greet'), 600); }
     },
     _dbg() { return { cool: +cool.toFixed(1), t: +t.toFixed(1), scanT: +scanT.toFixed(2), threat: +R.threat.toFixed(2), has: R.has }; },
     reset() { R.has = false; greeted = false; pushTold = false; seen.clear(); if (el) el.classList.remove('on', 'talk'); },
@@ -93,13 +91,13 @@ export function makeRadio(game) {
       R.threat += (danger - R.threat) * 0.35;
       if (!R.has || cool > 0 || (game.cine)) return;
       const hp = game.health ? game.health.hp : 100;
-      if (hp > 0 && hp < 35 && t - (seen.get('hp') || -1e9) > 75 && !game.dead) { seen.set('hp', t); R.say(pick(['You are hurt, Captain. Get somewhere safe and patch up. B for a bandage, M for a medkit.', 'Your vitals are dropping. Bandage up, now.', 'Captain, you are bleeding. Fall back and use a medkit.'])); return; }
+      if (hp > 0 && hp < 35 && t - (seen.get('hp') || -1e9) > 75 && !game.dead) { seen.set('hp', t); const h2 = Math.random() < 0.5; R.say(h2 ? 'Your vitals are dropping. Bandage up, now. (B bandage, M medkit)' : 'You are hurt, Captain. Fall back and patch up. (B bandage, M medkit)', 0, h2 ? 'hurt2' : 'hurt1'); return; }
       if (hunt) {
         seen.set(hunt.pack || hunt, t); const d = dirOf(hunt.x, hunt.z);
         let line = hunt.kind === 'wolf' && pack > 1 ? pick(RLINES.pack)(NAMES[hunt.kind], d) : pick(RLINES.hunt)(NAMES[hunt.kind], d);
         if (!pushTold && hunt.kind !== 'elephant' && hunt.kind !== 'trex') { pushTold = true; line += ' ' + pick(RLINES.push); }
-        R.say(line);
-      } else if (zn && t - (seen.get('z') || -1e9) > 90) { seen.set('z', t); R.say(pick(RLINES.zomb)(dirOf(zn.x, zn.z))); }
+        R.say(line, 0, hunt.kind);
+      } else if (zn && t - (seen.get('z') || -1e9) > 90) { seen.set('z', t); R.say(pick(RLINES.zomb)(dirOf(zn.x, zn.z)), 0, Math.random() < 0.5 ? 'walkers1' : 'walkers2'); }
     },
   };
   return R;
