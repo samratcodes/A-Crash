@@ -8,6 +8,7 @@ import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment
 import { groundH, waterSurface } from './world.js';
 import { clamp, mulberry32 } from './noise.js';
 import { FX } from './fx.js';
+import { loadPeople, person, turn } from './intro3d.js';
 import { viewmodels } from './weapon_models.js';
 export { viewmodels };
 
@@ -458,10 +459,12 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
       player.zoomFov = active && S.cur && aimK > 0.05 ? (w0.scope ? w0.scope : player.baseFov * 0.8) : 0; if (player.zoomFov && aimK < 0.5) player.zoomFov = lerp(player.baseFov, player.zoomFov, Math.min(1, aimK * 2));
       // ---- viewmodel pose
       const show = active && !!S.cur && !scoped; holder.visible = show; api.visible = (active && !!S.cur) || (boomT > 0);
-      if (shoveT > 0) { shoveT -= dt; const u = 1 - Math.max(0, shoveT) / 0.5, k = u < 0.28 ? u / 0.28 : 1 - (u - 0.28) / 0.72, e = k * k * (3 - 2 * k);      // out fast, back slower
-        hands.visible = true; api.visible = true; holder.visible = show && u > 0.75;
+      if (shoveT > 0 || api._pose != null) { shoveT -= dt; const u = 1 - Math.max(0, shoveT) / 0.6, k = u < 0.28 ? u / 0.28 : 1 - (u - 0.28) / 0.72, e = api._pose != null ? api._pose : k * k * (3 - 2 * k);      // out fast, back slower (api._pose holds a pose for testing)
+        api.visible = true; holder.visible = show && u > 0.75;
+        if (body) { body.visible = true; hands.visible = false; poseArms(e); body.position.z = 0.16 - 0.1 * e; }
+        else hands.visible = true;
         for (const arm of hands.children) { const sd = arm.userData.sd; arm.position.set(sd * (0.2 - 0.05 * e), -0.3 + 0.17 * e, -0.2 - 0.36 * e); arm.rotation.set(-0.35 + 0.5 * e, sd * -0.12 * e, sd * 0.15); }
-      } else if (hands.visible) hands.visible = false;
+      } else { if (hands.visible) hands.visible = false; if (body && body.visible) body.visible = false; }
       if (!envDone && api.renderer) { try { pmrem = new THREE.PMREMGenerator(api.renderer); vm.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture; vm.environmentIntensity = 0.55; } catch (e) { /* no env: still lit */ } envDone = true; }
       if (active && S.cur) {
         const w = S.cur, m = models[w], U = m.userData, P = U.parts, cfg = WEAPONS[w], wk = Math.hypot(0, speed);
@@ -552,7 +555,25 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
       for (let f = 0; f < 4; f++) { const fg = new THREE.Mesh(new THREE.CapsuleGeometry(0.0105, 0.055, 3, 6), skin); fg.position.set((f - 1.5) * 0.022, 0.115, -0.08); fg.rotation.x = -0.12; arm.add(fg); }
       const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.04, 3, 6), skin); th.position.set(-sd * 0.055, 0.05, -0.07); th.rotation.z = sd * 0.9; arm.add(th);
       arm.userData.sd = sd; hands.add(arm); } }
-  api.shove = () => { shoveT = 0.5; };
+  api.shove = () => { shoveT = 0.6; };
+  // The real arms: the survivor's own body model stands under the camera, and the shove raises his arms into view (skin, sleeves, fingers).
+  let body = null, BB = null, base = null;
+  loadPeople(['male_adult_01']).then(() => {
+    const g = person('male_adult_01', { pose: 'stand' }); if (!g) return; BB = g.userData.B; if (!BB.LeftArm || !BB.RightArm) return;
+    if (BB.Head) BB.Head.scale.setScalar(0.001);                                   // no head in front of the lens
+    g.rotation.y = Math.PI; g.position.set(0, -1.6, 0.16); g.visible = false; vm.add(g); g.updateMatrixWorld(true);
+    base = {}; for (const k of ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand', 'Spine2']) if (BB[k]) base[k] = BB[k].quaternion.clone();
+    body = g;
+  });
+  function poseArms(e) {
+    for (const k in base) BB[k].quaternion.copy(base[k]);
+    turn(BB.Spine2, 1, 0, 0, 0.18 * e);                                           // lean into it
+    for (const [S, sd] of [['Left', -1], ['Right', 1]]) {
+      turn(BB[S + 'Arm'], 1, 0, 0, 1.32 * e); turn(BB[S + 'Arm'], 0, 1, 0, sd * 0.2 * e);            // upper arm up and forward, a little inward
+      turn(BB[S + 'ForeArm'], 1, 0, 0, 0.5 * (1 - e) * e * 2);                                         // elbow bent on the way, straight at full reach
+      turn(BB[S + 'Hand'], 1, 0, 0, 0.95 * e); turn(BB[S + 'Hand'], 0, 1, 0, -sd * 1.25 * e);                                                         // wrist back: palm to the front, fingers up
+    }
+  }
   /** pistol/rifle-style magazine swap: the old one drops out and a fresh one slides up from below */
   function mag(g, rlp, on, drop) {
     if (!g) return; if (!on) { g.position.y = g.userData.y0 == null ? (g.userData.y0 = g.position.y) : g.userData.y0; g.visible = true; return; }

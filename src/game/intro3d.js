@@ -539,4 +539,4 @@ export function makeIntro3D() {
   };
 }
 
-export { person };
+export { person, turn };
