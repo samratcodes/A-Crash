@@ -182,7 +182,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       for (let i = 0; i < ns; i++) { const sd = rr(-8, 11), lat = rr(-3, 3); fire.emit(pos.x + D.x * sd + N.x * lat, y - 1.4, pos.z + D.z * sd + N.z * lat, -D.x * v * 0.2 + rr(-5, 5), rr(2, 9), -D.z * v * 0.2 + rr(-5, 5), { life: rr(0.3, 0.8), s0: 0.4, s1: 0.1, a: 0.9, drag: 0.3, grav: 9, c0: [1, 0.8, 0.4], c1: [1, 0.3, 0.05] }); }
       if (t > S.nextScr) { audio.scrape && audio.scrape(clamp(v / 60, 0.2, 1.3), 0); S.nextScr = t + 0.28; }
       if (!S.hit1) { S.hit1 = true; S.shake = 0.5; audio.thud && audio.thud(1.3); audio.crash && audio.crash(1.2); spawnDebris(10, pos.x, y - 1, pos.z, D.x * v * 0.6, D.z * v * 0.6, 8, 8); }
-      if (!S.tailOff && uSl > 0.95) {
+      if (false && !S.tailOff && uSl > 0.95) {      // the aircraft stays in one piece until the explosion (a tail lying apart showed through the fireball)
         S.tailOff = { v: new V3(D.x * v * 0.85 + rr(-2, 2), 5, D.z * v * 0.85 + rr(-2, 2)), w: new V3(rr(-0.8, 0.8), rr(-1.2, 1.2), rr(-2, 2)) }; scene.attach(plane.tail); S.shake = Math.max(S.shake, 0.55);
         audio.crash && audio.crash(1.4); spawnDebris(8, plane.tail.position.x, plane.tail.position.y, plane.tail.position.z, D.x * v * 0.7, D.z * v * 0.7, 6, 7);
       }
