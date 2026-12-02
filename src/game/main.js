@@ -269,7 +269,7 @@ async function boot() {
   const saver = makeSaver(game, { weapons, pickups, sky, player, health, ui, dimension, getState: () => state }); game.saver = saver;
   const DEATH = { tiger: 'Mauled by a tiger', bear: 'Mauled by a bear', elephant: 'Trampled by an elephant', lava: 'You fell into the volcano', trex: 'Eaten by a Tyrannosaurus', raptor: 'Torn apart by raptors', trike: 'Gored by a Triceratops', steg: 'Struck by a Stegosaurus', wolf: 'Torn apart by wolves', wraith: 'The dark took you', blast: 'Blown up by a grenade' };
   // how hard each creature throws the player when it connects (m/s)
-  const KB = { wolf: 9, tiger: 18, bear: 24, elephant: 24, trex: 32, raptor: 13, trike: 22, steg: 19, wraith: 3, blast: 16 };
+  const KB = { wolf: 2.5, tiger: 5, bear: 9, elephant: 24, trex: 32, raptor: 3.5, trike: 22, steg: 19, wraith: 1.5, blast: 16 };   // a bite staggers you; only the giants and blasts throw you
   function hurtPlayer(dmg, ax, az, kind) {
     if (game.dead || game.cine || health.inv > 0 || state !== 'playing') return;
     if (heli.seated && heli.alt > 4) return;               // nothing on the ground can reach a helicopter in the air
@@ -285,8 +285,8 @@ async function boot() {
     }
     if (inVeh) vehicles.knock(ax, az, kb * 0.65);
     else {
-      const k = kind === 'blast' ? 1 : 1.0; player.vel.x += dx / d * kb * k; player.vel.z += dz / d * kb * k; player.vel.y = Math.max(player.vel.y, 4.2 + kb * 0.14); player.grounded = false; player.stun = 0.4 + kb * 0.012;
-      player.pitch = clamp(player.pitch + 0.05 + kb * 0.004, -1.5, 1.5); game.shakeT = Math.max(game.shakeT || 0, 0.35 + kb * 0.01);
+      const k = kind === 'blast' ? 1 : 1.0; player.vel.x += dx / d * kb * k; player.vel.z += dz / d * kb * k; if (kb > 12) { player.vel.y = Math.max(player.vel.y, 4.2 + kb * 0.14); player.grounded = false; } player.stun = kb > 12 ? 0.4 + kb * 0.012 : 0.12;
+      player.pitch = clamp(player.pitch + (kb > 12 ? 0.05 + kb * 0.004 : 0.015), -1.5, 1.5); game.shakeT = Math.max(game.shakeT || 0, 0.35 + kb * 0.01);
     }
     if (!god && health.hp <= 0) die(kind);
   }

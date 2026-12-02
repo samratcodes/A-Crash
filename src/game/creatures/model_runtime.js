@@ -198,6 +198,7 @@ export class ModelBody {
       for (const b of m.skeleton.bones) { if (seen.has(b)) continue; seen.add(b); const c = classify(b, head); if (c) this.parts.push({ b, r: c[0], head: c[1], par: null }); }
     }
     const byBone = new Map(this.parts.map((p) => [p.b, p])); for (const p of this.parts) p.par = byBone.get(p.b.parent) || null;
+    this.core = this.parts.filter((p) => p.r > 0.25);        // spine, chest, hips
   }
   /** world-space hit spheres [x, y, z, r, isHead] from the posed skeleton; false if this model has no skeleton */
   hitSpheres(out, a) {
@@ -253,11 +254,19 @@ export class ModelBody {
     // far creatures animate at a lower rate
     this.acc += dt; const step = a.dist < 70 ? 1 : a.dist < 160 ? 2 : 4;
     if (++this.tick % step === 0) { this.mixer.update(this.acc); this.acc = 0; }
+    if (this.core.length && a.dist < 90 && dt > 0) this.recentre(a, dt);
     if (this.tick % 24 === 3 && this.parts.length && a.dist < 90) this.measure(a);
+  }
+  /** keep the body over the spot the game says the animal is: some clips (a gallop, a pounce) are authored a metre or more ahead of the origin */
+  recentre(a, dt) {
+    const o = a.mesh.matrixWorld.elements, c = Math.cos(a.h), s = Math.sin(a.h), k = a.scale || 1; let al = 0, sd = 0;
+    for (const p of this.core) { const e = p.b.matrixWorld.elements, dx = e[12] - o[12], dz = e[14] - o[14]; al += dx * c + dz * s; sd += -dx * s + dz * c; }
+    al /= this.core.length; sd /= this.core.length; if (!(Math.abs(al) < 6 && Math.abs(sd) < 6)) return;
+    const g = Math.min(1, dt * 5); this.root.position.x -= al / k * g; this.root.position.z -= sd / k * g;
   }
   /** the real size of the posed animal, from its skeleton (the file's rest pose is often turned or folded differently) */
   measure(a) {
-    const c = Math.cos(a.h), s = Math.sin(a.h), k = a.scale || 1, o = this.root.matrixWorld.elements, ox = o[12], oy = o[13], oz = o[14]; let fr = -1e9, bk = 1e9, top = 0, wid = 0;   // measured from where the model was drawn
+    const c = Math.cos(a.h), s = Math.sin(a.h), k = a.scale || 1, o = a.mesh.matrixWorld.elements, ox = o[12], oy = o[13], oz = o[14]; let fr = -1e9, bk = 1e9, top = 0, wid = 0;   // measured from where the animal was drawn
     for (const p of this.parts) { const e = p.b.matrixWorld.elements, dx = e[12] - ox, dz = e[14] - oz, al = dx * c + dz * s, sd = Math.abs(-dx * s + dz * c); if (al > fr) fr = al; if (al < bk && !B_TAIL.test(p.b.name)) bk = al; if (e[13] - oy > top) top = e[13] - oy; if (sd > wid) wid = sd; }
     if (!(fr > bk) || !(top > 0.05) || top > this.tpl.size.y * k * 2.4 || fr - bk > 12 * top) return;       // a frame that makes no sense (just spawned or moved)
     if (!(a.fall > 0.2) && this.cur !== 'rest') this.H = Math.max(this.H || 0, top * 1.1);                 // standing height (kept while it lies down)
