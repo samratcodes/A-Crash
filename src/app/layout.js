@@ -1,7 +1,7 @@
 import './game.css';
 
 export const metadata = {
-  title: 'Crash',
+  title: 'The Crash',
   description: 'A procedural 3D island: explore freely in Open World or survive the story in Story mode.',
 };
 
