@@ -367,7 +367,7 @@ async function boot() {
     $('sDist').value = renderDist; $('vDist').textContent = renderDist >= 1800 ? 'Max' : renderDist + ' m';
     $('sScale').value = userPR; $('vScale').textContent = userPR.toFixed(2) + '×';
     $('sGrass').value = grass.shared.uDensity.value; $('vGrass').textContent = Math.round(grass.shared.uDensity.value * 100) + '%';
-    seg('segSpeed', sky.paused ? 0 : Math.round(sky.speed * 60)); seg('segWeather', sky.weatherTarget < 0.3 ? 0 : sky.weatherTarget < 0.8 ? 0.55 : 1); seg('segShadow', sky.shadows === false ? 0 : 1); seg('segHud', ui.full ? 1 : 0); seg('segHorror', haunt.level); seg('segMusic', Settings.get('music', 1)); seg('segAmbient', audio.ambient ? 1 : 0);
+    seg('segSpeed', sky.paused ? 0 : Math.round(sky.speed * 60)); seg('segWeather', sky.weatherTarget < 0.3 ? 0 : sky.weatherTarget < 0.8 ? 0.55 : 1); seg('segShadow', sky.shadows === false ? 0 : 1); seg('segHud', ui.full ? 1 : 0); seg('segHorror', haunt.level); seg('segMusic', Settings.get('music', 1)); seg('segMood', Settings.get('mood', 1)); seg('segAmbient', audio.ambient ? 1 : 0);
   }
   // render distance: far terrain chunks and vegetation are dropped and the fog thickens to hide the edge
   let renderDist = 1800;
@@ -469,8 +469,19 @@ async function boot() {
   segOn('segShadow', (v) => { Settings.set('shadow', v); sky.shadows = v === 1; });
   segOn('segHud', (v) => { ui.setFull(v === 1); Settings.set('hud', v); });
   segOn('segAmbient', (v) => { Settings.set('ambient', v); audio.setAmbient(v === 1); ui.toast(v ? 'Nature sounds on' : 'Nature sounds off'); });
-  segOn('segMusic', (v) => { Settings.set('music', v); audio.setMusic(v === 1); ui.toast(v ? 'Music on' : 'Music off'); });
-  audio.setMusic(Settings.get('music', 1) === 1);
+  // Mode: Peaceful = bright, calm music, nothing scary. Medium = music plus a tense drone when predators close in.
+  // Horror = no music at all, darker light and thicker haze, nature sounds, the drone, and the haunt events.
+  const applyMood = (say) => {
+    const m = Number(Settings.get('mood', 1)); game.mood = m;
+    audio.setMusic(m < 2 && Settings.get('music', 1) === 1); audio.setAmbient(m === 2 || Settings.get('ambient', 0) === 1);
+    sky.moodExpo = m === 0 ? 1.1 : m === 2 ? 0.66 : 1; sky.moodFog = m === 2 ? 1.7 : 1;
+    haunt.setLevel(m === 2 ? 1 : m === 0 ? 0 : Number(Settings.get('horror', 0)));
+    if (say) ui.toast(['Peaceful mode: calm music, nothing scary', 'Medium mode: music, tension when predators are near', 'Horror mode: no music. Listen.'][m] || '', 2600);
+  };
+  game.applyMood = applyMood;
+  segOn('segMood', (v) => { Settings.set('mood', v); applyMood(true); });
+  segOn('segMusic', (v) => { Settings.set('music', v); applyMood(false); ui.toast(v ? 'Music on' : 'Music off'); });
+  applyMood(false);
   audio.setAmbient(Settings.get('ambient', 0) === 1);
   ui.setFull(Settings.get('hud', 1) === 1);
   // settings the player picked earlier (title screen or pause menu)
@@ -480,7 +491,7 @@ async function boot() {
   if (Settings.has('scale')) { userPR = Settings.get('scale'); applyPR(); }
   if (Settings.has('grass')) grass.shared.uDensity.value = Settings.get('grass');
   if (Settings.has('shadow')) sky.shadows = Settings.get('shadow') === 1;
-  if (Settings.has('horror')) haunt.setLevel(Settings.get('horror'));
+  if (Settings.has('horror')) haunt.setLevel(Settings.get('horror')); applyMood(false);
   $('bResume').addEventListener('click', resume); $('bResumeTop').addEventListener('click', resume);
   $('bBag').addEventListener('click', () => { resume(); setTimeout(openBag, 30); });
   $('bMode').addEventListener('click', () => { saver.save(); const u = new URL(location.href); u.search = ''; location.href = u.toString(); });
@@ -605,7 +616,7 @@ async function boot() {
       const i = Math.round((pos.x + HALF) / CELL), j = Math.round((pos.z + HALF) / CELL);
       const forest = world.ctrl[(clamp(j, 0, W - 1) * W + clamp(i, 0, W - 1)) * 4] / 255;
       const fp = world.pois.campfire;
-      audio.update(dt, { threat: radio.threat, px: pos.x, pz: pos.z, py: pos.y, yaw: player.yaw, veh: game.vehicleAudio || null, heli: game.heliAudio || null, night, day, rain: wth, wind: 0.3 + 0.4 * wth, forest, fireDist: Math.hypot(pos.x - fp.x, pos.z - fp.z), under: player.underwater, speed: player.speed, indoors, inWater: player.depth > 0.3, volc: volcano.nearness(pos.x, pos.z), lava: Math.pow(volcano.nearness(pos.x, pos.z), 2), dim: dimension.mix });
+      audio.tension(game.mood ? Math.min(1, radio.threat * (game.mood === 2 ? 1.1 : 0.85)) : 0); audio.update(dt, { threat: radio.threat, px: pos.x, pz: pos.z, py: pos.y, yaw: player.yaw, veh: game.vehicleAudio || null, heli: game.heliAudio || null, night, day, rain: wth, wind: 0.3 + 0.4 * wth, forest, fireDist: Math.hypot(pos.x - fp.x, pos.z - fp.z), under: player.underwater, speed: player.speed, indoors, inWater: player.depth > 0.3, volc: volcano.nearness(pos.x, pos.z), lava: Math.pow(volcano.nearness(pos.x, pos.z), 2), dim: dimension.mix });
     }
     ui.update(dt, {});
     waypoint.update(dt, t, state === 'playing' && !game.dead && game.mode === 'story');

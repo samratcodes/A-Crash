@@ -102,7 +102,16 @@ export function buildStructures(scene, ctx) {
       gg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, hz * 2 / 1.6, 0, hz / 1.6, (ridgeY - TOP) / 1.6], 2));
       return gg;
     };
-    parts.add('plank', gable(X / 2 - 0.02)); parts.add('plank', gable(-X / 2 + 0.02));
+    // the roof ridge runs along z, so the triangular end walls are at z = +-Z/2 (they used to be on the wrong two sides, leaving both ends open to the sky)
+    const gableEnd = (z) => {
+      const gg = new THREE.BufferGeometry(), hxx = X / 2 + 0.05, flip = z > 0;
+      const P = flip ? [-hxx, TOP - 0.2, z, hxx, TOP - 0.2, z, 0, ridgeY, z] : [hxx, TOP - 0.2, z, -hxx, TOP - 0.2, z, 0, ridgeY, z];
+      gg.setAttribute('position', new THREE.Float32BufferAttribute(P, 3));
+      gg.setAttribute('normal', new THREE.Float32BufferAttribute(flip ? [0, 0, 1, 0, 0, 1, 0, 0, 1] : [0, 0, -1, 0, 0, -1, 0, 0, -1], 3));
+      gg.setAttribute('uv', new THREE.Float32BufferAttribute([0, 0, hxx * 2 / 1.6, 0, hxx / 1.6, (ridgeY - TOP) / 1.6], 2));
+      return gg;
+    };
+    for (const z of [Z / 2 - 0.02, -Z / 2 + 0.02]) { parts.add('plank', gableEnd(z)); parts.add('log', cylG(0.13, 0.13, X + 0.3, 8), 0, TOP - 0.12, z, 0, 0, Math.PI / 2); }
     // roof
     const hx = X / 2 + 1.0, slope = hx / Math.cos(0.5), rz = Z + 1.1;
     const midY = TOP + (X / 2 - 1.0) * tanA / 2 + 0.06;
@@ -241,7 +250,7 @@ export function buildStructures(scene, ctx) {
     const W0 = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
     const whiteMat = W0(0xe8e4da), redMat = W0(0x9c2a22);
     const inMat = new THREE.MeshStandardMaterial({ map: stoneTex.albedo, normalMap: stoneTex.normal, color: 0xd9d2c0, roughness: 0.95, side: THREE.BackSide });
-    const GAP = 0.5, seg = 6, hs = H / seg, doorH = 2.5;
+    const GAP = 0.72, seg = 6, hs = H / seg, doorH = 2.6;      // a wide doorway (2.5 m): easy to walk in at an angle
     const addCyl = (rt, rb, h, y, mat, o = {}) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 28, 1, true, o.t0 ?? 0, o.tl ?? Math.PI * 2), mat); m.position.y = y; m.castShadow = o.shadow !== false; m.receiveShadow = true; g.add(m); return m; };
     // plinth
     const base = new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.4, 1.6, 22), stoneMat); base.position.y = 0.6; base.castShadow = base.receiveShadow = true; g.add(base);
@@ -261,11 +270,11 @@ export function buildStructures(scene, ctx) {
       } else { addCyl(rAt(y1), rAt(y0), hs, y0 + hs / 2, mat); addCyl(rAt(y1) - WT, rAt(y0) - WT, hs, y0 + hs / 2, inMat, { shadow: false }); }
     }
     // plank door standing open
-    { const d = new THREE.Mesh(new THREE.BoxGeometry(0.1, doorH - 0.1, 0.95), plankMat); d.position.set(r0 - 0.3, BASE + doorH / 2 - 0.05, 1.25); d.rotation.y = 1.15; d.castShadow = true; g.add(d); }
+    { const d = new THREE.Mesh(new THREE.BoxGeometry(0.1, doorH - 0.1, 0.95), plankMat); d.position.set(r0 + 0.25, BASE + doorH / 2 - 0.05, 1.75); d.rotation.y = 0.5; d.castShadow = true; g.add(d); }
     // outdoor entrance steps (from the ground up to the plinth)
     for (let k = 0; k < 5; k++) {
-      const x = 6.6 - k * 0.5, y = RISE * (k + 1), m = new THREE.Mesh(new THREE.BoxGeometry(0.62, y + 0.4, 2.4), stoneMat); m.position.set(x, y / 2 - 0.2, 0); m.castShadow = m.receiveShadow = true; g.add(m);
-      const c = Math.cos(phi), sn = Math.sin(phi); S.floors.push({ x: lh.x + x * c, z: lh.z + x * sn, hx: 0.34, hz: 1.2, c, s: sn, y: lh.y + y, br: 1.6 });
+      const x = 6.6 - k * 0.5, y = RISE * (k + 1), m = new THREE.Mesh(new THREE.BoxGeometry(0.62, y + 1.2, 4.2), stoneMat); m.position.set(x, y / 2 - 0.6, 0); m.castShadow = m.receiveShadow = true; g.add(m);
+      const c = Math.cos(phi), sn = Math.sin(phi); S.floors.push({ x: lh.x + x * c, z: lh.z + x * sn, hx: 0.34, hz: 2.1, c, s: sn, y: lh.y + y, br: 2.3 });
     }
     // interior stair treads (instanced), centre pole, hand rail
     {
@@ -295,7 +304,7 @@ export function buildStructures(scene, ctx) {
       const fl = new THREE.Mesh(new THREE.CylinderGeometry(3.05, 3.05, 0.12, 24), plankMat); fl.position.y = BASE + 0.02; fl.receiveShadow = true; g.add(fl);
       const c = Math.cos(phi), sn = Math.sin(phi);
       S.floors.push({ x: lh.x, z: lh.z, hx: 3.1, hz: 3.1, c, s: sn, y: lh.y + BASE, br: 4.4 });
-      S.floors.push({ x: lh.x + 3.9 * c, z: lh.z + 3.9 * sn, hx: 0.6, hz: 1.2, c, s: sn, y: lh.y + BASE, br: 1.4 });
+      S.floors.push({ x: lh.x + 3.9 * c, z: lh.z + 3.9 * sn, hx: 0.6, hz: 2.1, c, s: sn, y: lh.y + BASE, br: 2.3 });
     }
     // wall colliders: a ring of tangential boxes (inner face at r = 2.7) with the doorway left open
     const ringBoxes = (N, rFace, th, skip, top, bot) => {
@@ -306,7 +315,7 @@ export function buildStructures(scene, ctx) {
       }
     };
     const angDist = (a, b) => Math.abs(Math.atan2(Math.sin(a - b), Math.cos(a - b)));
-    ringBoxes(36, 2.7, 0.3, (t) => angDist(t, 0) < 0.27, undefined);
+    ringBoxes(36, 2.7, 0.3, (t) => angDist(t, 0) < 0.36, undefined);
     S.colCircles.push({ x: lh.x, z: lh.z, r: 0.95 });                         // stair pole + rail
     S.colCircles.push({ x: lh.x, z: lh.z, r: 4.4, top: lh.y + BASE });        // plinth (walk over it when standing on the doorstep)
     // ---- lantern room, gallery, dome

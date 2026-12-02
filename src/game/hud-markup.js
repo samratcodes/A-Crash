@@ -116,6 +116,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
       <div class="row"><label>Mouse sensitivity</label><input id="sSens" type="range" min="0.3" max="2.5" step="0.05"><span class="v" id="vSens"></span></div>
       <div class="row"><label>Field of view</label><input id="sFov" type="range" min="55" max="100" step="1"><span class="v" id="vFov"></span></div>
       <div class="row"><label>Volume</label><input id="sVol" type="range" min="0" max="1" step="0.02"><span class="v" id="vVol"></span></div>
+      <div class="row sg"><label>Mode</label><div class="seg" id="segMood"><button data-v="0" title="Bright days, calm music, no scary sounds">Peaceful</button><button data-v="1" title="Music, with a tense sound when predators are coming">Medium</button><button data-v="2" title="No music. Dark, only the island and what lives on it">Horror</button></div></div>
       <div class="row sg"><label>Music</label><div class="seg" id="segMusic"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
       <div class="row sg"><label>Nature sounds</label><div class="seg" id="segAmbient"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
       <div class="row sg"><label>HUD</label><div class="seg" id="segHud"><button data-v="0">Minimal</button><button data-v="1">Full</button></div></div>

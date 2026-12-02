@@ -162,11 +162,11 @@ function furLook(m, cfg) {
 }
 
 // which part of the animal a bone belongs to (by its name), and how thick that part is as a share of the animal's height
-const B_SKIP = /pole|^ik|tgt|^ff|root|nub$|nub_/i, B_HEAD = /head|jaw|skull|snout|muzzle|ponytail/i, B_EAR = /ear/i, B_TAIL = /tail/i, B_NECK = /neck/i;
+const B_SKIP = /pole|^ik|tgt|^ff|root|nub$|nub_|_end/i, B_TRUNK = /proboscis|trunk/i, B_HEAD = /head|jaw|skull|snout|muzzle|ponytail/i, B_EAR = /ear/i, B_TAIL = /tail/i, B_NECK = /neck/i;
 const B_LEGTOP = /clavicle|shoulder|thigh|upperarm|backleg|hind_upper|front_upper/i, B_LEG = /leg|arm|hand|finger|calf|horselink|foot|toe|paw|pastern|lower|upper|hind|front|knee|elbow/i;
 function classify(bone, headBone) {
   const n = bone.name; if (B_SKIP.test(n)) return null;
-  if (B_EAR.test(n)) return [0.08, 1]; if (B_HEAD.test(n)) return [0.17, 1];
+  if (B_TRUNK.test(n)) return [0.09, 1]; if (B_EAR.test(n)) return [0.08, 1]; if (B_HEAD.test(n)) return [0.17, 1];
   if (headBone) for (let p = bone.parent; p; p = p.parent) if (p === headBone) return [0.09, 1];      // whiskers, lips ... anything hanging off the head
   if (B_TAIL.test(n)) return [0.1, 0]; if (B_NECK.test(n)) return [0.2, 0]; if (B_LEGTOP.test(n)) return [0.15, 0]; if (B_LEG.test(n)) return [0.1, 0];
   return [0.29, 0];                                                                                       // spine, chest, hips

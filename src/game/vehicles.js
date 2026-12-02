@@ -301,7 +301,7 @@ export class Vehicle {
     if (nContact === 0 && this.up.y > -0.3) {
       const lean = this.leanAngle, pitch = Math.asin(clamp(fwd.y, -1, 1)), vh = Math.hypot(v.x, v.z), kR = isBike ? 1.7 : 0.9;   // a rider keeps the bike straight in the air
       if (Math.abs(lean) < 1.3) { const I0 = c.inertia[0]; T.addScaledVector(fwd, clamp(I0 * (9 * kR * (0 - lean) - 6 * kR * w.dot(fwd)), -4000 * kR, 4000 * kR)); }
-      const flipIn = isBike && this.occupied ? (inp.thr > 0.05 ? -1 : inp.thr < -0.05 || inp.brake ? 1 : 0) : 0;
+      const flipIn = isBike && this.occupied ? (inp.stoppie ? -1 : inp.wheelie ? 1 : 0) : 0;      // flips are deliberate: Q back flip, X front flip. Holding the throttle no longer tips the bike over in the air
       if (flipIn) { const I2 = c.inertia[2]; T.addScaledVector(rgt, clamp(I2 * 9 * (flipIn * 6.5 - w.dot(rgt)), -9000, 9000)); }
       else if (Math.abs(pitch) < 1.1 && vh > 3) { const I2 = c.inertia[2], tp = clamp(Math.atan2(v.y, vh), -0.6, 0.6); T.addScaledVector(rgt, clamp(I2 * (6 * kR * (tp - pitch) - 4.5 * kR * w.dot(rgt)), -4000, 4000)); }
       T.addScaledVector(up, -w.dot(up) * c.inertia[1] * 1.6);                      // no free spinning either
@@ -318,6 +318,12 @@ export class Vehicle {
       this.refreshBasis(); const ln = this.leanAngle, LIM = 0.72;
       if (Math.abs(ln) > LIM) { _q.setFromAxisAngle(this.fwd, Math.sign(ln) * LIM - ln); q.premultiply(_q).normalize(); const rw = w.dot(this.fwd); if (rw * ln > 0) w.addScaledVector(this.fwd, -rw); }
       this.fallen = false;
+      // rider assist: on the ground the bike goes where it points. Sideways slip and spin are bled off, so it tracks cleanly across
+      // hills and rough ground; holding the handbrake on level ground switches this off, which is how you drift on purpose.
+      if (nContact > 0 && !(inp.hand && this.up.y > 0.95)) {
+        const rg = this.rgt, vl = v.dot(rg), kS = 1 - Math.exp(-h * (this.up.y > 0.95 ? 5 : 9)); v.addScaledVector(rg, -vl * kS);
+        const wy = w.dot(this.up), wMax = Math.min(2.4, 11 / Math.max(Math.abs(this.vf), 2.5)); if (Math.abs(wy) > wMax) w.addScaledVector(this.up, (Math.sign(wy) * wMax - wy) * (1 - Math.exp(-h * 14)));
+      }
     }
     this.grounded = nContact > 0;
     return nContact;
@@ -714,7 +720,7 @@ export function makeVehicles(scene, ctx) {
     out.current = v; v.occupied = true; v.sleep = false; v.idle = 0; player.seated = v; player.mode = 'walk'; player.vel.set(0, 0, 0); player.keys.clear();
     camFrom.copy(camera.position); enterT = 0; tgtS.copy(v.p); lookT = 5; player.yaw = -v.heading - Math.PI / 2 + 0.0; player.pitch = -0.17; v.lights = out.night > 0.35 || v.lights;
     if (v.driver) v.driver.visible = camMode === 0; if (v.rider) v.rider.visible = camMode === 0;
-    audio.engineStart(v.kind); toast(({ jeep: 'Jeep — W/S drive · A/D steer · Space handbrake · Shift boost · E exit', bike: 'Dirt bike — W/S · A/D · Q wheelie · X stoppie · Space brake · Shift boost · E exit', truck: 'Monster truck — W/S · A/D (4-wheel steer) · Space handbrake · Shift boost · E exit' })[v.kind]);
+    audio.engineStart(v.kind); toast(({ jeep: 'Jeep — W/S drive · A/D steer · Space handbrake · Shift boost · E exit', bike: 'Dirt bike — W/S · A/D · Q wheelie / back flip · X stoppie / front flip · Space brake · Shift boost · E exit', truck: 'Monster truck — W/S · A/D (4-wheel steer) · Space handbrake · Shift boost · E exit' })[v.kind]);
     if (hud.veh) hud.veh.classList.remove('hidden'); if (hud.prompt) hud.prompt.classList.add('hidden'); if (typeof document !== 'undefined') document.body.classList.add('driving');
   }
   function exitSpot(v) {

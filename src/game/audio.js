@@ -471,8 +471,10 @@ export class Audio {
   foot(pan = 0, k = 1) { if (!this.ready) return; if (this._play('foot', { gain: k, pan })) return; this._noise(this.pink, 0.14, 'lowpass', 300, 0.9, 0.24 * k, pan, 150); this._noise(this.white, 0.06, 'bandpass', 900, 1.2, 0.07 * k, pan); }
   breath(pan = 0, k = 1) { if (!this.ready) return; if (this._play('breath', { gain: k, pan })) return; this._noise(this.pink, 1.1, 'bandpass', 520, 1.1, 0.16 * k, pan, 880); this._noise(this.pink, 1.2, 'bandpass', 700, 1.1, 0.13 * k, pan, 380, 1.15); }
   /** Slow unsettling drone that swells with the dread level (0..1). Call every frame. */
+  /** tension: 0..1, a low drone under everything while predators are closing in (Medium and Horror modes) */
+  tension(level) { this._tension = level; }
   horror(level) {
-    if (!this.ready) return;
+    if (!this.ready) return; level = Math.max(level, this._tension || 0);
     const HF = this._fileLoop('horror');   // your own drone loop
     if (HF) { const tt = this.ctx.currentTime; HF.g.gain.setTargetAtTime(level * level * HF.vol, tt, 0.9); if (this._hr) this._hr.g.gain.setTargetAtTime(0, tt, 0.9); return; }
     if (!this._hr) {

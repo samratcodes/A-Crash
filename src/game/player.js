@@ -167,7 +167,7 @@ export class Player {
   _collideCreatures(p) {
     const LL = this.creatures; if (!LL) return;
     for (const L of LL) for (const a of L) {
-      if (a.dormant || !a.circ || (a.mesh && a.mesh.visible === false)) continue;
+      if (a.dead || a.dormant || !a.circ || (a.mesh && a.mesh.visible === false)) continue;   // a carcass never blocks the way (a dead tiger used to plug the cave tunnel)
       const far = Math.abs(p.x - a.x) + Math.abs(p.z - a.z); if (far > 16) continue;
       const sc = a.scale || 1, r0 = (a.radius || a.cfg.r * sc) * 0.9, hit = a.cfg.hit || [], cx = Math.cos(a.h), cz = Math.sin(a.h);
       let fr = 0, bk = 0; if (a.ext) { fr = a.ext.fr; bk = a.ext.bk; } else for (const h of hit) { if (h[0] > fr) fr = h[0]; if (h[0] < bk) bk = h[0]; }

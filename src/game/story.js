@@ -92,7 +92,7 @@ export function makeStory(game, ctx) {
   const cabinL = (lx, lz) => { const c = Math.cos(cab.yaw), s = Math.sin(cab.yaw); return { x: cab.x + lx * c - lz * s, z: cab.z + lx * s + lz * c }; };
   const cabinPos = (() => { const q = cabinL(-1.1, 1.3); return { x: q.x, z: q.z, y: cab.y + 0.36 + 1.15 }; })();
   const lightPos = (() => { const q = lh ? lh.at(3.35, lh.tEnd + 4.3, 0.12) : { x: P.lighthouse.x, z: P.lighthouse.z, y: groundH(P.lighthouse.x, P.lighthouse.z) + 30 }; return { x: q.x, y: q.y + 0.5, z: q.z }; })();
-  const cavePos = (() => { const q = cv ? cv.at(40.5, 0.4) : { x: P.cave.x, z: P.cave.z, y: groundH(P.cave.x, P.cave.z) }; return { x: q.x, y: q.y + 0.8, z: q.z }; })();
+  const cavePos = (() => { const q = cv ? cv.at(35.9, 0) : { x: P.cave.x, z: P.cave.z, y: groundH(P.cave.x, P.cave.z) }; return { x: q.x, y: q.y + 0.8, z: q.z }; })();
   // the dark jungle: planned together with the rest of the route (see world.js)
   // The site itself is a cleared glade, but the last shard must lie deep inside the forest: take the densest, flattest, tree-ringed pocket around the glade.
   const deepForest = (c0) => {

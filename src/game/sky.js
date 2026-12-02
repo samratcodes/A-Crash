@@ -203,10 +203,10 @@ export class Sky {
     const fog = this.scene.fog; fog.color.setRGB(hor[0], hor[1], hor[2]);
     const base = 0.00068 + w * 0.0011 + (1 - smoothstep(0.0, 0.25, e)) * 0.00012;
     this.fogBase = base;
-    fog.density = this.under ? 0.03 : base * (1 + 3 * cv) * (1 + 1.1 * dm) * (this.rdFog || 1);
+    fog.density = this.under ? 0.03 : base * (1 + 3 * cv) * (1 + 1.1 * dm) * (this.rdFog || 1) * (this.moodFog || 1);
     if (cv > 0) fog.color.lerp(new THREE.Color(0.02, 0.025, 0.035), cv * 0.95);
     // renderer exposure
-    this.renderer.toneMappingExposure = lerp(k.expo, k.expo * 1.0, w) * (1 + w * 0.0) * (1 - 0.1 * dm);
+    this.renderer.toneMappingExposure = lerp(k.expo, k.expo * 1.0, w) * (1 + w * 0.0) * (1 - 0.1 * dm) * (this.moodExpo || 1);
     // sky follows camera
     this.mesh.position.copy(camera.position);
     // shadow light follows player (texel snapped)
