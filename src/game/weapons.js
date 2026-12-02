@@ -460,11 +460,11 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
       // ---- viewmodel pose
       const show = active && !!S.cur && !scoped; holder.visible = show; api.visible = (active && !!S.cur) || (boomT > 0);
       if (shoveT > 0 || api._pose != null) { shoveT -= dt; const u = 1 - Math.max(0, shoveT) / 0.6, k = u < 0.28 ? u / 0.28 : 1 - (u - 0.28) / 0.72, e = api._pose != null ? api._pose : k * k * (3 - 2 * k);      // out fast, back slower (api._pose holds a pose for testing)
-        api.visible = true; holder.visible = show && u > 0.75;
-        if (body) { body.visible = true; hands.visible = false; poseArms(e); body.position.z = 0.16 - 0.1 * e; }
+        api.visible = true; holder.visible = false;
+        if (body) { body.visible = true; hands.visible = false; poseArms(e); body.position.set(0, -1.6, 0.16 - 0.1 * e); }
         else hands.visible = true;
         for (const arm of hands.children) { const sd = arm.userData.sd; arm.position.set(sd * (0.2 - 0.05 * e), -0.3 + 0.17 * e, -0.2 - 0.36 * e); arm.rotation.set(-0.35 + 0.5 * e, sd * -0.12 * e, sd * 0.15); }
-      } else { if (hands.visible) hands.visible = false; if (body && body.visible) body.visible = false; }
+      } else { if (hands.visible) hands.visible = false; if (body) { body.visible = show; if (show) poseHold(); } }
       if (!envDone && api.renderer) { try { pmrem = new THREE.PMREMGenerator(api.renderer); vm.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture; vm.environmentIntensity = 0.55; } catch (e) { /* no env: still lit */ } envDone = true; }
       if (active && S.cur) {
         const w = S.cur, m = models[w], U = m.userData, P = U.parts, cfg = WEAPONS[w], wk = Math.hypot(0, speed);
@@ -563,10 +563,22 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
     if (BB.Head) BB.Head.scale.setScalar(0.001);                                   // no head in front of the lens
     g.rotation.y = Math.PI; g.position.set(0, -1.6, 0.16); g.visible = false; vm.add(g); g.updateMatrixWorld(true);
     base = {}; for (const k of ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand', 'Spine2']) if (BB[k]) base[k] = BB[k].quaternion.clone();
+    g.traverse((n) => { if (/Finger/.test(n.name)) fingers.push({ n, q: n.quaternion.clone(), thumb: /Finger0/.test(n.name), left: /_L_/.test(n.name) }); });
     body = g;
   });
+  const fingers = [], _fq = new THREE.Quaternion(), _fa = new THREE.Vector3();
+  function curl(c) { const h = (typeof window !== 'undefined' && window.__hold) || HOLD, ax = h.fax || 'z'; _fa.set(ax === 'x' ? 1 : 0, ax === 'y' ? 1 : 0, ax === 'z' ? 1 : 0); for (const f of fingers) { f.n.quaternion.copy(f.q); if (c) f.n.quaternion.multiply(_fq.setFromAxisAngle(_fa, (f.thumb ? 0.35 : 1) * c * (h.fs || -1))); } }
+  // both hands on the weapon: right on the grip, left under the fore-end (angles tuned by eye against the rifle's place in view)
+  const HOLD = { fc: 0.9, ru: 0.62, ri: 0.62, rf: 1.25, rt: -0.2, lu: 1.02, li: 0.72, lf: 0.55, lt: 0.0, hx: 0.3, by: -1.56, bz: 0.2 };
+  function poseHold() {
+    const h = (typeof window !== 'undefined' && window.__hold) || HOLD; for (const k in base) BB[k].quaternion.copy(base[k]);
+    body.position.set(0, h.by, h.bz);
+    turn(BB.RightArm, 1, 0, 0, h.ru); turn(BB.RightArm, 0, 1, 0, h.ri); turn(BB.RightForeArm, 1, 0, 0, h.rf); turn(BB.RightForeArm, 0, 1, 0, h.rt); turn(BB.RightHand, 1, 0, 0, h.hx);
+    curl(h.fc == null ? 0.8 : h.fc);
+    turn(BB.LeftArm, 1, 0, 0, h.lu); turn(BB.LeftArm, 0, 1, 0, -h.li); turn(BB.LeftForeArm, 1, 0, 0, h.lf); turn(BB.LeftForeArm, 0, 1, 0, -h.lt); turn(BB.LeftHand, 1, 0, 0, h.hx);
+  }
   function poseArms(e) {
-    for (const k in base) BB[k].quaternion.copy(base[k]);
+    for (const k in base) BB[k].quaternion.copy(base[k]); curl(0);
     turn(BB.Spine2, 1, 0, 0, 0.18 * e);                                           // lean into it
     for (const [S, sd] of [['Left', -1], ['Right', 1]]) {
       turn(BB[S + 'Arm'], 1, 0, 0, 1.32 * e); turn(BB[S + 'Arm'], 0, 1, 0, sd * 0.2 * e);            // upper arm up and forward, a little inward

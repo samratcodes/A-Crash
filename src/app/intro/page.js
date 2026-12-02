@@ -9,7 +9,7 @@ export default function IntroView() {
     let st = null, dead = false;
     import('../../game/intro3d.js').then(async (m) => {
       if (dead || !ref.current) return; const q = new URLSearchParams(location.search);
-      await m.loadPeople(); st = m.makeIntro3D(); st.show(q.get('s') || 'airport', Number(q.get('l') || 0), ref.current); window.__intro = st;
+      await m.loadPeople(); st = m.makeIntro3D(); st.show(q.get('s') || 'airport', Number(q.get('l') || 0), ref.current); if (q.get('t') != null) st._freeze(Number(q.get('t'))); window.__intro = st;
     });
     return () => { dead = true; if (st) st.dispose(); };
   }, []);

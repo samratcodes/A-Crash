@@ -225,10 +225,10 @@ function airport() {
     scene, cam,
     update(t, line, lt, dt) {
       for (const p of plane.props) p.g.rotation.z += p.rate * dt * (line < 2 ? 0.55 : 1);
-      if (line === 0) { park(); const k = ease(lt / 9); cam.fov = 36; cam.position.set(lerp(22, 32, k), lerp(5.5, 4.2, k), lerp(58, 46, k)); look.set(78, 6, -6); }
-      else if (line === 1) { park(); const k = ease(lt / 9); cam.fov = 36; cam.position.set(lerp(40, 46, k), lerp(2.2, 3.0, k), lerp(34, 29, k)); look.set(76, 5.4, -4); }
+      if (line === 0) { park(); const k = ease(lt / 3.8); cam.fov = 36; cam.position.set(lerp(22, 32, k), lerp(5.5, 4.2, k), lerp(58, 46, k)); look.set(78, 6, -6); }
+      else if (line === 1) { park(); const k = ease(lt / 3.2); cam.fov = 36; cam.position.set(lerp(40, 46, k), lerp(2.2, 3.0, k), lerp(34, 29, k)); look.set(76, 5.4, -4); }
       else {                                                                                        // the take-off roll and rotation
-        const a = 5.2, tt = lt + 3.2, z = -640 + 0.5 * a * tt * tt, v = a * tt, up = Math.max(0, tt - 9.2);
+        const a = 5.2, tt = lt + 5.0, z = -640 + 0.5 * a * tt * tt, v = a * tt, up = Math.max(0, tt - 9.2);
         P.position.set(-190, GEAR_Y + up * up * 3.4, z); P.rotation.set(-Math.min(0.2, Math.max(0, tt - 8.4) * 0.16), 0, 0);
         cam.fov = 32; cam.position.set(-146, 2.2, -395); look.set(-190, P.position.y + 1, z + v * 0.2);
       }
@@ -390,7 +390,7 @@ function ocean(scene, glow, puff, stormy) {
   const dome = skyDome(stormy ? 0x1b2536 : SKY.top, stormy ? 0x5d6b7c : SKY.mid, stormy ? 0x8b97a2 : SKY.bot); scene.add(dome);
   // open sea: deep blue, glossy, two layers of ripples sliding over each other, the sky and the sun reflected in it
   const wn = waterNormals(), wn2 = wn.clone(); wn.repeat.set(110, 110); wn2.repeat.set(23, 23); wn2.needsUpdate = true;
-  const sea = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000, 1, 1), new THREE.MeshStandardMaterial({ color: stormy ? 0x16303c : 0x1a3a5c, roughness: 0.22, metalness: 0.2, normalMap: wn, normalScale: new THREE.Vector2(0.28, 0.28), envMapIntensity: 1.4 })); sea.rotation.x = -Math.PI / 2; scene.add(sea);
+  const sea = new THREE.Mesh(new THREE.PlaneGeometry(40000, 40000, 1, 1), new THREE.MeshStandardMaterial({ color: stormy ? 0x16303c : 0x1a3a5c, roughness: 0.22, metalness: 0.2, normalMap: wn, normalScale: new THREE.Vector2(0.1, 0.1), envMapIntensity: 1.2 })); sea.rotation.x = -Math.PI / 2; scene.add(sea);
   sea.onBeforeRender = (r, sc, cam) => { const tt = performance.now() / 1000, T = 40000 / 110; sea.position.x = cam.position.x; sea.position.z = cam.position.z; wn.offset.set(cam.position.x / T + tt * 0.02, -cam.position.z / T + tt * 0.013); };
   const isl = new THREE.Group(), rock = M(0x4a5148, 1), jungle = M(0x24512c, 1), sand = M(0xcbb98a, 1);
   const beach = new THREE.Mesh(new THREE.CylinderGeometry(1500, 1650, 14, 40), sand); beach.position.y = 2; isl.add(beach);
@@ -477,34 +477,39 @@ function dive() {
   const W = ocean(scene, glow, puff, false); W.isl.visible = false; clouds(scene, puff, 80, 0xffd9c8, 700, 2300, 20000, 2400, 0.75);
   const sun = new THREE.DirectionalLight(SKY.sun, 4.4); sun.position.set(-0.7, 0.3, -0.5); scene.add(sun); scene.add(new THREE.HemisphereLight(SKY.hemiSky, 0x5f5a68, 2.2));
   const plane = buildPlane({ healthy: true }); scene.add(plane.root); const P = plane.root;
-  const fire = sprite(glow, 0xff7a20, 9, 0, 0, 0, 0), fire2 = sprite(glow, 0xffd070, 4, 0, 0, 0, 0), flash = sprite(glow, 0xfff2c0, 60, 0, 0, 0, 0); scene.add(fire, fire2, flash);
+  const fire = sprite(glow, 0xff5a10, 9, 0, 0, 0, 0), fire2 = sprite(glow, 0xffc040, 4, 0, 0, 0, 0), flash = sprite(glow, 0xfff2c0, 60, 0, 0, 0, 0); scene.add(fire, fire2, flash);
   const trail = []; for (let i = 0; i < 60; i++) { const s = sprite(puff, 0x1c1b1a, 6, 0, -999, 0, 0, false); scene.add(s); trail.push({ s, age: 99 }); }
-  // a flock of large birds crossing the flight path
-  const birds = []; { const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.5, -1.1, 0.12, -0.2, 0, 0, -0.3, 0, 0, 0.5, 1.1, 0.12, -0.2, 0, 0, -0.3], 3)); bg.computeVertexNormals(); const bm = M(0x2a2622, 1, 0, { side: THREE.DoubleSide }); for (let k = 0; k < 14; k++) { const m = new THREE.Mesh(bg, bm); const bs = 0.4 + R() * 0.2; m.userData.s = bs; scene.add(m); birds.push({ m, o: new THREE.Vector3((R() - 0.5) * 9 + (k % 5) * 1.2, (R() - 0.5) * 4 + Math.abs(k % 5 - 2) * 0.8, k * 3.2 + R() * 2), ph: R() * 6 }); } }
+  // a skein of geese crossing the flight path: body, neck, two wings that beat, flying their own course at their own speed
+  const TH = 3.0, VB = new THREE.Vector3(0.9, 0.04, 0.34).normalize().multiplyScalar(19), EH = new THREE.Vector3(Math.sin(0.3 * TH) * 6 + 6, 1897.8, 400 + TH * 105 + 3.2);
+  const birds = []; { const bm = M(0x4a4038, 0.9), wm = M(0x2c2622, 0.9, 0, { side: THREE.DoubleSide }), white = M(0xd8d4cc, 0.9);
+    const bodyG = new THREE.SphereGeometry(0.16, 10, 8).scale(1, 0.9, 2.6), neckG = new THREE.CylinderGeometry(0.035, 0.05, 0.42, 6).rotateX(Math.PI / 2 - 0.25).translate(0, 0.06, 0.55), headG = new THREE.SphereGeometry(0.06, 8, 6).scale(1, 1, 1.5).translate(0, 0.12, 0.78), tailG = new THREE.ConeGeometry(0.1, 0.3, 6).rotateX(-Math.PI / 2).translate(0, 0, -0.5);
+    const wingG = new THREE.BufferGeometry(); wingG.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.22, 0.75, 0, 0.12, 0.7, 0, -0.14, 0, 0, 0.22, 0.7, 0, -0.14, 0, 0, -0.2, 0.75, 0, 0.12, 1.5, 0, -0.1, 0.7, 0, -0.14], 3)); wingG.computeVertexNormals();
+    const fwd = VB.clone().normalize(), side = new THREE.Vector3(fwd.z, 0, -fwd.x);
+    for (let k = 0; k < 11; k++) { const g = new THREE.Group(); g.add(new THREE.Mesh(bodyG, bm), new THREE.Mesh(neckG, bm), new THREE.Mesh(headG, M(0x1c1a18, 0.8)), new THREE.Mesh(tailG, white)); const wl = new THREE.Mesh(wingG, wm), wr = new THREE.Mesh(wingG, wm); wr.scale.x = -1; g.add(wl, wr);
+      const row = Math.ceil(k / 2), sd = k % 2 ? 1 : -1, off = fwd.clone().multiplyScalar(-row * 2.4).addScaledVector(side, sd * row * 1.9); off.y = (k % 3 - 1) * 0.5 - (k ? 0.2 : 0);
+      g.rotation.y = Math.atan2(fwd.x, fwd.z); g.scale.setScalar(1.25); scene.add(g); birds.push({ g, wl, wr, off, ph: R() * 6, eaten: k < 3 }); } }
   const deb = []; for (let k = 0; k < 10; k++) { const d = box(0.3 + R() * 0.5, 0.05, 0.2 + R() * 0.4, M(0x8a8f96, 0.5, 0.6)); d.visible = false; scene.add(d); deb.push({ d, v: new THREE.Vector3() }); }
-  let ti = 0, acc = 0, y = 1900, t1 = -1, hit = false; const look = new THREE.Vector3(), e = new THREE.Vector3(), off = new THREE.Vector3(), q0 = new THREE.Vector3();
+  let ti = 0, acc = 0, y = 1900, hit = false, fan = 1; const look = new THREE.Vector3(), e = new THREE.Vector3(), off = new THREE.Vector3(), q0 = new THREE.Vector3();
   return {
     scene, cam,
     update(t, line, lt, dt) {
-      if (line === 0) { t1 = -1; y = 1900; hit = false; for (const q of trail) q.age = 99; for (const q of deb) q.d.visible = false; } else if (t1 < 0) t1 = t - lt;
-      const td = t1 < 0 ? 0 : t - t1, v = 105, pitch = td <= 0 ? 0 : lerp(0.02, 0.4, ease(sat(td / 10))), roll = td <= 0 ? Math.sin(t * 0.5) * 0.02 : lerp(0, 0.3, ease(sat(td / 7))) + Math.sin(t * 1.1) * 0.06;
+      if (t < 0.1) { y = 1900; hit = false; fan = 1; for (const q of trail) q.age = 99; for (const q of deb) q.d.visible = false; }
+      const td = Math.max(0, t - TH), v = 105, pitch = td <= 0 ? 0 : lerp(0.02, 0.42, ease(sat(td / 7))), roll = td <= 0 ? Math.sin(t * 0.5) * 0.02 : lerp(0, 0.34, ease(sat(td / 5))) + Math.sin(t * 1.1) * 0.06;
       y = Math.max(160, y - v * Math.sin(pitch) * dt); const z = 400 + t * v;
-      for (const p of plane.props) p.g.rotation.z += p.rate * dt * (hit && p === plane.props[1] ? 0.15 : 1);
+      if (hit) fan = Math.max(0, fan - dt * 2.4);                                                              // the fan of the struck engine winds down and stops
+      plane.props.forEach((p, i) => { p.g.rotation.z += p.rate * dt * (i === 1 ? fan : 1); });
       P.position.set(Math.sin(t * 0.3) * 6, y, z); P.rotation.set(pitch, hit ? Math.sin(t * 0.7) * 0.05 : 0, roll + (hit ? Math.sin(t * 19) * 0.006 : 0), 'YXZ'); P.updateMatrixWorld();
       e.set(6, -2.2, 2.2).applyMatrix4(P.matrixWorld);                                                         // the engine under the port wing
-      // the flock: ahead of that engine, closing fast until the first line ends
-      const gap = line === 0 ? Math.max(0, 4.4 - lt) * 150 : -40 - td * 150;      // the flock comes straight in at closing speed and is gone: no hanging in front of the aircraft
-      for (const b of birds) { b.m.visible = line === 0 || td < 0.5; b.m.position.set(e.x + b.o.x * (0.2 + gap / 160) + gap * 0.05, e.y + b.o.y * (0.2 + gap / 160) + 0.3 + gap * 0.012, e.z + 4 + gap + b.o.z * 0.6); b.m.rotation.set(0, Math.PI, Math.sin(t * 9 + b.ph) * 0.5); b.m.scale.set(b.m.userData.s, b.m.userData.s * (1 + Math.sin(t * 18 + b.ph) * 1.6), b.m.userData.s); }
-      if (line >= 1 && !hit) { hit = true; for (const q of deb) { q.d.visible = true; q.d.position.copy(e); q.v.set((R() - 0.5) * 30, R() * 14, v * 0.7 - R() * 50); } }
-      const fl = 0.8 + 0.4 * Math.sin(t * 31) * Math.sin(t * 17), burn = hit ? Math.min(1, td / 0.25) : 0;
-      fire.position.copy(e); fire2.position.copy(e); flash.position.copy(e); fire.material.opacity = burn; fire2.material.opacity = burn; fire.scale.setScalar((9 + Math.min(8, td)) * fl); fire2.scale.setScalar(4.5 * fl); flash.material.opacity = hit ? Math.max(0, 1 - td / 0.55) : 0;
-      if (hit) { acc += dt; if (acc > 0.04) { acc = 0; const q = trail[ti++ % trail.length]; q.age = 0; q.s.position.copy(e); } }
-      for (const q of trail) { q.age += dt; const k = q.age / 2.8; q.s.material.opacity = k < 1 ? 0.8 * (1 - k) : 0; q.s.scale.setScalar(5 + q.age * 18); q.s.position.y += dt * 3; }
+      for (const b of birds) { b.g.visible = !(b.eaten && t >= TH); b.g.position.copy(EH).addScaledVector(VB, t - TH).add(b.off); const f = Math.sin(t * 15 + b.ph) * 0.75; b.wl.rotation.z = f; b.wr.rotation.z = -f; b.g.position.y += Math.sin(t * 15 + b.ph + 1.5) * 0.05; }
+      if (t >= TH && !hit) { hit = true; plane.eng[1].g.traverse((n) => { if (n.isMesh && n.material.color) { n.material = n.material.clone(); n.material.color.multiplyScalar(0.16); n.material.roughness = 1; n.material.metalness = 0; n.material.envMapIntensity = 0; } }); for (const q of deb) { q.d.visible = true; q.d.position.copy(e); q.v.set((R() - 0.5) * 30, R() * 14, v * 0.7 - R() * 50); } }
+      const fl = 0.8 + 0.4 * Math.sin(t * 31) * Math.sin(t * 17), burn = hit ? Math.min(1, td / 0.2) : 0;
+      fire.position.copy(e); fire2.position.copy(e); flash.position.copy(e); fire.material.opacity = burn; fire2.material.opacity = burn; fire.scale.setScalar((6 + Math.min(5, td * 2)) * fl); fire2.scale.setScalar(3.4 * fl); flash.material.opacity = hit ? Math.max(0, 1 - td / 0.5) : 0; flash.scale.setScalar(60 + td * 120);
+      if (hit) { acc += dt; if (acc > 0.03) { acc = 0; const q = trail[ti++ % trail.length]; q.age = 0; q.s.position.copy(e); } }
+      for (const q of trail) { q.age += dt; const k = q.age / 2.4; q.s.material.opacity = k < 1 ? 0.8 * (1 - k) : 0; q.s.scale.setScalar(5 + q.age * 18); q.s.position.y += dt * 3; }
       for (const q of deb) if (q.d.visible) { q.v.y -= 9.8 * dt; q.d.position.addScaledVector(q.v, dt); q.d.rotation.x += dt * 7; q.d.rotation.z += dt * 5; }
-      const sh = hit ? Math.sin(t * 23) * 0.14 : 0;
-      if (line === 0) { const k = ease(lt / 4.4); off.set(lerp(30, 19, k), lerp(3, -1.5, k), lerp(42, 30, k)); cam.fov = 36; look.copy(P.position).add(q0.set(4, -1.2, 2)); }           // cruise: wing and engine, the flock coming on
-      else if (line === 1) { off.set(15 + lt * 1.2, -3 + lt * 0.3, 24 - lt * 2.5); cam.fov = 40; look.copy(e); }                                                                    // the strike, the fire
-      else { off.set(-26 - lt * 2, 10 + lt * 1.5, -58 - lt * 5); cam.fov = 46; look.copy(P.position); look.y -= 4; }                                                               // going down toward the island
+      const sh = hit ? Math.sin(t * 23) * 0.16 * Math.max(0.35, 1 - td / 2) + (td < 0.5 ? Math.sin(t * 90) * 0.5 * (1 - td / 0.5) : 0) : 0;
+      if (t < TH + 0.55) { off.set(12.5 - t * 0.5, -3.3, -10.5 + t * 0.6); cam.fov = 48; look.copy(P.position).add(q0.set(4.6, -1.9, 60)); }               // over the wing, behind the engine, looking where it is going: the geese come out of the haze
+      else { const u = t - TH - 0.55; off.set(17 + u * 1.6, -2.5 + u * 0.5, 26 - u * 3.2); cam.fov = 40; look.copy(e); }           // outside: the engine burning, the aircraft rolling away
       cam.position.copy(P.position).add(off); cam.position.y += sh; cam.updateProjectionMatrix(); cam.lookAt(look); W.dome.position.copy(cam.position);
     },
   };
@@ -514,10 +519,11 @@ const BUILD = { gate, airport, cabin, cockpit, dive, after, cast };
 
 export function makeIntro3D() {
   let renderer = null, canvas = null, host = null, cur = null, key = null, line = 0, t0 = 0, l0 = 0, last = 0, raf = 0, failed = false; const cache = {};
+  let frozen = null;
   const size = () => { if (!renderer || !host) return; const w = host.clientWidth || 1280, h = host.clientHeight || 560; renderer.setSize(w, h, false); if (cur) { cur.cam.aspect = w / h; cur.cam.updateProjectionMatrix(); } };
   const tick = (now) => {
     raf = requestAnimationFrame(tick); if (!cur) return; const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    cur.update((now - t0) / 1000, line, (now - l0) / 1000, dt); renderer.render(cur.scene, cur.cam);
+    if (frozen != null) cur.update(frozen, line, frozen, 0.016); else cur.update((now - t0) / 1000, line, (now - l0) / 1000, dt); renderer.render(cur.scene, cur.cam);
   };
   return {
     has: (k) => !failed && !!BUILD[k],
@@ -533,9 +539,23 @@ export function makeIntro3D() {
         return true;
       } catch (e) { console.warn('intro3d', e); failed = true; return false; }
     },
+    /** build the scenes, compile their shaders and draw each once off screen, so nothing hitches when the film runs */
+    prepare(keys) {
+      return new Promise((res) => {
+        try {
+          if (failed) return res();
+          if (!renderer) { canvas = document.createElement('canvas'); canvas.style.cssText = 'width:100%;height:100%;display:block'; renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.outputColorSpace = THREE.SRGBColorSpace; window.addEventListener('resize', size); renderer.setSize(640, 280, false); }
+          RND = renderer; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
+          const todo = keys.filter((k) => BUILD[k] && !cache[k]); let i = 0;
+          const step = () => { if (i >= todo.length) return res(); const k = todo[i++]; try { seed = 7 + k.length * 131; const sc = cache[k] = BUILD[k](); sc.update(0, 0, 0, 0.016); renderer.compile(sc.scene, sc.cam); if (!cur) renderer.render(sc.scene, sc.cam); } catch (e) { console.warn('intro3d prepare', k, e); } setTimeout(step, 30); };
+          step();
+        } catch (e) { res(); }
+      });
+    },
     hide() { if (raf) cancelAnimationFrame(raf); raf = 0; cur = null; key = null; if (canvas && canvas.parentNode) canvas.remove(); host = null; },
     dispose() { this.hide(); window.removeEventListener('resize', size); if (renderer) { renderer.dispose(); renderer = null; } },
     _state: () => ({ key, line }),
+    _freeze(t) { frozen = t; },
   };
 }
 
