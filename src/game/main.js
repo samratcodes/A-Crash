@@ -618,7 +618,7 @@ async function boot() {
       if (game.dead) { health.deadT += dt; if (health.deadT > 3.6) respawn(); }
     }
     $('rainfx').style.opacity = indoors ? 0 : clamp((wth - 0.5) * 1.4, 0, 0.6);
-    rainFx.update(dt, camera, indoors || dimension.dim ? 0 : clamp((wth - 0.3) / 0.5, 0, 1), envV.night || 0); player.night = dimension.dim ? 0 : (envV.night || 0);
+    rainFx.update(dt, camera, indoors || dimension.dim || game.cine ? 0 : clamp((wth - 0.3) / 0.5, 0, 1), envV.night || 0); player.night = dimension.dim ? 0 : (envV.night || 0);
     if (state === 'playing') {
       const i = Math.round((pos.x + HALF) / CELL), j = Math.round((pos.z + HALF) / CELL);
       const forest = world.ctrl[(clamp(j, 0, W - 1) * W + clamp(i, 0, W - 1)) * 4] / 255;
