@@ -672,7 +672,7 @@ export function makeStory(game, ctx) {
       // a fresh story opens at the airport, then the airliner comes down (Space / Esc skip)
       const crash = () => { if (game.crash && planeE && !game.noCine) game.crash.play({ site: planeE, startLoc, onDone: afterCrash }); else afterCrash(); };
       if (audio.holdMusic) audio.holdMusic(true);
-      if (game.cuts && !game.noCine) game.cuts.play('intro', { onDone: crash }); else crash();
+      if (game.cuts && !game.noCine) game.cuts.play('intro', { onDone: crash, before: () => { if (game.crash && game.crash.prewarm && planeE) game.crash.prewarm(planeE); } }); else crash();
     } else {
       chapterCard(st.stage, 900);
     }

@@ -96,12 +96,6 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     sky.setHours(17.5); sky.setWeather(0.45); sky.wxT = 200;
     player.cine = true; game.cine = true; if (player.keys) player.keys.clear();
     const fade = $('fade'); if (fade) { fade.classList.add('on'); setTimeout(() => fade.classList.remove('on'), 120); }
-    // Draw everything this film will show once now, behind the fade: the wreck with its seats and bodies, the debris metals.
-    // Otherwise the graphics card builds them at the moment of the explosion and the picture stops for a second.
-    try { if (game.renderer) { const p0 = camera.position.clone(), q0 = camera.quaternion.clone(); const warm = dbMats.map((m, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); b.position.set(C.x + i * 2, gC + 3, C.z); scene.add(b); return b; });
-      if (wreck) wreck.visible = true; camera.position.set(C.x + 34, gC + 14, C.z + 34); camera.lookAt(C.x, gC + 2, C.z); camera.updateMatrixWorld(); game.renderer.render(scene, camera);
-      camera.position.set(C.x + 3, gC + 4, C.z + 1); camera.lookAt(C.x - 6, gC + 3.4, C.z); camera.updateMatrixWorld(); game.renderer.render(scene, camera);
-      if (wreck) wreck.visible = false; for (const b of warm) { scene.remove(b); b.geometry.dispose(); } camera.position.copy(p0); camera.quaternion.copy(q0); camera.updateMatrixWorld(); } } catch (e) { /* warm-up only */ }
     S = { t: 0, plane, smoke, fire, debris, tailOff: null, shake: 0, exploded: false, small: false, cut: false, look: new V3(), nextRoar: 0, nextScr: 0, spt: 0, sputT: [3.2, 5.6, 7.3, 9.1], hint, fading: false, wreck, lightFire, lightBoom, done: false, onDone, dbMats, C, D, N, camA, camB, startLoc, flash: 0, finished: false };
     const skip = (e) => { if (e.type === 'keydown' && e.code !== 'Space' && e.code !== 'Enter') return; if (e.type === 'keydown') e.preventDefault(); finish(); };
     S.skip = skip; window.addEventListener('keydown', skip, true); window.addEventListener('mousedown', skip, true);
@@ -281,6 +275,18 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     if (od) od();
     setTimeout(() => { const ff = $('fade'); ff && ff.classList.remove('on'); }, 250);
   }
+  /** Draw everything the film will show once, ahead of time (called while the loading screen is up): the aircraft, the wreck with
+   *  its seats and bodies, the debris metals, the ground along the approach. The graphics card then has it all when the film runs. */
+  out.prewarm = (site) => {
+    try {
+      if (!game.renderer || !site) return; const yaw = (site.yaw || 0) + yawFix, D = new V3(Math.cos(yaw), 0, Math.sin(yaw)), C = new V3(site.x, groundH(site.x, site.z), site.z);
+      const p0 = camera.position.clone(), q0 = camera.quaternion.clone(), plane = buildPlane(); plane.root.position.set(C.x, C.y + 6, C.z); scene.add(plane.root);
+      const mats = [new THREE.MeshStandardMaterial({ color: 0xc9ced2, roughness: 0.55, metalness: 0.4 }), new THREE.MeshStandardMaterial({ color: 0x1b1d1f, roughness: 0.9 })], boxes = mats.map((m, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); b.position.set(C.x + i * 2, C.y + 3, C.z); scene.add(b); return b; });
+      const wreck = (site.id && scene.getObjectByName(site.id)) || scene.getObjectByName('plane'), wv = wreck ? wreck.visible : false; if (wreck) wreck.visible = true;
+      for (const [k, h, up] of [[-400, 170, 5], [-120, 60, 4], [-36, 34, 2], [0, 34, 12], [0, 4, 3]]) { camera.position.set(C.x + D.x * k - D.z * h, groundH(C.x + D.x * k - D.z * h, C.z + D.z * k + D.x * h) + up, C.z + D.z * k + D.x * h); camera.lookAt(C.x, C.y + 3, C.z); camera.updateMatrixWorld(); game.renderer.render(scene, camera); }
+      if (wreck) wreck.visible = wv; scene.remove(plane.root); for (const b of boxes) { scene.remove(b); b.geometry.dispose(); } camera.position.copy(p0); camera.quaternion.copy(q0); camera.updateMatrixWorld();
+    } catch (e) { /* warm-up only */ }
+  };
   out.skip = finish; out.time = () => (S ? S.t : -1);
   return out;
 }

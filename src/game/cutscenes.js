@@ -45,7 +45,7 @@ export function makeCutscenes(game) {
   const C = {
     active: false,
     /** play CUTS[id] (once per save unless again = true); resolves when it ends or is skipped */
-    play(id, { again = false, onDone } = {}) {
+    play(id, { again = false, onDone, before } = {}) {
       const scenes = CUTS[id] && CUTS[id].length ? CUTS[id] : null; seen = seen || (game.story && game.story.st ? (game.story.st.cuts || (game.story.st.cuts = {})) : {});
       if (!scenes || !el || (!again && seen[id]) || C.active) { if (onDone) onDone(); return false; }
       seen[id] = 1; if (game.story && game.story.save) game.story.save();
@@ -69,7 +69,7 @@ export function makeCutscenes(game) {
       window.addEventListener('keydown', key, true); el.addEventListener('click', next);
       run = { end };
       // scenes with 3D art wait (briefly) for the character models
-      if (scenes.some((q) => q.art)) { txt.textContent = ''; who.textContent = ''; el.classList.add('wait'); game.filmOn = true; txt.textContent = 'Loading…'; Promise.race([warmUp(), new Promise((r) => setTimeout(r, 20000))]).then(() => { next(); setTimeout(() => el.classList.remove('wait'), 400); }); } else next();      // black, not the island, while the models arrive
+      if (scenes.some((q) => q.art)) { txt.textContent = ''; who.textContent = ''; el.classList.add('wait'); game.filmOn = true; txt.textContent = 'Loading…'; Promise.race([warmUp(), new Promise((r) => setTimeout(r, 20000))]).then(() => new Promise((r) => setTimeout(() => { try { if (before) before(); } catch (e) { /* optional */ } r(); }, 60))).then(() => { next(); setTimeout(() => el.classList.remove('wait'), 400); }); } else next();      // black, not the island, while the models arrive
       return true;
     },
     stop() { if (run) run.end(); },
