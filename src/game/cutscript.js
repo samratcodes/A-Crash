@@ -11,14 +11,12 @@ export const CAST = {
   gpws: { name: 'Cockpit warning', col: '#ff6a5a', voice: 'am_adam', speed: 1.15, robot: true },
   voss: { name: 'Dr. Elara Voss · recording', col: '#c9a8ff', voice: 'bf_isabella', speed: 0.95, radio: true },
 };
-const L = (who, text, ms) => ({ who, text, ms });
+const L = (who, text, ms, amb) => ({ who, text, ms, amb });
 export const CUTS = {
   // about 45 seconds: the gate, seat 14A, the cockpit, the dive
   intro: [
     { art: 'airport', amb: 'amb_airport', lines: [L('cap', 'Port Calder International · 06:10', 6000), L('cap', 'Meridian Air 209 · 47 on board', 5000), L('cap', '', 7500)] },
-    { art: 'cabin', amb: 'amb_cabin', lines: [L('cap', 'Two hours out', 6000), L('cap', '', 5000)] },
-    { art: 'cockpit', amb: 'amb_cabin', lines: [L('cap', 'Autopilot on', 5500), L('cap', 'Nobody is flying flight 209', 5000), L('gpws', 'Terrain. Terrain. Pull up.'), L('gpws', 'Pull up. Pull up.')] },
-    { art: 'dive', amb: 'amb_dive', lines: [L('cap', '', 5000), L('cap', '', 4500), L('cap', '', 6500)] },
+    { art: 'dive', amb: 'amb_cabin', lines: [L('cap', 'Two hours out', 6200), L('cap', '', 6500, 'amb_dive'), L('cap', '', 7000, 'amb_dive')] },
   ],
   after: [{ art: 'after', amb: 'aftermath', lines: [L('cap', 'Verdant Isle · eleven minutes later', 7000), L('nar', 'Forty-seven people boarded flight two-zero-nine.'), L('nar', 'One of them was thrown clear.')] }],
   wake: [],

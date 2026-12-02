@@ -3,6 +3,7 @@
 import * as THREE from 'three';
 import { buildPlane } from './plane_model.js';
 import { makeSeats } from './seat.js';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 
@@ -66,6 +67,29 @@ const M = (c, r = 0.9, m = 0, o = {}) => new THREE.MeshStandardMaterial({ color:
 const box = (w, h, d, mat, x = 0, y = 0, z = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); b.position.set(x, y, z); return b; };
 const glowTex = () => tex(128, 128, (g) => { const r = g.createRadialGradient(64, 64, 0, 64, 64, 64); r.addColorStop(0, 'rgba(255,255,255,1)'); r.addColorStop(0.25, 'rgba(255,255,255,.55)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); });
 const puffTex = () => tex(128, 128, (g) => { for (let i = 0; i < 14; i++) { const x = 44 + R() * 40, y = 48 + R() * 32, r0 = 14 + R() * 20, r = g.createRadialGradient(x, y, 0, x, y, r0); r.addColorStop(0, 'rgba(255,255,255,.5)'); r.addColorStop(1, 'rgba(255,255,255,0)'); g.fillStyle = r; g.fillRect(0, 0, 128, 128); } });
+let RND = null; const ENVS = {};
+/** reflections of the sky on paint and glass: an environment map made from the same sky dome the scene shows */
+function skyEnv(top, mid, bot) { const k = [top, mid, bot].join(); if (!RND) return null; if (!ENVS[k]) { const sc = new THREE.Scene(); sc.add(skyDome(top, mid, bot)); const g = new THREE.Mesh(new THREE.CircleGeometry(5900, 24), new THREE.MeshBasicMaterial({ color: 0x6f716c })); g.rotation.x = -Math.PI / 2; g.position.y = -30; sc.add(g); const pm = new THREE.PMREMGenerator(RND); ENVS[k] = pm.fromScene(sc, 0, 10, 12000).texture; pm.dispose(); } return ENVS[k]; }
+const shade = (o, cast = true, recv = true) => { o.traverse((n) => { if (n.isMesh) { n.castShadow = cast; n.receiveShadow = recv; } }); return o; };
+const rbox = (w, h, d, r, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(new RoundedBoxGeometry(w, h, d, 3, r), mat); m.position.set(x, y, z); return m; };
+function wheel(r, w, x, y, z) { const g = new THREE.Group(); const t = new THREE.Mesh(new THREE.CylinderGeometry(r, r, w, 16), M(0x121212, 0.95)); t.rotation.x = Math.PI / 2; const hub = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.5, r * 0.5, w * 1.05, 10), M(0xb9bcc0, 0.4, 0.7)); hub.rotation.x = Math.PI / 2; g.add(t, hub); g.position.set(x, y, z); return g; }
+/** a suitcase lying or standing: shell with ribs, handle, wheels */
+function suitcase(c, w = 0.5, h = 0.72, d = 0.28) { const g = new THREE.Group(), m = M(c, 0.55, 0.15); g.add(rbox(w, h, d, 0.05, m, 0, h / 2, 0)); for (const k of [-0.25, 0, 0.25]) g.add(box(w * 1.01, 0.012, d * 1.02, M(0x111111, 0.6), 0, h / 2 + k * h, 0)); g.add(box(0.2, 0.03, 0.03, M(0x1a1a1a, 0.5), 0, h + 0.03, 0), box(0.02, 0.05, 0.02, M(0x1a1a1a, 0.5), -0.09, h + 0.01, 0), box(0.02, 0.05, 0.02, M(0x1a1a1a, 0.5), 0.09, h + 0.01, 0)); return g; }
+const BAGS = [0x7a1f1f, 0x1f2f4f, 0x252525, 0x3f5f3a, 0x6a4a2a, 0x555b66, 0xb08a2a, 0x2a4f5f];
+/** an airport baggage cart: bed on four wheels, end rails, canopy, bags stacked on it */
+function bagCart() {
+  const g = new THREE.Group(), fr = M(0x8f959c, 0.5, 0.5);
+  g.add(box(2.6, 0.08, 1.5, fr, 0, 0.55, 0), box(0.06, 1.25, 1.5, fr, -1.28, 1.2, 0), box(0.06, 1.25, 1.5, fr, 1.28, 1.2, 0), box(2.7, 0.05, 1.6, M(0x2b4f86, 0.7), 0, 1.85, 0), box(0.5, 0.05, 0.05, fr, -1.55, 0.5, 0));
+  for (const [x, z] of [[-0.95, -0.7], [-0.95, 0.7], [0.95, -0.7], [0.95, 0.7]]) g.add(wheel(0.2, 0.12, x, 0.2, z));
+  let i = 0; for (let lay = 0; lay < 3; lay++) for (let x = -0.9; x <= 0.9; x += 0.62) for (const z of [-0.36, 0.36]) { if (lay === 2 && R() < 0.5) continue; const b = suitcase(BAGS[(i++ * 3 + (R() * 3 | 0)) % BAGS.length], 0.52 + R() * 0.1, 0.66 + R() * 0.1, 0.26); b.rotation.set(Math.PI / 2, 0, (R() - 0.5) * 0.25); b.position.set(x + (R() - 0.5) * 0.06, 0.74 + lay * 0.28, z + 0.33); g.add(b); }
+  return g;
+}
+function tug() {
+  const g = new THREE.Group(), y = M(0xf0b81e, 0.5, 0.2);
+  g.add(rbox(2.6, 0.7, 1.5, 0.12, y, 0, 0.7, 0), rbox(1.0, 0.75, 1.4, 0.1, y, -0.6, 1.4, 0), box(0.9, 0.5, 1.42, M(0x10161c, 0.1, 0.8), -0.6, 1.45, 0), box(1.1, 0.06, 1.5, M(0x222222, 0.6), -0.6, 1.8, 0), box(0.3, 0.3, 1.2, M(0x222222, 0.8), 1.35, 0.55, 0));
+  for (const [x, z] of [[-0.8, -0.75], [-0.8, 0.75], [0.8, -0.75], [0.8, 0.75]]) g.add(wheel(0.32, 0.22, x, 0.32, z));
+  g.add(sprite(glowTex(), 0xffa020, 0.7, -0.6, 1.95, 0, 0.9)); return g;
+}
 function skyDome(top, mid, bot) {
   return new THREE.Mesh(new THREE.SphereGeometry(6000, 24, 14), new THREE.ShaderMaterial({ side: THREE.BackSide, depthWrite: false, fog: false, uniforms: { a: { value: new THREE.Color(top) }, b: { value: new THREE.Color(mid) }, c: { value: new THREE.Color(bot) } },
     vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }',
@@ -89,20 +113,31 @@ function airport() {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 2, 0.5, 9000), glow = glowTex();
   scene.fog = new THREE.FogExp2(0xcfdcea, 0.00034);
   const dome = skyDome(0x2f6fc4, 0x9cc4ea, 0xf4e6cf); scene.add(dome); clouds(scene, puffTex(), 46, 0xffffff, 900, 1700, 9000, 1500, 0.75);
-  const sunDir = new THREE.Vector3(-0.72, 0.13, -0.68).normalize();
-  const sun = new THREE.DirectionalLight(0xfff0d8, 5.2); sun.position.copy(sunDir).multiplyScalar(100); scene.add(sun);
-  scene.add(new THREE.HemisphereLight(0xcfe0f6, 0x7d7a72, 3.0));
+  const sunDir = new THREE.Vector3(-0.66, 0.34, -0.66).normalize(); scene.environment = skyEnv(0x2f6fc4, 0x9cc4ea, 0xf4e6cf); scene.environmentIntensity = 0.55;
+  const sun = new THREE.DirectionalLight(0xfff0d8, 4.6); sun.position.copy(sunDir).multiplyScalar(100); scene.add(sun, sun.target); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); { const c = sun.shadow.camera; c.left = -70; c.right = 70; c.top = 70; c.bottom = -70; c.near = 10; c.far = 600; sun.shadow.bias = -0.0006; sun.shadow.normalBias = 0.05; }
+  scene.add(new THREE.HemisphereLight(0xcfe0f6, 0x7d7a72, 2.2));
   const fill = new THREE.DirectionalLight(0xffd9b8, 1.6); fill.position.set(0.5, 0.5, 0.8); scene.add(fill);      // dawn sky bouncing back onto the near side
   scene.add(sprite(glow, 0xfff6e0, 700, sunDir.x * 5000, sunDir.y * 5000, sunDir.z * 5000, 1), sprite(glow, 0xffe2b8, 2600, sunDir.x * 5000, sunDir.y * 5000 - 60, sunDir.z * 5000, 0.35));
   // ground, apron, runway
   const grass = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), M(0x5f7a45, 1)); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.05; scene.add(grass);
   const asph = tex(256, 256, (g, w, h) => { g.fillStyle = '#5a5d62'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},${0.03 + R() * 0.05})`; g.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); } g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1.5; g.strokeRect(0, 0, w, h); }, [40, 30]);
-  const apron = new THREE.Mesh(new THREE.PlaneGeometry(520, 380), M(0xffffff, 0.92, 0, { map: asph })); apron.rotation.x = -Math.PI / 2; apron.position.set(40, 0, 0); scene.add(apron);
-  const rw = tex(128, 1024, (g, w, h) => { g.fillStyle = '#3c3f44'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2200; i++) { g.fillStyle = `rgba(255,255,255,${0.02 + R() * 0.04})`; g.fillRect(R() * w, R() * h, 2, 2 + R() * 5); } g.fillStyle = '#e9e6dc'; g.fillRect(5, 0, 3, h); g.fillRect(w - 8, 0, 3, h); for (let y = 40; y < h; y += 256) g.fillRect(w / 2 - 2, y, 4, 128); g.fillStyle = 'rgba(10,10,10,.35)'; g.fillRect(w / 2 - 22, 0, 14, h); g.fillRect(w / 2 + 8, 0, 14, h); }, [1, 12]);
-  const runway = new THREE.Mesh(new THREE.PlaneGeometry(60, 3000), M(0xffffff, 0.85, 0, { map: rw })); runway.rotation.x = -Math.PI / 2; runway.position.set(-190, 0.02, 0); scene.add(runway);
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(520, 380), M(0xffffff, 0.92, 0, { map: asph })); apron.rotation.x = -Math.PI / 2; apron.position.set(40, 0, 0); apron.receiveShadow = true; scene.add(apron);
+  const rw = tex(256, 4096, (g, w, h) => {
+    g.fillStyle = '#34373b'; g.fillRect(0, 0, w, h);
+    for (let i = 0; i < 9000; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},${0.02 + R() * 0.05})`; g.fillRect(R() * w, R() * h, 1 + R() * 2, 2 + R() * 6); }
+    for (let y = 0; y < h; y += 96) { g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(0, y, w, 1.5); }                                   // slab joints
+    const rub = (y0, y1) => { for (let i = 0; i < 140; i++) { g.fillStyle = `rgba(8,8,8,${0.05 + R() * 0.1})`; const x = w / 2 + (R() < 0.5 ? -1 : 1) * (18 + R() * 30); g.fillRect(x, y0 + R() * (y1 - y0), 3 + R() * 5, 60 + R() * 220); } }; rub(120, 900); rub(h - 900, h - 120);
+    g.fillStyle = '#ecebe4'; g.fillRect(8, 0, 4, h); g.fillRect(w - 12, 0, 4, h);                                                     // edge lines
+    for (let y = 330; y < h - 330; y += 170) g.fillRect(w / 2 - 2, y, 4, 100);                                                        // centre line
+    for (const y0 of [24, h - 24 - 100]) for (let k = 0; k < 6; k++) for (const sd of [-1, 1]) g.fillRect(w / 2 + sd * (14 + k * 16) - 5, y0, 10, 100);   // threshold bars
+    for (const y0 of [420, 640, 860]) for (const sd of [-1, 1]) for (let k = 0; k < 3; k++) { g.fillRect(w / 2 + sd * (40 + k * 12) - 4, y0, 8, 70); g.fillRect(w / 2 + sd * (40 + k * 12) - 4, h - y0 - 70, 8, 70); }   // touchdown zone
+    g.fillRect(w / 2 - 78, 1100, 22, 150); g.fillRect(w / 2 + 56, 1100, 22, 150); g.fillRect(w / 2 - 78, h - 1250, 22, 150); g.fillRect(w / 2 + 56, h - 1250, 22, 150);   // aiming points
+    g.font = '700 110px Arial'; g.textAlign = 'center'; g.fillText('27', w / 2, 290); g.save(); g.translate(w / 2, h - 290); g.rotate(Math.PI); g.fillText('09', 0, 0); g.restore();
+  });
+  const runway = new THREE.Mesh(new THREE.PlaneGeometry(60, 3000), M(0xffffff, 0.8, 0, { map: rw })); runway.receiveShadow = true; { const sh = new THREE.Mesh(new THREE.PlaneGeometry(84, 3040), M(0x4b4e52, 0.95)); sh.rotation.x = -Math.PI / 2; sh.position.set(-190, 0.01, 0); scene.add(sh); } runway.rotation.x = -Math.PI / 2; runway.position.set(-190, 0.02, 0); scene.add(runway);
   const taxi = new THREE.Mesh(new THREE.PlaneGeometry(26, 700), M(0x2c2e31, 0.9)); taxi.rotation.x = -Math.PI / 2; taxi.rotation.z = Math.PI / 2; taxi.position.set(-190 + 170, 0.015, 150); scene.add(taxi);
   // runway and taxiway lights
-  const lamps = []; for (let z = -1500; z <= 1500; z += 60) for (const sx of [-32, 32]) lamps.push([-190 + sx, 0.4, z, 0xfff0c8, 5]); for (let x = -150; x < 200; x += 22) for (const sz of [-15, 15]) lamps.push([x, 0.3, 150 + sz, 0x5aa0ff, 3.2]);
+  const lamps = []; for (let z = -1500; z <= 1500; z += 60) for (const sx of [-32, 32]) lamps.push([-190 + sx, 0.35, z, 0xfff0c8, 1.6]); for (let x = -150; x < 200; x += 22) for (const sz of [-15, 15]) lamps.push([x, 0.3, 150 + sz, 0x5aa0ff, 1.2]);
   for (const [x, y, z, c, s] of lamps) scene.add(sprite(glow, c, s, x, y, z, 0.95));
   // terminal: a glazed concourse under a long curved roof on white steel, piers with jet bridges, as modern airports are built
   const glass = tex(512, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#7fb2df'); gr.addColorStop(0.5, '#3d6f9f'); gr.addColorStop(1, '#27445f'); g.fillStyle = gr; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${R() * 0.1})`; g.fillRect(R() * w, 0, 6 + R() * 30, h); } g.fillStyle = 'rgba(255,236,190,.35)'; for (let i = 0; i < 26; i++) g.fillRect(R() * w, h * 0.62 + R() * h * 0.2, 10 + R() * 26, 5); g.strokeStyle = '#e9edf1'; g.lineWidth = 3; for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } g.lineWidth = 2; for (const y of [2, h * 0.34, h * 0.67, h - 2]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.lineWidth = 2.5; for (let x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 32, 0); g.lineTo(x + 64, h); g.stroke(); } }, [10, 1]);
@@ -131,11 +166,12 @@ function airport() {
   const lineM = new THREE.MeshBasicMaterial({ color: 0xe8c41c }), wl = new THREE.MeshBasicMaterial({ color: 0xe9e9e4 });
   for (const z of [-110, 0, 110]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 150), lineM); l.rotation.x = -Math.PI / 2; l.rotation.z = Math.PI / 2 + (z === 0 ? -0.25 : 0); l.position.set(40, 0.03, z); scene.add(l); const b = new THREE.Mesh(new THREE.PlaneGeometry(26, 0.45), wl); b.rotation.x = -Math.PI / 2; b.position.set(98, 0.03, z + 14); scene.add(b); const b2 = b.clone(); b2.position.z = z - 26; scene.add(b2); }
   const tl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 380), lineM); tl.rotation.x = -Math.PI / 2; tl.position.set(-36, 0.03, 0); scene.add(tl);
-  for (const z of [-116, 104]) { const o = buildPlane({ healthy: true }); addGear(o); o.root.position.set(74, GEAR_Y, z); o.root.rotation.y = -Math.PI / 2; scene.add(o.root); }
-  for (let k = 0; k < 4; k++) { scene.add(box(2.6, 1.5, 1.6, M([0x2f6fd0, 0x8a8f96, 0xd9b02c, 0x8a8f96][k], 0.7, 0.1), 52 + k * 3.1, 1.25, 26), box(2.7, 0.2, 1.7, M(0x2a2c2f, 0.8), 52 + k * 3.1, 0.45, 26)); }
-  scene.add(box(3.2, 1.3, 1.9, M(0xf2c230, 0.6, 0.1), 46.5, 1.0, 26), box(1.2, 0.9, 1.7, M(0x1d2228, 0.3, 0.4), 45.9, 2.0, 26), box(3.6, 1.1, 2.2, M(0xe8e8e8, 0.6, 0.1), 56, 0.9, -15));
+  for (const z of [-116, 104]) { const o = buildPlane({ healthy: true }); addGear(o); o.root.position.set(74, GEAR_Y, z); o.root.rotation.y = -Math.PI / 2; scene.add(shade(o.root)); }
+  { const tg = tug(); tg.position.set(45.6, 0, 26); scene.add(shade(tg)); for (let k = 0; k < 4; k++) { const c = bagCart(); c.position.set(49.6 + k * 3.25, 0, 26); scene.add(shade(c)); }
+    const belt = new THREE.Group(); belt.add(rbox(4.6, 0.6, 1.6, 0.1, M(0xe9e9e6, 0.6, 0.1), 0, 0.75, 0), box(6.4, 0.16, 0.9, M(0x2a2c2f, 0.8), 1.2, 1.9, 0)); belt.children[1].rotation.z = 0.32; for (const [x, z] of [[-1.5, -0.8], [-1.5, 0.8], [1.5, -0.8], [1.5, 0.8]]) belt.add(wheel(0.3, 0.2, x, 0.3, z)); belt.position.set(63, 0, 9.5); belt.rotation.y = 1.2; scene.add(shade(belt));
+    for (let k = 0; k < 5; k++) { const b = suitcase(BAGS[k * 3 % BAGS.length]); b.position.set(59.5 + k * 0.75, 0, 12.6 + (k % 2) * 0.5); b.rotation.y = R() * 3; scene.add(shade(b)); } }
   for (let k = 0; k < 7; k++) { const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 8), M(0xff6a1a, 0.7)); cone.position.set(58 + (k % 4) * 9, 0.3, k < 4 ? 18 : -19); scene.add(cone); }
-  [['male_adult_05', 61, 21, 2.4, 'stand'], ['business_male_02', 63.2, 22.5, -1.9, 'walk'], ['female_adult_04', 48.6, 23.4, 1.2, 'stand'], ['pilot_male_02', 70, 15.5, 0.6, 'walk']].forEach(([n, x, z, ry, po]) => { const q = person(n, { pose: po }); if (q) { q.position.set(x, 0, z); q.rotation.y = ry; scene.add(q); } });
+  [['male_adult_05', 61, 21, 2.4, 'stand'], ['business_male_02', 63.2, 22.5, -1.9, 'walk'], ['pilot_male_02', 70, 15.5, 0.6, 'walk']].forEach(([n, x, z, ry, po]) => { const q = person(n, { pose: po }); if (q) { q.position.set(x, 0, z); q.rotation.y = ry; scene.add(q); } });
   for (let k = 0; k < 60; k++) { const a = R() * TAU, r = 6 + R() * 5, t = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 6), M([0x3f6a35, 0x35592e, 0x4a7a3c][k % 3], 1)); t.scale.y = 1.25; t.position.set(210 + R() * 500 - (k % 2) * 60, r * 0.9, -420 + k * 15 + Math.sin(a) * 20); scene.add(t); }
   // hangars, apron floodlights, service trucks, far hills
   for (const [x, z, w] of [[110, 230, 90], [10, 250, 70]]) { const h = new THREE.Mesh(new THREE.CylinderGeometry(22, 22, w, 20, 1, false, 0, Math.PI), M(0x9ba1a8, 0.55, 0.5)); h.rotation.z = Math.PI / 2; h.rotation.y = Math.PI / 2; h.position.set(x, 0, z); scene.add(h); }
@@ -143,7 +179,7 @@ function airport() {
   
   for (let i = 0; i < 9; i++) { const r = 500 + R() * 700, h = 90 + R() * 200, m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), M(0x6f86a2, 1)); const a = -2.6 + i * 0.36; m.position.set(Math.cos(a) * 3600, h / 2 - 12, Math.sin(a) * 3600); scene.add(m); }
   // the aeroplane
-  const plane = buildPlane({ healthy: true }); addGear(plane); scene.add(plane.root);
+  const plane = buildPlane({ healthy: true }); addGear(plane); scene.add(shade(plane.root)); shade(term, true, true);
   const P = plane.root; const park = () => { P.position.set(72, GEAR_Y, 0); P.rotation.set(0, -Math.PI / 2 - 0.25, 0); };
   park();
   const look = new THREE.Vector3();
@@ -158,6 +194,7 @@ function airport() {
         P.position.set(-190, GEAR_Y + up * up * 3.4, z); P.rotation.set(-Math.min(0.2, Math.max(0, tt - 8.4) * 0.16), 0, 0);
         cam.fov = 32; cam.position.set(-146, 2.2, -395); look.set(-190, P.position.y + 1, z + v * 0.2);
       }
+      sun.target.position.copy(P.position); sun.position.copy(P.position).addScaledVector(sunDir, 220);
       cam.updateProjectionMatrix(); cam.lookAt(look); dome.position.copy(cam.position);
     },
   };
@@ -271,6 +308,16 @@ function after() {
   SL.push({ x: 0.2, z: 2.2, y: 0.25, rx: 1.5, ry: 0.6 }, { x: -0.3, z: 5.2, y: 0.3, rx: -1.4, ry: 2.2 }); scene.add(makeSeats(SL, { worn: true }));
   const PAX = ['female_adult_01', 'business_male_02', 'female_adult_04', 'male_adult_05', 'business_female_01'];
   PP.forEach(([x, z], i) => { const p = person(PAX[i % PAX.length], { burnt: true, pose: 'sleep', nod: 0.45 + R() * 0.35, loll: (R() < 0.5 ? -1 : 1) * (0.3 + R() * 0.5) }); if (!p) return; p.position.set(x, 0, z); p.rotation.z = (R() - 0.5) * 0.25; scene.add(p); });
+  // outside, a little way from the wreck: the one who was thrown clear, face up in the grass
+  const out = new THREE.Group(); out.position.set(400, 0, 0); out.visible = false; scene.add(out);
+  { const gr = new THREE.Mesh(new THREE.CircleGeometry(160, 24), M(0x3f4f30, 1)); gr.rotation.x = -Math.PI / 2; out.add(gr);
+    const wr = buildPlane(); wr.root.position.set(-6, 1.3, 26); wr.root.rotation.set(0.05, 2.2, 0.22); wr.tail.position.add(new THREE.Vector3(1.5, -0.5, -5)); wr.tail.rotation.set(-0.1, 0.3, 0.5); wr.root.traverse((n) => { if (n.isMesh) { n.material = n.material.clone(); n.material.color.multiplyScalar(0.3); n.material.roughness = 1; n.material.metalness = 0; } }); out.add(wr.root);
+    for (let k = 0; k < 7; k++) { const f = sprite(glow, k % 2 ? 0xff7a20 : 0xffc060, 5 + R() * 6, -6 + (R() - 0.5) * 22, 2 + R() * 3, 26 + (R() - 0.5) * 12, 0.85); f.userData.ph = R() * 6; f.userData.fire = 1; out.add(f); }
+    for (let k = 0; k < 18; k++) { const sp = sprite(puff, 0x1a1918, 9 + R() * 12, -6 + (R() - 0.5) * 20, 6 + k * 2.6, 26 + (R() - 0.5) * 10 - k * 0.8, 0.5, false); out.add(sp); }
+    for (let k = 0; k < 16; k++) { const d = box(0.4 + R() * 1.6, 0.1, 0.3 + R() * 1.2, M(k % 3 ? 0x2a2a2a : 0x8a8f96, 0.8, 0.3), (R() - 0.5) * 24, 0.06, 4 + R() * 18); d.rotation.y = R() * 3; out.add(d); }
+    out.add(makeSeats([{ x: 3.2, z: 5, y: 0.2, rx: 1.3, ry: 0.5 }, { x: -4.5, z: 9, y: 0.02, ry: 2.4, rz: 0.4 }], { worn: true }));
+    const al = person('male_adult_01', { arm: 0.25 }); if (al) { al.rotation.set(-Math.PI / 2, 0, 0.5); al.position.set(0.3, 0.16, 0.9); out.add(al); }
+    const fl = new THREE.PointLight(0xff7a2a, 40, 60, 1.4); fl.position.set(-6, 4, 24); out.add(fl); out.add(new THREE.HemisphereLight(0xb9c4d0, 0x4a4a3c, 2.1)); }
   // seat 14A is empty: belt torn, the window beside it gone
   const head = null, hq = null; const lift = new THREE.Quaternion(), e3 = new THREE.Euler();
   scene.add(sprite(glow, 0xdfe6ea, 2.2, -2.15, 1.15, -1.5, 0.55));
@@ -286,7 +333,9 @@ function after() {
       for (const sp of smoke) { sp.position.z += sp.userData.v * 0.016; if (sp.position.z > 8) sp.position.z = -8; }
       if (line === 0) { const k = ease(lt / 12); cam.fov = 46; cam.position.set(0.05, 1.35, lerp(-7.6, -4.6, k)); look.set(0, 1.0, 8); }                        // down the aisle toward the light
       else if (line === 1) { const k = ease(lt / 10); cam.fov = 38; cam.position.set(0.2, 1.25, lerp(3.2, 0.6, k)); look.set(lerp(1.4, -1.2, k), 0.95, lerp(1.6, -0.6, k)); }   // across the faces
-      else { const k = ease(lt / 7); cam.fov = lerp(40, 30, k); cam.position.set(0.25, 1.2, lerp(0.2, -0.3, k)); look.set(-1.1, 0.9, -1.5); if (head && hq) { const u = ease(clamp((lt - 2.2) / 2.4, 0, 1)); head.quaternion.copy(hq).multiply(lift.setFromEuler(e3.set(-0.5 * u, 0.25 * u, 0))); } }
+      out.visible = line >= 2; scene.fog.far = line >= 2 ? 110 : 17; scene.fog.near = line >= 2 ? 12 : 2.5; scene.fog.color.setHex(line >= 2 ? 0x5d6266 : 0x14100c); scene.background.setHex(line >= 2 ? 0x5d6266 : 0x060504);
+      if (line >= 2) { const k = ease(lt / 8); cam.fov = 40; cam.position.set(400 + lerp(7.5, 6, k), lerp(2.4, 1.9, k), lerp(-13, -10.5, k)); look.set(399, 1.6, 10); for (const f of out.children) if (f.userData.fire) f.material.opacity = 0.6 + 0.3 * Math.sin(t * 11 + f.userData.ph); }
+      else if (false) { const k = ease(lt / 7); cam.fov = lerp(40, 30, k); cam.position.set(0.25, 1.2, lerp(0.2, -0.3, k)); look.set(-1.1, 0.9, -1.5); if (head && hq) { const u = ease(clamp((lt - 2.2) / 2.4, 0, 1)); head.quaternion.copy(hq).multiply(lift.setFromEuler(e3.set(-0.5 * u, 0.25 * u, 0))); } }
       cam.updateProjectionMatrix(); cam.lookAt(look);
     },
   };
@@ -377,34 +426,39 @@ function cockpit() {
 // ---------------------------------------------------------------------------------------------------------------- the dive
 function dive() {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 2, 0.5, 40000), glow = glowTex(), puff = puffTex();
-  scene.fog = new THREE.FogExp2(0x78858f, 0.00009);
-  const W = ocean(scene, glow, puff, true); W.isl.position.set(0, 0, 5200); clouds(scene, puff, 70, 0x9aa3ab, 900, 2100, 16000, 2400, 0.75);
-  const sun = new THREE.DirectionalLight(0xdfe6ee, 2.2); sun.position.set(-0.4, 0.8, -0.3); scene.add(sun); scene.add(new THREE.HemisphereLight(0xc4d0de, 0x5a626c, 2.8));
-  const plane = buildPlane(); scene.add(plane.root); const P = plane.root;
-  const fire = sprite(glow, 0xff7a20, 9, 0, 0, 0, 1), fire2 = sprite(glow, 0xffd070, 4, 0, 0, 0, 1); scene.add(fire, fire2);
-  const trail = []; for (let i = 0; i < 46; i++) { const s = sprite(puff, 0x1c1b1a, 6, 0, -999, 0, 0, false); scene.add(s); trail.push({ s, age: 99 }); }
-  let ti = 0, acc = 0; const look = new THREE.Vector3(), e = new THREE.Vector3(), off = new THREE.Vector3();
-  // the one who lives: torn out through the break in the hull, falling toward the trees
-  const man = person('male_adult_01', { arm: -0.5 }); let mp = null, mv = null; if (man) { man.visible = false; man.scale.setScalar(1.6); scene.add(man); } const deb = []; for (let k = 0; k < 14; k++) { const d = box(0.5 + R() * 1.2, 0.08, 0.4 + R() * 0.9, M(k % 3 ? 0xd9dcdf : 0x2f4a84, 0.6, 0.3)); d.visible = false; scene.add(d); deb.push({ d, v: new THREE.Vector3((R() - 0.5) * 16, R() * 8, -20 - R() * 22), w: R() * 5 }); }
+  scene.fog = new THREE.FogExp2(0xbcd3e8, 0.00005); scene.environment = skyEnv(0x2f6fc4, 0x9cc4ea, 0xf4e6cf); scene.environmentIntensity = 0.6;
+  const W = ocean(scene, glow, puff, false); W.isl.position.set(0, 0, 6200); clouds(scene, puff, 80, 0xffffff, 700, 2300, 20000, 2400, 0.8);
+  const sun = new THREE.DirectionalLight(0xfff0d8, 4.2); sun.position.set(-0.66, 0.5, -0.4); scene.add(sun); scene.add(new THREE.HemisphereLight(0xcfe0f6, 0x5f6c78, 2.3));
+  const plane = buildPlane({ healthy: true }); scene.add(plane.root); const P = plane.root;
+  const fire = sprite(glow, 0xff7a20, 9, 0, 0, 0, 0), fire2 = sprite(glow, 0xffd070, 4, 0, 0, 0, 0), flash = sprite(glow, 0xfff2c0, 60, 0, 0, 0, 0); scene.add(fire, fire2, flash);
+  const trail = []; for (let i = 0; i < 60; i++) { const s = sprite(puff, 0x1c1b1a, 6, 0, -999, 0, 0, false); scene.add(s); trail.push({ s, age: 99 }); }
+  // a flock of large birds crossing the flight path
+  const birds = []; { const bg = new THREE.BufferGeometry(); bg.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.5, -1.1, 0.12, -0.2, 0, 0, -0.3, 0, 0, 0.5, 1.1, 0.12, -0.2, 0, 0, -0.3], 3)); bg.computeVertexNormals(); const bm = M(0x2a2622, 1, 0, { side: THREE.DoubleSide }); for (let k = 0; k < 14; k++) { const m = new THREE.Mesh(bg, bm); const bs = 0.4 + R() * 0.2; m.userData.s = bs; scene.add(m); birds.push({ m, o: new THREE.Vector3((R() - 0.5) * 9 + (k % 5) * 1.2, (R() - 0.5) * 4 + Math.abs(k % 5 - 2) * 0.8, k * 3.2 + R() * 2), ph: R() * 6 }); } }
+  const deb = []; for (let k = 0; k < 10; k++) { const d = box(0.3 + R() * 0.5, 0.05, 0.2 + R() * 0.4, M(0x8a8f96, 0.5, 0.6)); d.visible = false; scene.add(d); deb.push({ d, v: new THREE.Vector3() }); }
+  let ti = 0, acc = 0, y = 1900, t1 = -1, hit = false; const look = new THREE.Vector3(), e = new THREE.Vector3(), off = new THREE.Vector3(), q0 = new THREE.Vector3();
   return {
     scene, cam,
     update(t, line, lt, dt) {
-      for (const p of plane.props) p.g.rotation.z += p.rate * dt;
-      const v = 105, pitch = lerp(0.2, 0.36, sat(t / 12)), z = 600 + t * v * Math.cos(pitch), y = Math.max(140, 1900 - t * v * Math.sin(pitch));
-      P.position.set(Math.sin(t * 0.3) * 12, y, z); P.rotation.set(pitch, 0, 0.16 + Math.sin(t * 0.9) * 0.07, 'YXZ');
-      P.updateMatrixWorld(); e.set(10.4, -0.2, 2.5).applyMatrix4(P.matrixWorld); fire.position.copy(e); fire2.position.copy(e); const fl = 0.8 + 0.4 * Math.sin(t * 31) * Math.sin(t * 17); fire.scale.setScalar(9 * fl); fire2.scale.setScalar(4.5 * fl);
-      acc += dt; if (acc > 0.05) { acc = 0; const q = trail[ti++ % trail.length]; q.age = 0; q.s.position.copy(e); }
-      for (const q of trail) { q.age += dt; const k = q.age / 2.4; q.s.material.opacity = k < 1 ? 0.75 * (1 - k) : 0; q.s.scale.setScalar(5 + q.age * 16); q.s.position.y += dt * 3; }
-      const sh = Math.sin(t * 23) * 0.12;
-      if (line === 0) { off.set(-34, 9, -44); cam.fov = 38; } else if (line === 1) { off.set(24 + lt * 1.5, -4, 46); cam.fov = 44; } else { off.set(-16, 16 + lt, -60 - lt * 4); cam.fov = 50; }
-      cam.position.copy(P.position).add(off); cam.position.y += sh; look.copy(P.position); if (line === 2) look.z += 260, look.y -= 60;
-      if (line === 2 && man) {                                   // the hull tears open behind the wing: seats, panels and one man go out into the air
-        if (!mp) { mp = new THREE.Vector3(2.4, 0.6, -5).applyMatrix4(P.matrixWorld); mv = new THREE.Vector3(7, 5, 0.86 * v * Math.cos(pitch)); mv.y -= 0.8 * v * Math.sin(pitch); man.visible = true; for (const q of deb) { q.d.visible = true; q.d.position.copy(mp); q.v.add(mv); } plane.tail.rotation.set(-0.12, 0.05, 0.2); }
-        mv.y -= 9.8 * dt; mv.z *= 1 - 0.35 * dt; mv.x *= 1 - 0.3 * dt; mp.addScaledVector(mv, dt); man.position.copy(mp); man.rotation.x += dt * 1.9; man.rotation.z += dt * 0.7;
-        for (const q of deb) { q.v.y -= 9.8 * dt; q.v.z *= 1 - 0.5 * dt; q.d.position.addScaledVector(q.v, dt); q.d.rotation.x += q.w * dt; q.d.rotation.z += q.w * 0.6 * dt; }
-        const k = ease(clamp((lt - 0.5) / 1.6, 0, 1)); cam.fov = lerp(50, 34, k); e.copy(mp).add(off.set(6.5 - lt * 0.5, 2.2, -11 + lt * 0.6)); cam.position.lerp(e, k); look.lerp(mp, k);
-      } else if (line < 2 && mp) { mp = null; if (man) man.visible = false; for (const q of deb) q.d.visible = false; plane.tail.rotation.set(0, 0, 0); }
-      cam.updateProjectionMatrix(); cam.lookAt(look); W.dome.position.copy(cam.position);
+      if (line === 0) { t1 = -1; y = 1900; hit = false; for (const q of trail) q.age = 99; for (const q of deb) q.d.visible = false; } else if (t1 < 0) t1 = t - lt;
+      const td = t1 < 0 ? 0 : t - t1, v = 105, pitch = td <= 0 ? 0 : lerp(0.02, 0.4, ease(sat(td / 10))), roll = td <= 0 ? Math.sin(t * 0.5) * 0.02 : lerp(0, 0.3, ease(sat(td / 7))) + Math.sin(t * 1.1) * 0.06;
+      y = Math.max(160, y - v * Math.sin(pitch) * dt); const z = 400 + t * v;
+      for (const p of plane.props) p.g.rotation.z += p.rate * dt * (hit && p === plane.props[1] ? 0.15 : 1);
+      P.position.set(Math.sin(t * 0.3) * 6, y, z); P.rotation.set(pitch, hit ? Math.sin(t * 0.7) * 0.05 : 0, roll + (hit ? Math.sin(t * 19) * 0.006 : 0), 'YXZ'); P.updateMatrixWorld();
+      e.set(6, -2.2, 2.2).applyMatrix4(P.matrixWorld);                                                         // the engine under the port wing
+      // the flock: ahead of that engine, closing fast until the first line ends
+      const gap = line === 0 ? Math.max(0, (6.2 - lt)) * 46 : -40 - td * 120;
+      for (const b of birds) { b.m.visible = line === 0 || td < 0.5; b.m.position.set(e.x + b.o.x * (0.25 + gap / 200), e.y + b.o.y * (0.25 + gap / 200) + 0.3, e.z + 6 + gap + b.o.z); b.m.rotation.set(0, Math.PI, Math.sin(t * 9 + b.ph) * 0.5); b.m.scale.set(b.m.userData.s, b.m.userData.s * (1 + Math.sin(t * 18 + b.ph) * 1.6), b.m.userData.s); }
+      if (line >= 1 && !hit) { hit = true; for (const q of deb) { q.d.visible = true; q.d.position.copy(e); q.v.set((R() - 0.5) * 30, R() * 14, v * 0.7 - R() * 50); } }
+      const fl = 0.8 + 0.4 * Math.sin(t * 31) * Math.sin(t * 17), burn = hit ? Math.min(1, td / 0.25) : 0;
+      fire.position.copy(e); fire2.position.copy(e); flash.position.copy(e); fire.material.opacity = burn; fire2.material.opacity = burn; fire.scale.setScalar((9 + Math.min(8, td)) * fl); fire2.scale.setScalar(4.5 * fl); flash.material.opacity = hit ? Math.max(0, 1 - td / 0.55) : 0;
+      if (hit) { acc += dt; if (acc > 0.04) { acc = 0; const q = trail[ti++ % trail.length]; q.age = 0; q.s.position.copy(e); } }
+      for (const q of trail) { q.age += dt; const k = q.age / 2.8; q.s.material.opacity = k < 1 ? 0.8 * (1 - k) : 0; q.s.scale.setScalar(5 + q.age * 18); q.s.position.y += dt * 3; }
+      for (const q of deb) if (q.d.visible) { q.v.y -= 9.8 * dt; q.d.position.addScaledVector(q.v, dt); q.d.rotation.x += dt * 7; q.d.rotation.z += dt * 5; }
+      const sh = hit ? Math.sin(t * 23) * 0.14 : 0;
+      if (line === 0) { const k = ease(lt / 7); off.set(lerp(30, 19, k), lerp(3, -1.5, k), lerp(42, 30, k)); cam.fov = 36; look.copy(P.position).add(q0.set(4, -1.2, 2)); }           // cruise: wing and engine, the flock coming on
+      else if (line === 1) { off.set(15 + lt * 1.2, -3 + lt * 0.3, 24 - lt * 2.5); cam.fov = 40; look.copy(e); }                                                                    // the strike, the fire
+      else { off.set(-18, 14 + lt, -62 - lt * 4); cam.fov = 50; look.copy(P.position); look.z += 260; look.y -= 70; }                                                               // going down toward the island
+      cam.position.copy(P.position).add(off); cam.position.y += sh; cam.updateProjectionMatrix(); cam.lookAt(look); W.dome.position.copy(cam.position);
     },
   };
 }
@@ -425,6 +479,7 @@ export function makeIntro3D() {
       try {
         if (!renderer) { canvas = document.createElement('canvas'); canvas.style.cssText = 'width:100%;height:100%;display:block'; renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2)); renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.outputColorSpace = THREE.SRGBColorSpace; window.addEventListener('resize', size); }
         const now = performance.now();
+        RND = renderer; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
         if (k !== key) { seed = 7 + k.length * 131; cur = cache[k] || (cache[k] = BUILD[k]()); key = k; t0 = now; }
         if (host !== el || canvas.parentNode !== el) { host = el; el.replaceChildren(canvas); }
         line = ln; l0 = now; size(); if (!raf) { last = now; raf = requestAnimationFrame(tick); }
