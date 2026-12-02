@@ -227,18 +227,32 @@ async function boot() {
   const onAttack = (a) => { if (game.dead || game.cine || player.seated || state !== 'playing') return; combat.target = a; if (combat.slowCd <= 0) { combat.slowT = 1.5; combat.slowCd = 5; } };
   animals.onAttack = onAttack; dinos.onAttack = onAttack;
   function shove() {
-    if (game.dead || game.cine || player.seated || combat.pushCd > 0) return;
+    if (game.dead || game.cine || player.seated || player.mount || combat.pushCd > 0) return;
     let best = null, bd = 1e9;
-    for (const a of (dimension.dim ? dinos.list : animals.list.concat(wraiths.list))) { if (a.dead || a.dormant || !a.push) continue; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < bd && facing(a, 4.6 + (a.radius || 0), 0.25)) { bd = d; best = a; } }
+    // a shove is body contact: the animal has to be within arm's reach, in front of you
+    for (const a of (dimension.dim ? dinos.list : animals.list.concat(wraiths.list))) { if (a.dead || a.dormant || !a.push || a.ridden) continue; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < bd && facing(a, 3.1 + (a.radius || (a.cfg && a.cfg.r) || 0), 0.3)) { bd = d; best = a; } }
     combat.pushCd = 0.9; if (weapons.shove) weapons.shove(); if (audio.grunt) audio.grunt();
-    if (best && (best.mass || 1) <= 5) { setTimeout(() => { audio.thud(1.4); player.roll = (player.roll || 0) + 0.035; }, 120); }      // the hit lands as the arms reach full stretch
     if (!best) { ui.toast('Nothing close enough to push'); return; }
-    if ((best.mass || 1) > 5) { ui.toast('Too heavy to push — move!'); return; }
-    const dx = best.x - player.pos.x, dz = best.z - player.pos.z, d = Math.hypot(dx, dz) || 1, m = best.mass || 1;
-    best.push(dx / d * 15 * Math.sqrt(m), dz / d * 15 * Math.sqrt(m)); if (best.cfg && best.cfg.stamina) best.stam = best.cfg.stamina;   // thrown a few metres, and it does not lose interest: it gets up and comes again                    // push() divides by the mass: lighter animals fly further
-    if (best.state === 'attack' || best.state === 'chase' || best.state === 'charge') { best.state = 'chase'; best.windup = 0; best.hitDone = true; best.rear = 0; }
-    best.cd = Math.max(best.cd || 0, 3.2); best.speed = 0; best.downT = 1.9; best.leap = 0; best.hop = 0; best.wary = 2.6;      // it gets up slowly and circles before it tries again               // knocked down: it lies there, then gets up and comes again
-    combat.pushCd = 1.6; combat.slowT = Math.max(combat.slowT, 1.1); game.shakeT = Math.max(game.shakeT || 0, 0.3); audio.thud(1); ui.toast('Pushed back — shoot!');
+    // the hit lands as the arms reach full stretch, not the instant the key goes down
+    setTimeout(() => {
+      if (best.dead || game.dead) return;
+      const dx = best.x - player.pos.x, dz = best.z - player.pos.z, d = Math.hypot(dx, dz) || 1, m = best.mass || 1, nx = dx / d, nz = dz / d;
+      const hy = (best.y != null ? best.y : groundH(best.x, best.z)) + 0.9, hx = player.pos.x + nx * Math.min(d, 1.1), hz = player.pos.z + nz * Math.min(d, 1.1);
+      if (weapons.impact) { weapons.impact(hx, hy, hz, 1.5); weapons.impact(best.x, hy - 0.8, best.z, 2.2); }
+      player.roll = (player.roll || 0) + 0.04; game.shakeT = Math.max(game.shakeT || 0, 0.45);
+      if (m > 5) {                                            // an elephant does not move: you do
+        player.vel.x -= nx * 6; player.vel.z -= nz * 6; audio.thud(1.3); ui.toast('Too heavy. You bounce off it: move!'); return;
+      }
+      const heavy = m > 2.2;                                 // a bear staggers back a step and loses its swing; lighter animals go down
+      best.push(nx * (heavy ? 8 : 16) * Math.sqrt(m), nz * (heavy ? 8 : 16) * Math.sqrt(m)); if (best.cfg && best.cfg.stamina) best.stam = best.cfg.stamina;
+      if (best.state === 'attack' || best.state === 'chase' || best.state === 'charge') { best.state = 'chase'; best.windup = 0; best.hitDone = true; best.rear = 0; }
+      best.speed = 0; best.leap = 0; best.hop = 0;
+      if (heavy) { best.cd = Math.max(best.cd || 0, 1.8); best.wary = 1.4; }
+      else { best.cd = Math.max(best.cd || 0, 3.2); best.downT = 1.9; best.wary = 2.6; best.spin = (Math.random() < 0.5 ? -1 : 1) * 3.4; }    // it rolls as it slides, lies there, gets up slowly and circles before it tries again
+      player.vel.x -= nx * 2.6; player.vel.z -= nz * 2.6;       // and you feel it too: the shove pushes you back half a step
+      audio.thud(1.6); if (audio.call && best.cfg) setTimeout(() => audio.call(best.cfg.warn || 'growl', 3, 0), 90);
+      combat.pushCd = 1.6; combat.slowT = Math.max(combat.slowT, 0.5); ui.toast(heavy ? 'It staggers. Shoot!' : 'Knocked down. Shoot!');
+    }, 130);
   }
   const game = { pool, grid, groundH, structures, sites, renderer, scene, camera, sky, terrain, water, world, fields, grass, place, fauna, player, audio, animals, dinos, volcano, dinoWorld, ruins, pos: player.pos, dead: false, dimension: 0, mode: selMode };
   window.__game = game; game.world = world; game.customStatus = CUSTOM_STATUS; game.sites = sites; game.structures = structures;

@@ -176,6 +176,7 @@ export function makeAnimals(scene, ctx) {
       }
       // knocked off its feet (shoved by the player): it slides, goes down on its side, lies there a moment, then gets back up
       if (a.downT > 0) {
+        if (a.spin) { a.h += a.spin * dt; a.spin *= Math.pow(0.03, dt); if (Math.abs(a.spin) < 0.05) a.spin = 0; }
         a.downT -= dt; const lying = a.downT > 0.5; a.fall += ((lying ? 0.92 : 0) - a.fall) * Math.min(1, dt * (lying ? 9 : 5)); a.speed = 0; a.rear = 0;
         if (a.downT <= 0) { a.fall = 0; a.state = 'chase'; a.cd = Math.max(a.cd || 0, 0.7); }
         knock(a, dt); place(a, dt); applyUniforms(a, t, dt); continue;

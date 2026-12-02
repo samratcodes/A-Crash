@@ -209,6 +209,7 @@ export function makeStory(game, ctx) {
   for (let i = 0; i < 5; i++) if (st.put[i]) placeShard(i, false);
   refreshAltar();
   gate.lit = st.stage >= ST.LIGHT;           // the portal sleeps until the altar is full
+  gate.n = st.put.filter(Boolean).length;
 
   // ---- the escape portal (appears next to the crashed plane)
   let escP = null;
@@ -548,6 +549,7 @@ export function makeStory(game, ctx) {
       for (const k in placedMesh) { const g = placedMesh[k]; g.userData.m.rotation.y = t * 0.9; g.userData.r.rotation.z = t * 0.7; }
       if (altarBeam) altarBeam.material.opacity = 0.08 + 0.06 * (game.nightK || 0) + 0.02 * Math.sin(t * 1.5);
     }
+    gate.n = st.put.filter(Boolean).length;
     // temple: the lore of the dead gateway
     if (dim === 0 && st.stage >= ST.TEMPLE && !st.templeSeen && pl.alive) {
       const dx = gate.x - px, dz = gate.z - pz;

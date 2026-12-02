@@ -251,6 +251,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
   const isSide = (k) => !!WEAPONS[k] && WEAPONS[k].cls === 'Sidearm', slotOf = (k) => S.slots.indexOf(k);
   // ---- API
   const api = {
+    impact,
     S, targets: () => [], onKill: null, vm, models, WEAPONS, AMMO, AMMO_BY_PICKUP, ORDER, autoEquip: true, god: false, shake: 0,
     has: () => S.slots.some(Boolean),
     weight, capacity: () => S.cap,
