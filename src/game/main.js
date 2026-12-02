@@ -662,6 +662,7 @@ async function boot() {
   game.perf = { get scale() { return autoScale; }, set: (s) => { prWant = s; } };
   const loop = (now) => {
     requestAnimationFrame(loop);
+    if (game.filmOn) { last = now; return; }                    // an opening scene fills the screen: the island is not simulated or drawn behind it
     const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
     if (window.__manual || state === 'ready') return;
     if (prWant !== autoScale) { autoScale = prWant; applyPR(); }

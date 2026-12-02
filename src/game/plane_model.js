@@ -5,6 +5,7 @@
 // buildPlane() returns { root, bank, tail, props, eng }: `bank` rolls, `tail` is the rear hull + empennage (it breaks off in the crash),
 // props = [{ g, rate, ph }] spin about z, eng = [{ x, g, burning, hurt }] (fire and smoke are emitted at each engine group).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const DEG = Math.PI / 180;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -107,12 +108,16 @@ export function buildPlane({ healthy = false } = {}) {
   const paint = M(0xf2f3f4, 0.38, 0.2), belly = M(0x9aa1a8, 0.5, 0.35), livery = M(0x16386e, 0.42, 0.25), accent = M(0xd2501c, 0.45, 0.2), glass = M(0x0a1620, 0.06, 0.9);
   const black = M(0x17191b, 0.8, 0.3), burnt = M(0x141211, 0.95, 0.1), metal = M(0xc4c8cc, 0.28, 0.85), fanM = M(0x2a2d31, 0.5, 0.6);
   const add = (p, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); p.add(m); return m; };
+  const mg = (list) => { try { const g = mergeGeometries(list.map((q) => (q.index ? q.toNonIndexed() : q))); if (g) return g; } catch (e) { /* fall through */ } return null; };
+  const addAll = (p, list, mat) => { if (!list.length) return; const g = mg(list); if (g) add(p, g, mat); else for (const q of list) add(p, q, mat); };
   const skin = (p, z0, z1, zOff) => {
     add(p, loft(JET, z0, z1, { zOff, seg: 40 }), paint);
     add(p, loft(JET, Math.min(z0, 12.6), z1, { zOff, a0: 208, a1: 332, seg: 14, grow: 0.012 }), belly);                                   // grey belly
-    for (const [a0, a1] of [[-9, -3], [183, 189]]) add(p, loft(JET, Math.min(z0, 12.9), z1, { zOff, a0, a1, seg: 2, grow: 0.018 }), livery);   // cheat lines
-    for (const [a0, a1] of [[-12.5, -10.5], [190.5, 192.5]]) add(p, loft(JET, Math.min(z0, 12.6), z1, { zOff, a0, a1, seg: 1, grow: 0.018 }), accent);
-    for (let z = Math.min(z0 - 0.3, 10.6); z > Math.max(z1 + 0.4, -13.2); z -= 0.56) for (const [a0, a1] of [[9, 17], [163, 171]]) add(p, loft(JET, z, z - 0.25, { zOff, a0, a1, seg: 2, grow: 0.02, step: 0.3 }), glass);   // passenger windows
+    const lv = [], ac = [], gl = [];
+    for (const [a0, a1] of [[-9, -3], [183, 189]]) lv.push(loft(JET, Math.min(z0, 12.9), z1, { zOff, a0, a1, seg: 2, grow: 0.018 }));       // cheat lines
+    for (const [a0, a1] of [[-12.5, -10.5], [190.5, 192.5]]) ac.push(loft(JET, Math.min(z0, 12.6), z1, { zOff, a0, a1, seg: 1, grow: 0.018 }));
+    for (let z = Math.min(z0 - 0.3, 10.6); z > Math.max(z1 + 0.4, -13.2); z -= 0.56) for (const [a0, a1] of [[9, 17], [163, 171]]) gl.push(loft(JET, z, z - 0.25, { zOff, a0, a1, seg: 2, grow: 0.02, step: 0.3 }));   // passenger windows
+    addAll(p, lv, livery); addAll(p, ac, accent); addAll(p, gl, glass);
   };
   // ---- forward and centre hull
   skin(bank, 14.0, BREAK_Z, 0);
@@ -138,7 +143,7 @@ export function buildPlane({ healthy = false } = {}) {
     add(g, new THREE.BoxGeometry(0.22, 1.0, 3.6), burning ? burnt : paint, 0, 1.12, -0.6);                       // pylon
     const pr = new THREE.Group(); pr.position.z = 2.0; g.add(pr);
     const bl = new THREE.BoxGeometry(0.16, 0.74, 0.03).translate(0, 0.5, 0); bl.rotateY(0.6);
-    for (let b = 0; b < (burning ? 7 : 20); b++) add(pr, bl, burning ? burnt : fanM).rotation.z = b / (burning ? 7 : 20) * Math.PI * 2 + (burning ? b * 0.4 : 0);
+    { const nb = burning ? 7 : 20, bs = []; for (let b = 0; b < nb; b++) bs.push(bl.clone().rotateZ(b / nb * Math.PI * 2 + (burning ? b * 0.4 : 0))); addAll(pr, bs, burning ? burnt : fanM); }
     const sp = add(pr, new THREE.ConeGeometry(0.2, 0.5, 14), burning ? burnt : metal, 0, 0, 0.2); sp.rotation.x = Math.PI / 2;
     props.push({ g: pr, rate: burning ? 2 : hurt ? 9 : 38, ph: Math.random() * 6 });
     eng.push({ x: ex, g, burning, hurt });

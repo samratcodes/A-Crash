@@ -52,10 +52,11 @@ export function makeCutscenes(game) {
       C.active = true; if (game.holdForCut) game.holdForCut(true);
       el.classList.add('on'); let si = 0, li = -1, timer = 0, amb = null, ambK = null;
       const ambient = (k) => { if (k === ambK) return; ambK = k; if (amb) { const a = amb; amb = null; let v = a.volume; const iv = setInterval(() => { v -= 0.06; if (v <= 0) { clearInterval(iv); a.pause(); } else a.volume = v; }, 60); } if (k && vol() > 0) { try { amb = new Audio('/audio/' + k + '.mp3'); amb.loop = true; amb.volume = Math.min(1, vol() * 0.8); const pr = amb.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { amb = null; } } };
-      const end = () => { clearTimeout(timer); hush(); ambient(null); el.classList.remove('wait'); { const bl = document.createElement('div'); bl.style.cssText = 'position:fixed;inset:0;background:#000;z-index:59;pointer-events:none'; document.body.appendChild(bl); const an = bl.animate ? bl.animate([{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: 900 }) : null; if (an) an.onfinish = () => bl.remove(); else setTimeout(() => bl.remove(), 600); } stage.hide(); art.innerHTML = ''; window.removeEventListener('keydown', key, true); el.removeEventListener('click', next); el.classList.remove('on', 'art'); C.active = false; run = null; if (game.holdForCut) game.holdForCut(false); if (onDone) onDone(); };
+      const end = () => { game.filmOn = false; clearTimeout(timer); hush(); ambient(null); el.classList.remove('wait'); { const bl = document.createElement('div'); bl.style.cssText = 'position:fixed;inset:0;background:#000;z-index:59;pointer-events:none'; document.body.appendChild(bl); const an = bl.animate ? bl.animate([{ opacity: 1 }, { opacity: 1, offset: 0.45 }, { opacity: 0 }], { duration: 900 }) : null; if (an) an.onfinish = () => bl.remove(); else setTimeout(() => bl.remove(), 600); } stage.hide(); art.innerHTML = ''; window.removeEventListener('keydown', key, true); el.removeEventListener('click', next); el.classList.remove('on', 'art'); C.active = false; run = null; if (game.holdForCut) game.holdForCut(false); if (onDone) onDone(); };
       const show = () => {
         const sc = scenes[si], ln = sc.lines[li], c = CAST[ln.who] || CAST.nar; ambient(ln.amb || sc.amb || null);
         if (li === 0 && art.animate) art.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
+        game.filmOn = !!(sc.art && stage.has(sc.art));
         if (sc.art && stage.has(sc.art)) { el.classList.add('art'); if (!stage.show(sc.art, li, art) && ART[sc.art]) art.innerHTML = `<svg viewBox="0 0 1600 700" preserveAspectRatio="xMidYMid slice">${ART[sc.art]()}</svg>`; }      // a real 3D scene, one camera move per line
         else if (li === 0) { stage.hide(); if (sc.art && ART[sc.art]) { art.innerHTML = `<svg viewBox="0 0 1600 700" preserveAspectRatio="xMidYMid slice">${ART[sc.art]()}</svg>`; el.classList.add('art'); } else { art.innerHTML = ''; el.classList.remove('art'); } }
         who.textContent = c.name; who.style.color = c.col; port.style.background = c.name ? c.col : 'transparent'; port.textContent = c.name ? c.name.replace(/^(Captain|Dr\.|Overwatch ·|First Officer) /, '').trim()[0] : ''; el.classList.toggle('radio', !!c.radio); el.classList.toggle('narr', !c.name); el.classList.toggle('cap', ln.who === 'cap');
@@ -68,7 +69,7 @@ export function makeCutscenes(game) {
       window.addEventListener('keydown', key, true); el.addEventListener('click', next);
       run = { end };
       // scenes with 3D art wait (briefly) for the character models
-      if (scenes.some((q) => q.art)) { txt.textContent = ''; who.textContent = ''; el.classList.add('wait'); Promise.race([warmUp(), new Promise((r) => setTimeout(r, 12000))]).then(() => { next(); setTimeout(() => el.classList.remove('wait'), 400); }); } else next();      // black, not the island, while the models arrive
+      if (scenes.some((q) => q.art)) { txt.textContent = ''; who.textContent = ''; el.classList.add('wait'); game.filmOn = true; txt.textContent = 'Loading…'; Promise.race([warmUp(), new Promise((r) => setTimeout(r, 20000))]).then(() => { next(); setTimeout(() => el.classList.remove('wait'), 400); }); } else next();      // black, not the island, while the models arrive
       return true;
     },
     stop() { if (run) run.end(); },
