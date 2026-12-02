@@ -40,7 +40,7 @@ export function makeCutscenes(game) {
     return C.manual ? 0 : setTimeout(fin, 15000);          // never hangs on a file that does not play
   }
   // while the title is up: fetch the character models, then build and warm every scene of the opening so it plays without a hitch
-  const ALLART = ['airport', 'cabin', 'dive', 'after']; let warm = null; const warmUp = () => warm || (warm = loadPeople().then(() => stage.prepare(ALLART)).catch(() => {}));
+  const ALLART = ['airport', 'cabin', 'dive', 'after']; let warm = null; const warmUp = () => warm || (warm = (() => { const T0 = performance.now(); return loadPeople().then(() => { window.__peopleMs = Math.round(performance.now() - T0); return stage.prepare(ALLART); }).catch(() => {}); })());
   setTimeout(() => { try { warmUp(); } catch (e) { /* later */ } }, 2500);      // fetch the character models while the title is up
   const C = {
     active: false,
