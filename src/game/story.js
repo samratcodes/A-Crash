@@ -34,7 +34,7 @@ export const PAGES = [
   { id: 'camp2', title: 'Field Notes — Camp Alpha', by: 'Dr. Elara Voss', text: 'Project Gateway built a portal in the old temple to study a lost world of dinosaurs. The temple stones only answer to Sun Shards: five of them, hidden across the island. I will try the cabin first.' },
   { id: 'hamlet', title: "Villager's Diary", by: 'Mara of the hamlet', text: 'The lanterns failed one by one. Something walks the forest after dark and stands very still between the trees. We leave at dawn. If you cross the jungle at night: do not stare back at it.' },
   { id: 'graves', title: "Gravekeeper's Last Entry", by: 'Old Tomas', text: 'The dead from the sky do not rest. They rise here, pale and silent, and cling to anyone who carries a piece of the old light. Keep a torch burning; they cannot bear it.' },
-  { id: 'plane', title: 'Flight Recorder', by: 'Captain Reyes', text: 'Engines died over the island. Mayday, mayday. If anyone finds this recording: the golden beam on the temple has gone dark, and so did we.' },
+  { id: 'plane', title: 'Flight Recorder', by: 'Cockpit voice recorder, Meridian Air 209', text: 'Terrain. Terrain. Pull up. ... Captain, wake up! Where did that island come from? ... There is nothing on the chart. There is nothing on the— ' },
   { id: 'colonnade', title: 'Carved Tablet: The Fifth Fragment', by: 'Unknown', text: 'The Fallen Shard was broken in three and sealed in the old ruins: among the graves, in the stone giant\'s grasp, and behind a trial of runes that will not wait for the slow.' },
   { id: 'well', title: 'Moonwell Inscription', by: 'Unknown', text: 'What the sun cannot keep, the moon will keep. Those who die on this island are drawn into the dark forest. On the darkest nights the dark itself feels crowded.' },
   { id: 'hut', title: "Hermit's Letter", by: 'The Hermit', text: 'I have seen it at the edge of my lantern light: a tall one, peeking from behind the pines. It only comes when the woods are dark. Keep to open fields and firelight.' },
@@ -289,22 +289,22 @@ export function makeStory(game, ctx) {
     const go = () => { ui.card('Chapter ' + ROMAN[i], c[0], c[1], 'chapter'); audio.chapter && audio.chapter(); };
     if (delay) setTimeout(go, delay); else go();
   }
-  function brief(to) { const L = BRIEF[to]; if (!L || !game.radio) return; L.forEach((line, i) => setTimeout(() => { if (st.stage === to && game.radio.has) game.radio.say(line, Math.max(4200, 1400 + line.length * 58)); }, (to === 1 ? 19000 : 7000) + i * 9500)); }
+  function brief(to) { if (game.cuts && to >= 1) { setTimeout(() => { if (st.stage === to) game.cuts.play('ch' + to); }, to === 1 ? 9000 : 4500); return; } const L = BRIEF[to]; if (!L || !game.radio) return; L.forEach((line, i) => setTimeout(() => { if (st.stage === to && game.radio.has) game.radio.say(line, Math.max(4200, 1400 + line.length * 58)); }, (to === 1 ? 19000 : 7000) + i * 9500)); }
   function advance(to) { if (to > st.stage) { st.stage = to; S.manual = null; save(); S.dirty = true; chapterCard(to); brief(to); } }
   S.advance = advance;
   function collectCompass() {
     st.compass = true; audio.page(); game.weapons.give('pistol'); game.weapons.give('ammoP', true); game.weapons.give('ammoP', true); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('med', true); game.weapons.give('med', true); giveJournal('plane'); save();
-    say('You find a brass compass among the wreckage, the pilot\'s pistol and a first-aid kit.', 3800, 'nar');
+    say('You find a brass compass from the hold, the air marshal\'s pistol and a first-aid kit.', 3800, 'nar');
     say('Its needle ignores north. It points inland, toward the temple.', 3800, 'think');
-    say('A walkie-talkie is clipped to the pilot\'s seat. It crackles as you pick it up.', 3400, 'nar');
-    setTimeout(() => { if (game.radio) game.radio.give(true); }, 11500);
+    say('A crew walkie-talkie lies in the grass by the cockpit. It crackles as you pick it up.', 3400, 'nar');
+    setTimeout(() => { if (game.radio) game.radio.give(false); }, 6000);
     say('A golden marker now shows where to go. Press N for the map.', 4200, 'tip');
     say('Health does not come back by itself: stand still and press B for a bandage or M for a medkit.', 4600, 'tip');
     say('If an animal gets close, time slows as it strikes: press Q to push it back, then shoot.', 4800, 'tip');
     advance(ST.TEMPLE);
   }
   function collectShard(i) {
-    st.got[i] = 1; audio.shard(); const n = st.got.reduce((a, b, k) => a + (b || st.put[k] ? 1 : 0), 0);
+    st.got[i] = 1; audio.shard(); if (game.cuts) setTimeout(() => game.cuts.play('shard' + i), 4200); const n = st.got.reduce((a, b, k) => a + (b || st.put[k] ? 1 : 0), 0);
     S.manual = null; ui.card('Shard recovered', SHARDS[i].name, `${n} of 5`, 'event'); sayNow(FLAVOR[i], 3800, 'nar');
     if (n >= 5) say('That is all five. The altar at the temple is waiting.', 3400, 'think');
     save(); S.dirty = true;
@@ -312,7 +312,7 @@ export function makeStory(game, ctx) {
   function collectFrag(i) {
     st.frag[i] = 1; audio.shard(); const n = st.frag.reduce((a, b) => a + b, 0);
     S.manual = null;
-    if (n >= 3) { st.got[3] = 1; const tot = st.got.reduce((a, b, k) => a + (b || st.put[k] ? 1 : 0), 0); setTimeout(() => audio.shard(), 500); ui.card('Shard recovered', SHARDS[3].name, `${tot} of 5`, 'event'); sayNow('The three fragments fuse into one: ' + FLAVOR[3].toLowerCase(), 4000, 'nar'); }
+    if (n >= 3) { st.got[3] = 1; if (game.cuts) setTimeout(() => game.cuts.play('shard3'), 5200); const tot = st.got.reduce((a, b, k) => a + (b || st.put[k] ? 1 : 0), 0); setTimeout(() => audio.shard(), 500); ui.card('Shard recovered', SHARDS[3].name, `${tot} of 5`, 'event'); sayNow('The three fragments fuse into one: ' + FLAVOR[3].toLowerCase(), 4000, 'nar'); }
     else { ui.card('Fragment recovered', `${n} of 3`, '', 'event'); sayNow(['Cold dust spills from it as you lift it.', 'It trembles, drawn toward the others.'][n - 1] || 'Another piece.', 3400, 'nar'); }
     save(); S.dirty = true;
   }
@@ -664,13 +664,13 @@ export function makeStory(game, ctx) {
         st.intro = true; save();
         { const tg = slots.plane || planeE || startLoc; game.tele(startLoc.x, startLoc.z, 0, Math.atan2(-(tg.x - startLoc.x), -(tg.z - startLoc.z))); }
         game.sky.setHours(7.4); game.sky.setWeather(0.4); game.sky.wxT = 80;
-        wake(); ui.hold = 4.4; chapterCard(0, 1400);
-        say('The plane went down over an island nobody had ever heard of.', 4200, 'nar');
-        say('Everyone else on board is gone. You are the only survivor.', 4200, 'nar');
-        say('You have to get off this island, but there is no way off. Search the wreck.', 4200, 'think');
+        wake(); ui.hold = 4.4;
+        const go = () => { chapterCard(0, 600); say('You have to get off this island. Search the wreck.', 4200, 'think'); };
+        if (game.cuts && !game.noCine) setTimeout(() => game.cuts.play('wake', { onDone: go }), 1200); else go();
       };
-      // a fresh story opens with the cargo plane coming down (Space skips it)
-      if (game.crash && planeE && !game.noCine) game.crash.play({ site: planeE, startLoc, onDone: afterCrash }); else afterCrash();
+      // a fresh story opens at the airport, then the airliner comes down (Space / Esc skip)
+      const crash = () => { if (game.crash && planeE && !game.noCine) game.crash.play({ site: planeE, startLoc, onDone: afterCrash }); else afterCrash(); };
+      if (game.cuts && !game.noCine) game.cuts.play('intro', { onDone: crash }); else crash();
     } else {
       chapterCard(st.stage, 900);
     }

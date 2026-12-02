@@ -49,7 +49,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
   <div id="place"></div>
   <div id="feed"></div>
   <div id="toast"></div>
-  <div id="slowFx"></div><div id="ehp"><i></i></div><div id="hsBanner"></div><div id="radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v5M8 7h8a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM10 10h4M10 12.5h4M10 15h4M12 18.5h.01"/></svg><b>Overwatch</b><span></span></div><div id="pushHint"><kbd>Q</kbd> Push back</div>
+  <div id="slowFx"></div><div id="ehp"><i></i></div><div id="hsBanner"></div><div id="cut"><div id="cutArt"></div><div class="bar top"></div><div class="bar bot"><div id="cutPort"></div><div class="tx"><div id="cutWho"></div><div id="cutTxt"></div></div><div class="hint"><kbd>Space</kbd> next &nbsp; <kbd>Esc</kbd> skip</div></div></div><div id="radio"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 2v5M8 7h8a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1H8a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1zM10 10h4M10 12.5h4M10 15h4M12 18.5h.01"/></svg><b>Overwatch</b><span></span></div><div id="pushHint"><kbd>Q</kbd> Push back</div>
   <div id="prompt" class="hidden"></div>
   <div id="xh"></div>
   <div id="jz"></div>

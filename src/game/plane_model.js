@@ -107,6 +107,7 @@ export function buildPlane() {
   add(bank, loft(HULL, 11.5, BREAK_Z, { a0: 205, a1: 335, seg: 14, grow: 0.012 }), paintD);    // grey belly
   for (const [a0, a1] of [[-7, 5], [175, 187]]) add(bank, loft(HULL, 10.2, BREAK_Z, { a0, a1, seg: 3, grow: 0.02 }), stripe);   // cheat line
   add(bank, loft(HULL, 12.45, 11.55, { a0: 22, a1: 158, seg: 16, grow: 0.02, step: 0.3 }), glass);                                // windscreen
+  for (let z = 9.6; z > BREAK_Z + 0.6; z -= 0.82) for (const [a0, a1] of [[10, 19], [161, 170]]) add(bank, loft(HULL, z, z - 0.34, { a0, a1, seg: 2, grow: 0.022 }), glass);   // passenger windows
   for (const [a0, a1] of [[20, 56], [124, 160]]) add(bank, loft(HULL, 11.55, 10.5, { a0, a1, seg: 5, grow: 0.02, step: 0.3 }), glass);   // side windows
   for (const s of [-1, 1]) {
     for (const z of [6.4, 0.2, -3.6]) { const w = add(bank, new THREE.CircleGeometry(0.2, 14), glass, s * 2.158, 0.55, z); w.rotation.y = s * Math.PI / 2; }
@@ -174,7 +175,7 @@ function tailParts(tail, { paint, paintD, stripe }, add) {
 export function buildWreck() {
   const g = new THREE.Group();
   const M = (c, r, m, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, side: THREE.DoubleSide, ...o });
-  const paint = M(0xbfc3c4, 0.72, 0.2), paintD = M(0x6d7378, 0.75, 0.3), stripe = M(0xa5461f, 0.7, 0.15), glass = M(0x0a141b, 0.25, 0.7);
+  const paint = M(0x66696b, 0.9, 0.12), paintD = M(0x34383b, 0.92, 0.15), stripe = M(0x5a2716, 0.9, 0.08), glass = M(0x06090c, 0.35, 0.5);      // burnt out: soot-dark paint
   const black = M(0x1b1d1f, 0.85, 0.2), burnt = M(0x191614, 1, 0.05), propM = M(0x232527, 0.7, 0.4), metal = M(0x8d9093, 0.5, 0.6), inner = M(0x4b5054, 0.9, 0.2);
   const add = (p, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; p.add(m); return m; };
   const WH = HULL.filter((k) => k[0] >= BREAK_Z).concat([[-11, 2.15, 2.15, 0]]), END = -11;
@@ -186,6 +187,7 @@ export function buildWreck() {
   add(g, loft(WH, 11.5, END, { a0: 205, a1: 335, seg: 14, grow: 0.012 }), paintD);
   for (const [a0, a1] of [[-7, 5], [175, 187]]) add(g, loft(WH, 10.2, END, { a0, a1, seg: 3, grow: 0.02 }), stripe);
   add(g, loft(WH, 12.45, 11.55, { a0: 22, a1: 158, seg: 16, grow: 0.02, step: 0.3 }), glass);
+  for (let z = 9.6; z > 4.6; z -= 0.82) for (const [a0, a1] of [[10, 19], [161, 170]]) add(g, loft(WH, z, z - 0.34, { a0, a1, seg: 2, grow: 0.022 }), glass);   // passenger windows (forward cabin; aft of the wing the side is torn open)
   for (const [a0, a1] of [[20, 56], [124, 160]]) add(g, loft(WH, 11.55, 10.5, { a0, a1, seg: 5, grow: 0.02, step: 0.3 }), glass);
   add(g, loft(WH, END + 0.9, END, { grow: 0.02 }), burnt);                                                                    // scorched rim of the break
   add(g, loft(WH, 4.4, 3.4, { a0: 60, a1: 200, seg: 10, grow: 0.02 }), burnt); add(g, loft(WH, -8.4, -9.4, { a0: 60, a1: 200, seg: 10, grow: 0.02 }), burnt);

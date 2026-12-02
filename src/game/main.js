@@ -1,5 +1,6 @@
 import { makeRadio } from './radio.js';
 import { makeShop, KILL_COINS } from './shop.js';
+import { makeCutscenes } from './cutscenes.js';
 import * as THREE from 'three';
 import { installFog, installGrade, U } from './shaderlib.js';
 import { generateWorld, world, groundH, HALF, CELL, W, MAIN } from './world.js';
@@ -396,6 +397,9 @@ async function boot() {
   function openJournal() { if (state !== 'playing') return; state = 'map'; player.active = false; player.keys.clear(); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; story.renderJournal(); $('journal').classList.remove('hidden'); }
   function openShop() { if (state !== 'playing' || game.dead) return; state = 'map'; player.active = false; player.keys.clear(); weapons.setTrigger(false); weapons.setAim(false); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; shop.open(); }
   game.openShop = openShop; game.resume = () => resume();
+  // a cutscene freezes play exactly like the map does, and gives control back when it ends
+  game.holdForCut = (on) => { if (on) { if (state === 'playing') { state = 'map'; player.active = false; player.keys.clear(); weapons.setTrigger(false); weapons.setAim(false); if (document.pointerLockElement) document.exitPointerLock(); } } else if (state === 'map' && !shop.isOpen && !bag.shown) resume(); };
+  const cuts = makeCutscenes(game); game.cuts = cuts;
   function openBag() { if (state !== 'playing' || game.dead) return; state = 'map'; player.active = false; player.keys.clear(); weapons.setTrigger(false); weapons.setAim(false); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; bag.open(); }
   bag.onClose(() => { if (state === 'map') resume(); });
   game.closeOverlay = resume; game.openBag = openBag;
@@ -419,6 +423,7 @@ async function boot() {
     if (!$('shot').classList.contains('hidden')) { if (k === 'Escape' || k === 'KeyP') closeShot(); return; }
     if (k === 'Escape') { if (state === 'playing') pause(); else if (state === 'paused') resume(); else if (state === 'map') resume(); return; }
     if (k === 'Tab') { e.preventDefault(); if (state === 'playing') openBag(); else if (state === 'map' && bag.shown) resume(); return; }
+    if (cuts.active) return;
     if (k === 'KeyU') { if (state === 'playing') openShop(); else if (state === 'map' && shop.isOpen) resume(); return; }
     if (state === 'map') { if (bag.shown) { if (k.startsWith('Digit')) { weapons.key(k, game); bag.render(); } return; } if (k === 'KeyN' || k === 'KeyJ') resume(); return; }
     if (state === 'paused') return;
