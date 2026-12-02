@@ -122,8 +122,10 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
   const inPen = (x, z) => { const [lx, lz] = toL(x, z); return Math.abs(lx - PX) < PW - 0.4 && Math.abs(lz - PZ) < PD - 0.4; };
 
   // ---- the rope between your hand and the animal you lead
-  const ropeGeo = new THREE.BufferGeometry(); ropeGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(36), 3));
-  const ropeLine = new THREE.Line(ropeGeo, new THREE.LineBasicMaterial({ color: 0xb39a6a })); ropeLine.frustumCulled = false; ropeLine.visible = false; scene.add(ropeLine);
+  // (two crossed ribbons, so it has thickness from every side: a 1-pixel line could not be seen)
+  const RN = 12, ropeGeo = new THREE.BufferGeometry(); ropeGeo.setAttribute('position', new THREE.Float32BufferAttribute(new Float32Array(RN * 4 * 3), 3));
+  { const ix = []; for (let r = 0; r < 2; r++) for (let i = 0; i < RN - 1; i++) { const a = r * RN * 2 + i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } ropeGeo.setIndex(ix); }
+  const ropeLine = new THREE.Mesh(ropeGeo, new THREE.MeshBasicMaterial({ color: 0x8f7748, side: THREE.DoubleSide })); ropeLine.frustumCulled = false; ropeLine.visible = false; scene.add(ropeLine);
 
   const PAY = { cow: 30, horse: 45 };
   let cur = null, lead = null, chopCd = 0, swing = 0, mine = false;
@@ -194,12 +196,13 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
       ropeLine.visible = !!lead && !player.mount;
       if (ropeLine.visible) {
         const a = lead, p = ropeGeo.attributes.position, sx = Math.cos(player.yaw), sz = -Math.sin(player.yaw), x0 = px + sx * 0.28, y0 = player.pos.y - 0.62, z0 = pz + sz * 0.28, k = a.scale || 1, x1 = a.x + Math.cos(a.h) * 0.85 * k, y1 = a.y + (a.kind === 'cow' ? 1.15 : 1.5) * k, z1 = a.z + Math.sin(a.h) * 0.85 * k, len = Math.hypot(x1 - x0, z1 - z0), sag = Math.max(0.05, 0.9 - len * 0.12);
-        for (let i = 0; i < 12; i++) { const u = i / 11; p.setXYZ(i, x0 + (x1 - x0) * u, Math.max(groundH(x0 + (x1 - x0) * u, z0 + (z1 - z0) * u) + 0.04, y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * sag), z0 + (z1 - z0) * u); } p.needsUpdate = true;
+        const ox = -(z1 - z0) / (len || 1) * 0.022, oz = (x1 - x0) / (len || 1) * 0.022;
+        for (let i = 0; i < RN; i++) { const u = i / (RN - 1), x = x0 + (x1 - x0) * u, z = z0 + (z1 - z0) * u, y = Math.max(groundH(x, z) + 0.05, y0 + (y1 - y0) * u - Math.sin(u * Math.PI) * sag); p.setXYZ(i * 2, x, y - 0.022, z); p.setXYZ(i * 2 + 1, x, y + 0.022, z); p.setXYZ(RN * 2 + i * 2, x - ox, y, z - oz); p.setXYZ(RN * 2 + i * 2 + 1, x + ox, y, z + oz); } p.needsUpdate = true;
       }
       // what E would do right now
       cur = null; let label = '';
       if (player.active && !game.dead && !player.seated && !game.cine) {
-        if (m) { cur = { kind: 'dismount' }; label = inPen(px, pz) ? 'Stable the horse' : 'Get down'; }
+        if (m) { cur = { kind: 'dismount', quiet: Math.hypot(player.vel.x, player.vel.z) > 1.5 }; label = inPen(px, pz) ? 'Stable the horse' : 'Get down'; }
         else if (!far) {
           let bd = 1e9;
           for (const s of stations) { const d = Math.hypot(s.x - px, s.z - pz); if (d < s.r && d < bd) { bd = d; cur = { kind: 'station', s }; label = s.id === 'chop' ? 'Chop wood  (' + H.wood + ')' : s.verb; } }
@@ -213,7 +216,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
         }
       }
       const pr = $('prompt');
-      if (pr) { if (cur && !player.underwater) { const h = '<b>E</b> ' + label; pr.classList.remove('hidden'); if (pr.dataset.hs !== h) { pr.dataset.hs = h; pr.dataset.h = ''; pr.innerHTML = h; } mine = true; } else if (mine) { mine = false; pr.dataset.hs = ''; pr.classList.add('hidden'); } }
+      if (pr) { if (cur && !cur.quiet && !player.underwater) { const h = '<b>E</b> ' + label; pr.classList.remove('hidden'); if (pr.dataset.hs !== h) { pr.dataset.hs = h; pr.dataset.h = ''; pr.innerHTML = h; } mine = true; } else if (mine) { mine = false; pr.dataset.hs = ''; pr.classList.add('hidden'); } }
     },
   };
   return out;
