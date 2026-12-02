@@ -617,7 +617,8 @@ export function makeVehicles(scene, ctx) {
     }
     // (wheels done)
     // lights
-    const night = out.night || 0, on = v.lights;
+    const night = out.night || 0; if (v.occupied && night > 0.35) v.lights = true;      // driven after dark: the lights are always on
+    const on = v.lights;
     if (v.lampM) v.lampM.color.setRGB(on ? 2.4 : 0.22, on ? 2.2 : 0.22, on ? 1.7 : 0.2);
     if (v.tailM) { const b = v.braking && v.occupied; v.tailM.color.setRGB(b ? 2.2 : on ? 0.9 : 0.25, b ? 0.12 : 0.03, b ? 0.1 : 0.03); }
     v.vis.hl.intensity = on && !v.occupied ? 7 : on ? 4 : 0;

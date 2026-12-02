@@ -34,7 +34,7 @@ export function makeCutscenes(game) {
   const hush = () => { try { if (synth) synth.cancel(); } catch (e) { /* ignore */ } if (audioEl) { audioEl.onended = audioEl.onerror = null; audioEl.pause(); audioEl = null; } };
   function speak(id, line, done) {
     hush(); let fired = false; const fin = () => { if (!fired && !C.manual) { fired = true; done(); } };
-    const read = line.who === 'cap' ? 2400 : 1600 + line.text.length * 70;
+    const read = line.ms || (line.who === 'cap' ? 2400 : 1600 + line.text.length * 70);
     if (!recorded.has(id) || vol() <= 0) return C.manual ? 0 : setTimeout(fin, read);
     try { const a = new Audio('/audio/vo/' + id + '.mp3'); a.volume = Math.min(1, vol()); audioEl = a; a.onended = () => setTimeout(fin, 320); a.onerror = () => setTimeout(fin, read); const p = a.play(); if (p && p.catch) p.catch(() => setTimeout(fin, read)); } catch (e) { return setTimeout(fin, read); }
     return C.manual ? 0 : setTimeout(fin, 15000);          // never hangs on a file that does not play
@@ -43,7 +43,7 @@ export function makeCutscenes(game) {
     active: false,
     /** play CUTS[id] (once per save unless again = true); resolves when it ends or is skipped */
     play(id, { again = false, onDone } = {}) {
-      const scenes = CUTS[id]; seen = seen || (game.story && game.story.st ? (game.story.st.cuts || (game.story.st.cuts = {})) : {});
+      const scenes = CUTS[id] && CUTS[id].length ? CUTS[id] : null; seen = seen || (game.story && game.story.st ? (game.story.st.cuts || (game.story.st.cuts = {})) : {});
       if (!scenes || !el || (!again && seen[id]) || C.active) { if (onDone) onDone(); return false; }
       seen[id] = 1; if (game.story && game.story.save) game.story.save();
       C.active = true; if (game.holdForCut) game.holdForCut(true);

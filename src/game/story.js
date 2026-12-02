@@ -16,17 +16,17 @@ const ST = { WAKE: 0, TEMPLE: 1, SHARDS: 2, LIGHT: 3, DINO: 4, BOSS: 5, CELL: 6,
 // Overwatch's side of the story: a search-and-rescue team out of Port Calder flying drones over the island. They brief you at every
 // chapter, slowly piece together what Project Gateway was, lose you when you cross into the other world, and fly you home at the end.
 const BRIEF = {
-  1: ['Overwatch to Captain. That compass you found is Gateway property. Your cargo manifest listed it as "survey equipment". Follow it.', 'Our drones cannot get near the temple. Something there scrambles every instrument we have.'],
-  2: ['We pulled the file on Project Gateway. Dr. Elara Voss, twelve researchers, a portal under that temple. All of them reported missing two years ago.', 'Five shards, Captain. Start with the old cabin, it is the closest and it looks quiet. We will watch your back.'],
-  3: ['Captain, our readings around the temple just went off the scale. Whatever you did, the gateway is waking up.', 'If you step through, we lose you. Find Voss\'s lab on the other side. If there is a way home, it is there.'],
-  4: ['Captain, do you read? Signal is breaking up. If you can hear this, the lab, find the lab.'],
-  5: ['Faint signal, Captain. There is a helicopter on your side, Gateway\'s own. Something very big is sitting on top of it.'],
-  6: ['Voss\'s notes say the helicopter needs a power cell. The tar pits. Watch your footing.'],
-  7: ['Flight computer is in the raptor nests. They hunt in packs, Captain. Keep moving and do not let them flank you.'],
-  8: ['You are back, Captain! Good to hear you. For the helicopter you need a toolkit and fuel. The old mine and the ranger station.'],
-  9: ['That is everything. Get it to the helicopter and start the repair. We are clearing a landing zone at Port Calder.'],
-  10: ['Rotors turning. Fly her through the gateway, Captain. We will pick you up on the other side.'],
-  11: ['We see you, Captain! Turn east and follow the drones. You are going home.'],
+  1: ['The needle does not point north. It points inland, and something in your chest pulls the same way.', 'There is a temple on this island. You have never seen it, and you know exactly where it is.'],
+  2: ['The altar is warm under your hand. Five hollows in the stone, five pieces missing. You can feel where each one lies.', 'The nearest is in the old cabin.'],
+  3: ['The stone hums through your bones. The doorway under the temple is waking.', 'Whatever took the people who built this place, the way out is through it.'],
+  4: ['The pull is gone. This is not your island any more. North, a building. Start there.'],
+  5: ['A helicopter on a pad, whole. And something very large asleep on top of it.'],
+  6: ['No power in her. The cell was taken to the tar pits. Watch your footing.'],
+  7: ['The flight computer is in the raptor nests. They hunt in packs. Keep moving, never let them reach your side.'],
+  8: ['Back. The pull returns the moment you step through. A toolkit and fuel: the old mine, the ranger station.'],
+  9: ['That is everything. Get it to the helicopter.'],
+  10: ['Rotors turning. Through the doorway, and home.'],
+  11: ['Open sea. Turn east and do not look back.'],
 };
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
@@ -289,7 +289,7 @@ export function makeStory(game, ctx) {
     const go = () => { ui.card('Chapter ' + ROMAN[i], c[0], c[1], 'chapter'); audio.chapter && audio.chapter(); };
     if (delay) setTimeout(go, delay); else go();
   }
-  function brief(to) { if (game.cuts && to >= 1) { setTimeout(() => { if (st.stage === to) game.cuts.play('ch' + to); }, to === 1 ? 9000 : 4500); return; } const L = BRIEF[to]; if (!L || !game.radio) return; L.forEach((line, i) => setTimeout(() => { if (st.stage === to && game.radio.has) game.radio.say(line, Math.max(4200, 1400 + line.length * 58)); }, (to === 1 ? 19000 : 7000) + i * 9500)); }
+  function brief(to) { const L = BRIEF[to]; if (!L) return; L.forEach((line, i) => setTimeout(() => { if (st.stage === to) say(line, Math.max(4600, 1600 + line.length * 62), 'think'); }, (to === 1 ? 7000 : 5000) + i * 8500)); if (to === ST.SHARDS && game.radio && !game.radio.has) setTimeout(() => game.radio.give(true), 2500); }
   function advance(to) { if (to > st.stage) { st.stage = to; S.manual = null; save(); S.dirty = true; chapterCard(to); brief(to); } }
   S.advance = advance;
   function collectCompass() {
@@ -297,7 +297,7 @@ export function makeStory(game, ctx) {
     say('You find a brass compass from the hold, the air marshal\'s pistol and a first-aid kit.', 3800, 'nar');
     say('Its needle ignores north. It points inland, toward the temple.', 3800, 'think');
     say('A crew walkie-talkie lies in the grass by the cockpit. It crackles as you pick it up.', 3400, 'nar');
-    setTimeout(() => { if (game.radio) game.radio.give(false); }, 6000);
+
     say('A golden marker now shows where to go. Press N for the map.', 4200, 'tip');
     say('Health does not come back by itself: stand still and press B for a bandage or M for a medkit.', 4600, 'tip');
     say('If an animal gets close, time slows as it strikes: press Q to push it back, then shoot.', 4800, 'tip');
@@ -665,7 +665,7 @@ export function makeStory(game, ctx) {
         { const tg = slots.plane || planeE || startLoc; game.tele(startLoc.x, startLoc.z, 0, Math.atan2(-(tg.x - startLoc.x), -(tg.z - startLoc.z))); }
         game.sky.setHours(7.4); game.sky.setWeather(0.4); game.sky.wxT = 80;
         // no music from the crash until he is on his feet: first the cabin and the people in it, then his eyes open
-        const go = () => { if (audio.holdMusic) audio.holdMusic(false); chapterCard(0, 600); say('You have to get off this island. Search the wreck.', 4200, 'think'); };
+        const go = () => { if (audio.holdMusic) audio.holdMusic(false); chapterCard(0, 600); say('You were thrown clear. Nobody else was. Search the wreck.', 4800, 'think'); };
         const eyes = () => { wake(); ui.hold = 4.4; if (game.cuts && !game.noCine) setTimeout(() => game.cuts.play('wake', { onDone: go }), 1200); else go(); };
         if (game.cuts && !game.noCine) game.cuts.play('after', { onDone: eyes }); else eyes();
       };

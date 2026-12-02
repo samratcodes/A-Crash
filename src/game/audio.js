@@ -236,6 +236,8 @@ export class Audio {
   /** coins: a small two-note chime */
   coin() { if (!this.ready) return; this._tone(1568, 1568, 0.12, 0.05, 0, 'triangle'); this._tone(2093, 2093, 0.22, 0.045, 0, 'triangle', 0.07); }
   /** the background music track on / off */
+  /** the Sight stirring: a soft low swell (no radio any more) */
+  sense() { /* silent for now */ }
   setMusic(on) { MUSIC = on ? 1 : 0; }
   holdMusic(on) { HOLD = on ? 1 : 0; }
   /** walkie-talkie squelch: two short blips and a breath of static */

@@ -1,4 +1,5 @@
 import { makeRadio } from './radio.js';
+import { makeRain } from './rain.js';
 import { makeShop, KILL_COINS } from './shop.js';
 import { makeCutscenes } from './cutscenes.js';
 import * as THREE from 'three';
@@ -521,7 +522,7 @@ async function boot() {
   // ------------------------------------------------------------------ frame
   const teal = new THREE.Color(0.03, 0.2, 0.22);
   let wet = 0, perfT = 0, perfN = 0, caveAmt = 0;
-  const envV = { night: 0, day: 1, wet: 0 };
+  const envV = { night: 0, day: 1, wet: 0 }, rainFx = makeRain(scene);
   const cone = { cull: false, fx: 1, fz: 0, yaw: 0, half: 3 }, camDir = new THREE.Vector3(); let fieldI = 0, shadowTick = 0;
   const cabI = cab;
   function indoorsNow() {
@@ -598,7 +599,7 @@ async function boot() {
       alertCool -= sdt;
       if (dimension.dim) dinos.update(t, sdt, tgt, { dead: game.dead, indoors }); else { animals.update(t, sdt, tgt, { dead: game.dead, indoors }); wraiths.update(sdt, { alive: !game.dead, night, t }); }
       if (psdt > 0 && !player.seated) player._collideCreatures(player.pos);   // and again once they have moved, so nothing ends the frame inside you
-      if (!radio.has && (game.mode === 'open' || (story.st && story.st.compass))) radio.give(game.mode === 'open');
+      if (!radio.has && (game.mode === 'open' || (story.st && story.st.stage >= 2))) radio.give(false);      // the Sight: woken at the temple altar
       radio.update(dt, pos.x, pos.z, dimension.dim ? [dinos.list] : [animals.list], dimension.dim ? null : wraiths.list);
       darkfx.update(t, camPos, dimension.mix != null ? dimension.mix : (dimension.dim ? 1 : 0), pos);
       { const sp = player.seated ? player.seated.p : pos, fy = player.seated ? sp.y : pos.y - player.eye; pickups.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead }); game.nightK = night; story.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead });
@@ -617,6 +618,7 @@ async function boot() {
       if (game.dead) { health.deadT += dt; if (health.deadT > 3.6) respawn(); }
     }
     $('rainfx').style.opacity = indoors ? 0 : clamp((wth - 0.5) * 1.4, 0, 0.6);
+    rainFx.update(dt, camera, indoors || dimension.dim ? 0 : clamp((wth - 0.3) / 0.5, 0, 1), envV.night || 0); player.night = dimension.dim ? 0 : (envV.night || 0);
     if (state === 'playing') {
       const i = Math.round((pos.x + HALF) / CELL), j = Math.round((pos.z + HALF) / CELL);
       const forest = world.ctrl[(clamp(j, 0, W - 1) * W + clamp(i, 0, W - 1)) * 4] / 255;

@@ -30,9 +30,9 @@ const DIRS = ['ahead', 'ahead, to your right', 'on your right', 'behind you, rig
 const NAMES = { tiger: 'tiger', bear: 'bear', wolf: 'wolves', elephant: 'elephant', trex: 'rex', raptor: 'raptors' };
 const pick = (a) => a[(Math.random() * a.length) | 0];
 const RLINES = {
-  hunt: [(n, d) => `Captain, ${n} ${d}. Coming in fast.`, (n, d) => `Heads up. ${n[0].toUpperCase() + n.slice(1)}, ${d}.`, (n, d) => `Movement ${d}. It's a ${n}. Get ready.`, (n, d) => `Watch it, ${n} closing ${d}.`],
-  pack: [(n, d) => `Wolves ${d}, Captain. More than one.`, (n, d) => `You've got wolves ${d}. Don't let them circle you.`],
-  zomb: [(d) => `Walkers ${d}. Go for the head.`, (d) => `Captain, walkers on you, ${d}.`, (d) => `More of those things ${d}. Head shots.`],
+  hunt: [(n, d) => `You feel it before you see it: ${n}, ${d}.`, (n, d) => `A cold pull ${d}. ${n[0].toUpperCase() + n.slice(1)}.`, (n, d) => `The hair on your neck rises. ${n[0].toUpperCase() + n.slice(1)} ${d}, closing.`, (n, d) => `Something hunts you ${d}. ${n[0].toUpperCase() + n.slice(1)}.`],
+  pack: [(n, d) => `Many heartbeats ${d}. Wolves.`, (n, d) => `Wolves ${d}. Do not let them circle you.`],
+  zomb: [(d) => `The dead are close, ${d}.`, (d) => `No heartbeat, and still it walks. ${d[0].toUpperCase() + d.slice(1)}.`, (d) => `The burned ones, ${d}. Aim for the head.`],
   push: ['Shove it back with Q, then fire.', 'Push it off you, Q, and shoot.'],
 };
 
@@ -56,16 +56,16 @@ export function makeRadio(game) {
     say(text, ms, clip) {
       if (!R.has) return;
       ms = ms || Math.max(2600, 1300 + text.length * 55);
-      if (game.audio && game.audio.radio) game.audio.radio();
+      if (game.audio && game.audio.sense) game.audio.sense();
       if (el) { txt.textContent = text; el.classList.add('talk'); showT = ms / 1000 + 0.4; }
       // Maya's recorded voice (public/audio/vo/radio_<clip>.mp3); a call with no recording is text and squelch only
-      if (clip) try { const vol = Math.max(0, Math.min(1, Number(Settings.get('vol', 0.55)) / 0.55)); if (vol > 0) { if (voiceEl) voiceEl.pause(); voiceEl = new Audio('/audio/vo/radio_' + clip + '.mp3'); voiceEl.volume = Math.min(1, vol * 0.95); const pr = voiceEl.play(); if (pr && pr.catch) pr.catch(() => {}); } } catch (e) { /* no audio */ }
+      if (false && clip) try { const vol = Math.max(0, Math.min(1, Number(Settings.get('vol', 0.55)) / 0.55)); if (vol > 0) { if (voiceEl) voiceEl.pause(); voiceEl = new Audio('/audio/vo/radio_' + clip + '.mp3'); voiceEl.volume = Math.min(1, vol * 0.95); const pr = voiceEl.play(); if (pr && pr.catch) pr.catch(() => {}); } } catch (e) { /* no audio */ }
       cool = ms / 1000 + 2;
     },
     /** the player now carries the radio; first = play the hello from Overwatch */
     give(first) {
       R.has = true; if (el) el.classList.add('on');
-      if (first && !greeted) { greeted = true; setTimeout(() => R.say('Captain, this is Overwatch. We have drones over you. We will call it if anything gets close.', 5200, 'greet'), 600); }
+      if (first && !greeted) { greeted = true; setTimeout(() => R.say('Something in the altar wakes in you. You can feel what hunts you, before you see it.', 6000), 600); }
     },
     _dbg() { return { cool: +cool.toFixed(1), t: +t.toFixed(1), scanT: +scanT.toFixed(2), threat: +R.threat.toFixed(2), has: R.has }; },
     reset() { R.has = false; greeted = false; pushTold = false; seen.clear(); if (el) el.classList.remove('on', 'talk'); },
@@ -91,7 +91,7 @@ export function makeRadio(game) {
       R.threat += (danger - R.threat) * 0.35;
       if (!R.has || cool > 0 || (game.cine)) return;
       const hp = game.health ? game.health.hp : 100;
-      if (hp > 0 && hp < 35 && t - (seen.get('hp') || -1e9) > 75 && !game.dead) { seen.set('hp', t); const h2 = Math.random() < 0.5; R.say(h2 ? 'Your vitals are dropping. Bandage up, now. (B bandage, M medkit)' : 'You are hurt, Captain. Fall back and patch up. (B bandage, M medkit)', 0, h2 ? 'hurt2' : 'hurt1'); return; }
+      if (hp > 0 && hp < 35 && t - (seen.get('hp') || -1e9) > 75 && !game.dead) { seen.set('hp', t); const h2 = Math.random() < 0.5; R.say(h2 ? 'Your heart is failing you. Bandage up, now. (B bandage, M medkit)' : 'You are badly hurt. Fall back and patch up. (B bandage, M medkit)', 0, h2 ? 'hurt2' : 'hurt1'); return; }
       if (hunt) {
         seen.set(hunt.pack || hunt, t); const d = dirOf(hunt.x, hunt.z);
         let line = hunt.kind === 'wolf' && pack > 1 ? pick(RLINES.pack)(NAMES[hunt.kind], d) : pick(RLINES.hunt)(NAMES[hunt.kind], d);

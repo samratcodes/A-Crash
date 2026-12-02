@@ -1,5 +1,6 @@
 // Extra ruins, camps and artifacts on Verdant Isle. Each builder gets (kit, extra, out) and works in the site's local frame (+x points toward the cabin).
 import { makeSeats } from './seat.js';
+import { loadPeople, person } from './intro3d.js';
 import { buildWreck } from './plane_model.js';
 import * as THREE from 'three';
 import { makeOut, begin, end, pillar } from './ruins_common.js';
@@ -117,6 +118,9 @@ function plane(kit, e, out) {
     SL.push({ x: -4.4, y: FL + 0.26, z: 0.25, ry: 0.7, rx: 1.5 }, { x: 3.1, y: FL + 0.28, z: -0.2, ry: 2.6, rx: -1.45 }, { x: -12.6, y: st.gy(-12.6, 1.6) + 0.25, z: 1.6, ry: 1.1, rx: 1.4 }, { x: -14.2, y: st.gy(-14.2, -1.9) + 0.02, z: -1.9, ry: -0.6, rx: -0.2, rz: 0.3 });
     SL.push({ x: 8.5, y: FL, z: 0.7, ry: Math.PI / 2 }, { x: 8.5, y: FL, z: -0.7, ry: Math.PI / 2 });                                                   // the two cockpit seats
     const sg = makeSeats(SL, { worn: true, shadows: true }), [wx, wz] = st.W(0, 0); sg.position.set(wx, 0, wz); sg.rotation.y = -st.phi; g.add(sg);
+    // the others never left: burned in their seats
+    const sat = SL.filter((q) => Math.abs(q.ry - Math.PI / 2) < 0.06 && q.x < 7).filter((q, i) => i % 3 === 0).slice(0, 12), WHO = ['male_adult_05', 'female_adult_01', 'business_male_02'];
+    loadPeople(WHO).then(() => sat.forEach((q, i) => { const b = person(WHO[i % 3], { burnt: true, pose: 'sleep', nod: 0.4 + (i % 4) * 0.12, loll: (i % 2 ? -1 : 1) * (0.3 + (i % 3) * 0.2) }); if (!b) return; b.position.set(q.x, q.y, q.z); b.rotation.y = Math.PI / 2; b.traverse((n) => { n.castShadow = false; }); sg.add(b); }));
   }
   st.colBox(-1.5, 1.24, 8.6, 0.6, FL + 1.0); st.colBox(-1.5, -1.24, 8.6, 0.6, FL + 1.0);                 // the seat blocks; the aisle stays clear
   st.put('metal', boxG(0.8, 0.9, 0.36, 1), -3.2, FL + 0.2, 0.2, 0.4, 1.4, 0);                              // the drinks trolley, on its side in the aisle

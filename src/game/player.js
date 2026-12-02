@@ -44,7 +44,7 @@ export class Player {
       if (e.repeat) return;
       this.keys.add(e.code);
       if (e.code === 'KeyG' && !this.seated && this.canFly) { this.setMode(this.mode === 'fly' ? 'walk' : 'fly'); }
-      if (e.code === 'KeyF' && !this.seated) { this.flash = !this.flash; this.onToast && this.onToast(this.flash ? 'Flashlight on' : 'Flashlight off'); }
+      if (e.code === 'KeyF' && !this.seated) { const dark = (this.night || 0) > 0.45; if (dark) { this.flashOff = !this.flashOff; this.flash = false; } else { this.flash = !this.flash; this.flashOff = false; } const on = dark ? !this.flashOff : this.flash; this.onToast && this.onToast(on ? 'Torch on' : 'Torch off'); }
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => { this.keys.clear(); this.ptr.in = false; });
@@ -345,7 +345,8 @@ export class Player {
     cam.position.set(pos.x + rx * bobX, pos.y + bobY, pos.z + rz * bobX);
     cam.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
-    const tgt = this.flash ? 38 : 0; this.spot.intensity += (tgt - this.spot.intensity) * (1 - Math.exp(-dt * 20));
+    const dark = (this.night || 0) > 0.45; if (!dark) this.flashOff = false;                 // the torch comes on by itself when night falls (F switches it off)
+    const tgt = this.flash || (dark && !this.flashOff) ? 38 : 0; this.spot.intensity += (tgt - this.spot.intensity) * (1 - Math.exp(-dt * 20));
     cam.updateMatrixWorld();
   }
 }

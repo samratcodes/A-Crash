@@ -10,10 +10,10 @@ import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 // Two rigged human models (public/models/person_m.glb, person_f.glb; credits in public/models/README.txt), posed here by turning
 // their bones: seated, asleep, standing. Clothes are re-coloured per person so a cabin is not forty copies of one man.
 export const PEOPLE = ['pilot_male_01', 'pilot_male_02', 'business_female_01', 'male_adult_01', 'male_adult_05', 'female_adult_01', 'female_adult_04', 'business_male_02'];
-const ASSETS = {}; let assetsP = null;
-export function loadPeople() {
-  if (!assetsP) { const L = new GLTFLoader(); assetsP = Promise.all(PEOPLE.map((n) => new Promise((res) => L.load('/models/people/' + n + '.glb', (g) => { ASSETS[n] = g; res(); }, undefined, () => res())))); }
-  return assetsP;
+const ASSETS = {}, LOADS = {};
+export function loadPeople(names = PEOPLE) {
+  const L = new GLTFLoader();
+  return Promise.all(names.map((n) => LOADS[n] || (LOADS[n] = new Promise((res) => L.load('/models/people/' + n + '.glb', (g) => { ASSETS[n] = g; res(); }, undefined, () => res())))));
 }
 const _pq = new THREE.Quaternion(), _rq = new THREE.Quaternion(), _ax = new THREE.Vector3();
 /** turn a bone about a WORLD axis (x right-of-screen for a figure facing +z, y up, z forward) by `ang` radians */
@@ -24,7 +24,7 @@ function person(name, o = {}) {
   const root = skClone(src.scene), B = {};
   root.traverse((n) => {
     if (n.isBone || /^Bip01/.test(n.name)) { const k = BONE[n.name.replace(/^Bip01_?/, '')]; if (k) B[k] = n; }
-    if (n.isMesh) { n.frustumCulled = false; if (n.material.normalScale) n.material.normalScale.set(0.6, 0.6); }
+    if (n.isMesh) { n.frustumCulled = false; if (n.material.normalScale) n.material.normalScale.set(0.6, 0.6); if (o.burnt) { n.material = n.material.clone(); n.material.color.setHex(/opacity/i.test(n.material.name) ? 0x0c0a09 : 0x231a14); n.material.roughness = 1; n.material.emissive = new THREE.Color(0x000000); } }
   });
   const g = new THREE.Group(); g.add(root); g.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root), k = (o.height || (/female/.test(name) ? 1.68 : 1.8)) / Math.max(0.01, box.max.y - box.min.y); root.scale.multiplyScalar(k); root.position.y = -box.min.y * k; root.position.x = -(box.min.x + box.max.x) / 2 * k; root.position.z = -(box.min.z + box.max.z) / 2 * k; g.updateMatrixWorld(true);
@@ -87,15 +87,15 @@ const GEAR_Y = 3.55;      // model origin above the tarmac when it stands on its
 // ---------------------------------------------------------------------------------------------------------------- airport
 function airport() {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 2, 0.5, 9000), glow = glowTex();
-  scene.fog = new THREE.FogExp2(0xd99a72, 0.00042);
-  const dome = skyDome(0x24335c, 0xe9a070, 0xffd9a0); scene.add(dome);
+  scene.fog = new THREE.FogExp2(0xcfdcea, 0.00034);
+  const dome = skyDome(0x2f6fc4, 0x9cc4ea, 0xf4e6cf); scene.add(dome); clouds(scene, puffTex(), 46, 0xffffff, 900, 1700, 9000, 1500, 0.75);
   const sunDir = new THREE.Vector3(-0.72, 0.13, -0.68).normalize();
-  const sun = new THREE.DirectionalLight(0xffc58a, 5.0); sun.position.copy(sunDir).multiplyScalar(100); scene.add(sun);
-  scene.add(new THREE.HemisphereLight(0xb4c2e6, 0x7a6252, 3.2));
+  const sun = new THREE.DirectionalLight(0xfff0d8, 5.2); sun.position.copy(sunDir).multiplyScalar(100); scene.add(sun);
+  scene.add(new THREE.HemisphereLight(0xcfe0f6, 0x7d7a72, 3.0));
   const fill = new THREE.DirectionalLight(0xffd9b8, 1.6); fill.position.set(0.5, 0.5, 0.8); scene.add(fill);      // dawn sky bouncing back onto the near side
-  scene.add(sprite(glow, 0xffe2b0, 900, sunDir.x * 5000, sunDir.y * 5000, sunDir.z * 5000, 1), sprite(glow, 0xffb070, 3200, sunDir.x * 5000, sunDir.y * 5000 - 80, sunDir.z * 5000, 0.5));
+  scene.add(sprite(glow, 0xfff6e0, 700, sunDir.x * 5000, sunDir.y * 5000, sunDir.z * 5000, 1), sprite(glow, 0xffe2b8, 2600, sunDir.x * 5000, sunDir.y * 5000 - 60, sunDir.z * 5000, 0.35));
   // ground, apron, runway
-  const grass = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), M(0x566246, 1)); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.05; scene.add(grass);
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), M(0x5f7a45, 1)); grass.rotation.x = -Math.PI / 2; grass.position.y = -0.05; scene.add(grass);
   const asph = tex(256, 256, (g, w, h) => { g.fillStyle = '#5a5d62'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2600; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},${0.03 + R() * 0.05})`; g.fillRect(R() * w, R() * h, 1 + R() * 2, 1 + R() * 2); } g.strokeStyle = 'rgba(0,0,0,.35)'; g.lineWidth = 1.5; g.strokeRect(0, 0, w, h); }, [40, 30]);
   const apron = new THREE.Mesh(new THREE.PlaneGeometry(520, 380), M(0xffffff, 0.92, 0, { map: asph })); apron.rotation.x = -Math.PI / 2; apron.position.set(40, 0, 0); scene.add(apron);
   const rw = tex(128, 1024, (g, w, h) => { g.fillStyle = '#3c3f44'; g.fillRect(0, 0, w, h); for (let i = 0; i < 2200; i++) { g.fillStyle = `rgba(255,255,255,${0.02 + R() * 0.04})`; g.fillRect(R() * w, R() * h, 2, 2 + R() * 5); } g.fillStyle = '#e9e6dc'; g.fillRect(5, 0, 3, h); g.fillRect(w - 8, 0, 3, h); for (let y = 40; y < h; y += 256) g.fillRect(w / 2 - 2, y, 4, 128); g.fillStyle = 'rgba(10,10,10,.35)'; g.fillRect(w / 2 - 22, 0, 14, h); g.fillRect(w / 2 + 8, 0, 14, h); }, [1, 12]);
@@ -104,23 +104,44 @@ function airport() {
   // runway and taxiway lights
   const lamps = []; for (let z = -1500; z <= 1500; z += 60) for (const sx of [-32, 32]) lamps.push([-190 + sx, 0.4, z, 0xfff0c8, 5]); for (let x = -150; x < 200; x += 22) for (const sz of [-15, 15]) lamps.push([x, 0.3, 150 + sz, 0x5aa0ff, 3.2]);
   for (const [x, y, z, c, s] of lamps) scene.add(sprite(glow, c, s, x, y, z, 0.95));
-  // terminal: a long glazed concourse, lit inside, with a roof slab and jet bridges
-  const glass = tex(512, 128, (g, w, h) => { g.fillStyle = '#10161f'; g.fillRect(0, 0, w, h); for (let i = 0; i < 32; i++) for (let j = 0; j < 3; j++) { const lit = R() < 0.72; g.fillStyle = lit ? `rgba(${240 + R() * 15 | 0},${190 + R() * 40 | 0},${120 + R() * 50 | 0},${0.75 + R() * 0.25})` : '#1b2533'; g.fillRect(i * 16 + 2, j * 40 + 8, 12, 30); } });
+  // terminal: a glazed concourse under a long curved roof on white steel, piers with jet bridges, as modern airports are built
+  const glass = tex(512, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#7fb2df'); gr.addColorStop(0.5, '#3d6f9f'); gr.addColorStop(1, '#27445f'); g.fillStyle = gr; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${R() * 0.1})`; g.fillRect(R() * w, 0, 6 + R() * 30, h); } g.fillStyle = 'rgba(255,236,190,.35)'; for (let i = 0; i < 26; i++) g.fillRect(R() * w, h * 0.62 + R() * h * 0.2, 10 + R() * 26, 5); g.strokeStyle = '#e9edf1'; g.lineWidth = 3; for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } g.lineWidth = 2; for (const y of [2, h * 0.34, h * 0.67, h - 2]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.lineWidth = 2.5; for (let x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 32, 0); g.lineTo(x + 64, h); g.stroke(); } }, [10, 1]);
+  const glassM = M(0xffffff, 0.12, 0.55, { map: glass, emissive: 0x2a4460, emissiveIntensity: 0.35 }), white = M(0xf1f3f5, 0.5, 0.15), steel = M(0xaab0b7, 0.45, 0.6), conc = M(0x9a9da1, 0.9);
   const term = new THREE.Group(); term.position.set(150, 0, -10); scene.add(term);
-  term.add(box(46, 15, 300, M(0xffffff, 0.35, 0.2, { map: glass, emissive: 0xffffff, emissiveMap: glass, emissiveIntensity: 1.5 }), 0, 7.5, 0));
-  term.add(box(54, 1.2, 312, M(0xd8dade, 0.6, 0.2), -2, 15.6, 0), box(47, 2.2, 301, M(0x8a8f96, 0.8), 0, 1.1, 0));
-  for (const z of [-90, 0, 90]) { term.add(box(34, 2.8, 3.2, M(0xc9cdd2, 0.6, 0.3), -40, 5.2, z), box(1.2, 5, 1.2, M(0x6d7278, 0.7), -52, 2.5, z)); }
-  // control tower
+  term.add(box(44, 17, 320, glassM, 2, 8.5, 0), box(46, 1.6, 322, conc, 2, 0.8, 0));
+  const roof = new THREE.Mesh(new THREE.CylinderGeometry(52, 52, 336, 40, 1, true, -0.58, 1.16), M(0xe9ecef, 0.45, 0.25, { side: THREE.DoubleSide })); roof.rotation.x = Math.PI / 2; roof.position.set(2, -27, 0); term.add(roof);      // the vaulted roof, overhanging the apron
+  for (let z = -160; z <= 160; z += 20) { const c = box(0.7, 18, 0.7, white, -22, 9, z); term.add(c); const st = box(0.4, 9, 0.4, white, -25.5, 20, z); st.rotation.z = -0.75; term.add(st); }
+  term.add(box(0.5, 0.5, 322, white, -22.4, 17.2, 0), box(62, 1.1, 332, white, -3, 18.2, 0), box(62.4, 0.5, 332.4, steel, -3, 17.5, 0));
+  // piers and jet bridges (one reaches the door of our aircraft)
+  for (const z of [-100, 10, 120]) {
+    const rot = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 4.2, 18), white); rot.position.set(-26, 6.4, z); term.add(rot, box(1.3, 4.4, 1.3, steel, -26, 2.2, z));
+    const br = new THREE.Group(); br.position.set(-26, 6.4, z); br.rotation.y = z === 10 ? 0.16 : (z < 0 ? -0.12 : 0.1); term.add(br);
+    br.add(box(36, 3.0, 2.8, white, -19, 0, 0), box(36.2, 1.1, 2.86, M(0x24303c, 0.2, 0.6), -19, 0.35, 0), box(3.6, 3.6, 3.4, steel, -38, -0.1, 0), box(0.8, 5.4, 0.8, steel, -30, -3.4, 0), box(2.6, 1.2, 4.2, M(0x2c2f33, 0.8), -30, -5.8, 0));
+  }
+  // control tower: flared concrete shaft, a ring of slanted glass, roof with aerials
   const tower = new THREE.Group(); tower.position.set(215, 0, -210); scene.add(tower);
-  const shaft = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.4, 46, 20), M(0xcfd3d8, 0.75)); shaft.position.y = 23; tower.add(shaft);
-  const cabT = tex(256, 64, (g, w, h) => { g.fillStyle = '#0d141c'; g.fillRect(0, 0, w, h); for (let i = 0; i < 16; i++) { g.fillStyle = `rgba(150,220,235,${0.55 + R() * 0.4})`; g.fillRect(i * 16 + 1.5, 8, 13, 48); } });
-  const cab = new THREE.Mesh(new THREE.CylinderGeometry(9, 7, 6.5, 20), M(0xffffff, 0.2, 0.3, { map: cabT, emissive: 0xffffff, emissiveMap: cabT, emissiveIntensity: 1.3 })); cab.position.y = 49.5; tower.add(cab);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(9.8, 9.8, 1.2, 20), M(0x9aa0a8, 0.6)); cap.position.y = 53.4; tower.add(cap, box(0.3, 9, 0.3, M(0x777777), 0, 58, 0)); scene.add(sprite(glow, 0xff3020, 9, 215, 63, -210, 1));
+  const shaft = new THREE.Mesh(new THREE.LatheGeometry([[5.6, 0], [4.3, 8], [3.6, 30], [3.8, 46], [6.2, 52]].map(([r, y]) => new THREE.Vector2(r, y)), 28), white); tower.add(shaft);
+  for (const y of [14, 26, 38]) { const band = new THREE.Mesh(new THREE.CylinderGeometry(3.95, 4.05, 1.1, 28), M(0x16386e, 0.5, 0.2)); band.position.y = y; tower.add(band); }
+  const cabT = tex(512, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9fd6ea'); gr.addColorStop(1, '#2f5f7c'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#e9edf1'; for (let i = 0; i <= 16; i++) g.fillRect(i * 32 - 2, 0, 4, h); g.fillRect(0, 0, w, 4); g.fillRect(0, h - 5, w, 5); });
+  const deck = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 6.4, 2.2, 28), white); deck.position.y = 53; tower.add(deck);
+  const cab = new THREE.Mesh(new THREE.CylinderGeometry(9.4, 7.4, 5.6, 28, 1, true), M(0xffffff, 0.1, 0.5, { map: cabT, emissive: 0x24506a, emissiveIntensity: 0.4 })); cab.position.y = 56.9; tower.add(cab);
+  const cap = new THREE.Mesh(new THREE.CylinderGeometry(8.2, 10.2, 1.4, 28), white); cap.position.y = 60.4; tower.add(cap, box(0.3, 10, 0.3, steel, 0, 66, 0), box(0.2, 6, 0.2, steel, 3, 64, 2));
+  const dish = new THREE.Mesh(new THREE.SphereGeometry(1.6, 14, 10), white); dish.position.set(-3, 62.4, -1); tower.add(dish); const beacon = sprite(glow, 0xff3020, 8, 215, 71.5, -210, 1); scene.add(beacon);
+  // stand markings, a second and third aircraft at the other gates, baggage train, tug, ground crew
+  const lineM = new THREE.MeshBasicMaterial({ color: 0xe8c41c }), wl = new THREE.MeshBasicMaterial({ color: 0xe9e9e4 });
+  for (const z of [-110, 0, 110]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 150), lineM); l.rotation.x = -Math.PI / 2; l.rotation.z = Math.PI / 2 + (z === 0 ? -0.25 : 0); l.position.set(40, 0.03, z); scene.add(l); const b = new THREE.Mesh(new THREE.PlaneGeometry(26, 0.45), wl); b.rotation.x = -Math.PI / 2; b.position.set(98, 0.03, z + 14); scene.add(b); const b2 = b.clone(); b2.position.z = z - 26; scene.add(b2); }
+  const tl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 380), lineM); tl.rotation.x = -Math.PI / 2; tl.position.set(-36, 0.03, 0); scene.add(tl);
+  for (const z of [-116, 104]) { const o = buildPlane({ healthy: true }); addGear(o); o.root.position.set(74, GEAR_Y, z); o.root.rotation.y = -Math.PI / 2; scene.add(o.root); }
+  for (let k = 0; k < 4; k++) { scene.add(box(2.6, 1.5, 1.6, M([0x2f6fd0, 0x8a8f96, 0xd9b02c, 0x8a8f96][k], 0.7, 0.1), 52 + k * 3.1, 1.25, 26), box(2.7, 0.2, 1.7, M(0x2a2c2f, 0.8), 52 + k * 3.1, 0.45, 26)); }
+  scene.add(box(3.2, 1.3, 1.9, M(0xf2c230, 0.6, 0.1), 46.5, 1.0, 26), box(1.2, 0.9, 1.7, M(0x1d2228, 0.3, 0.4), 45.9, 2.0, 26), box(3.6, 1.1, 2.2, M(0xe8e8e8, 0.6, 0.1), 56, 0.9, -15));
+  for (let k = 0; k < 7; k++) { const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 8), M(0xff6a1a, 0.7)); cone.position.set(58 + (k % 4) * 9, 0.3, k < 4 ? 18 : -19); scene.add(cone); }
+  [['male_adult_05', 61, 21, 2.4, 'stand'], ['business_male_02', 63.2, 22.5, -1.9, 'walk'], ['female_adult_04', 48.6, 23.4, 1.2, 'stand'], ['pilot_male_02', 70, 15.5, 0.6, 'walk']].forEach(([n, x, z, ry, po]) => { const q = person(n, { pose: po }); if (q) { q.position.set(x, 0, z); q.rotation.y = ry; scene.add(q); } });
+  for (let k = 0; k < 60; k++) { const a = R() * TAU, r = 6 + R() * 5, t = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 6), M([0x3f6a35, 0x35592e, 0x4a7a3c][k % 3], 1)); t.scale.y = 1.25; t.position.set(210 + R() * 500 - (k % 2) * 60, r * 0.9, -420 + k * 15 + Math.sin(a) * 20); scene.add(t); }
   // hangars, apron floodlights, service trucks, far hills
   for (const [x, z, w] of [[110, 230, 90], [10, 250, 70]]) { const h = new THREE.Mesh(new THREE.CylinderGeometry(22, 22, w, 20, 1, false, 0, Math.PI), M(0x9ba1a8, 0.55, 0.5)); h.rotation.z = Math.PI / 2; h.rotation.y = Math.PI / 2; h.position.set(x, 0, z); scene.add(h); }
   for (const [x, z] of [[90, -150], [90, 110], [-40, -170], [-40, 175]]) { scene.add(box(0.5, 24, 0.5, M(0x7a7f86, 0.6, 0.5), x, 12, z), box(4, 0.8, 1.2, M(0x333333), x, 24, z)); scene.add(sprite(glow, 0xfff1d0, 26, x, 23.6, z, 0.9)); }
-  for (const [x, z, c] of [[104, 30, 0xf2c230], [98, -34, 0xe8e8e8], [112, 52, 0x2f6fd0]]) { scene.add(box(5.2, 2.2, 2.4, M(c, 0.6, 0.1), x, 1.5, z), box(1.8, 1.5, 2.3, M(0x22262b, 0.4, 0.3), x + 2.3, 2.7, z)); }
-  for (let i = 0; i < 9; i++) { const r = 500 + R() * 700, h = 90 + R() * 200, m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), M(0x3b4658, 1)); const a = -2.6 + i * 0.36; m.position.set(Math.cos(a) * 3600, h / 2 - 12, Math.sin(a) * 3600); scene.add(m); }
+  
+  for (let i = 0; i < 9; i++) { const r = 500 + R() * 700, h = 90 + R() * 200, m = new THREE.Mesh(new THREE.ConeGeometry(r, h, 9), M(0x6f86a2, 1)); const a = -2.6 + i * 0.36; m.position.set(Math.cos(a) * 3600, h / 2 - 12, Math.sin(a) * 3600); scene.add(m); }
   // the aeroplane
   const plane = buildPlane({ healthy: true }); addGear(plane); scene.add(plane.root);
   const P = plane.root; const park = () => { P.position.set(72, GEAR_Y, 0); P.rotation.set(0, -Math.PI / 2 - 0.25, 0); };
@@ -199,12 +220,13 @@ function after() {
   // seats: the rows still stand, more or less
   const SL = [], PP = [], XS = [-1.56, -1.0, 1.0, 1.56];
   for (let z = -7.4; z <= 6.5; z += 0.84) for (const x of XS) { const q = R(); if (q < 0.12) continue; const loose = q < 0.3; SL.push({ x: x + (loose ? (R() - 0.5) * 0.3 : 0), z, y: loose ? 0.02 : 0, ry: loose ? (R() - 0.5) * 0.9 : (R() - 0.5) * 0.05, rx: loose ? (R() - 0.3) * 0.7 : (R() - 0.5) * 0.06, rz: loose ? (R() - 0.5) * 0.7 : 0 }); if (!loose && R() < 0.55 && !(x === -1.0 && Math.abs(z + 1.52) < 0.3)) PP.push([x, z]); }
+  for (let q = SL.length - 1; q >= 0; q--) if (Math.abs(SL[q].x + 1.0) < 0.2 && Math.abs(SL[q].z + 1.52) < 0.3) { SL[q].ry = 0; SL[q].rx = 0; SL[q].rz = 0; }
   SL.push({ x: 0.2, z: 2.2, y: 0.25, rx: 1.5, ry: 0.6 }, { x: -0.3, z: 5.2, y: 0.3, rx: -1.4, ry: 2.2 }); scene.add(makeSeats(SL, { worn: true }));
   const PAX = ['female_adult_01', 'business_male_02', 'female_adult_04', 'male_adult_05', 'business_female_01'];
-  PP.forEach(([x, z], i) => { const p = person(PAX[i % PAX.length], { pose: 'sleep', nod: 0.45 + R() * 0.35, loll: (R() < 0.5 ? -1 : 1) * (0.3 + R() * 0.5) }); if (!p) return; p.position.set(x, 0, z); p.rotation.z = (R() - 0.5) * 0.25; scene.add(p); });
-  // Alex, in 14A
-  const alex = person('male_adult_01', { pose: 'sleep', nod: 0.55, loll: -0.45 }); let head = null, hq = null; if (alex) { alex.position.set(-1.0, 0, -1.52); scene.add(alex); head = alex.userData.B.Head; hq = head ? head.quaternion.clone() : null; }
-  const lift = new THREE.Quaternion(), e3 = new THREE.Euler();
+  PP.forEach(([x, z], i) => { const p = person(PAX[i % PAX.length], { burnt: true, pose: 'sleep', nod: 0.45 + R() * 0.35, loll: (R() < 0.5 ? -1 : 1) * (0.3 + R() * 0.5) }); if (!p) return; p.position.set(x, 0, z); p.rotation.z = (R() - 0.5) * 0.25; scene.add(p); });
+  // seat 14A is empty: belt torn, the window beside it gone
+  const head = null, hq = null; const lift = new THREE.Quaternion(), e3 = new THREE.Euler();
+  scene.add(sprite(glow, 0xdfe6ea, 2.2, -2.15, 1.15, -1.5, 0.55));
   // oxygen masks hanging, smoke drifting
   const masks = new THREE.Group(); for (let z = -7; z <= 6.5; z += 0.84) for (const x of [-1.3, 1.3]) { if (R() < 0.3) continue; const len = 0.35 + R() * 0.35, m = new THREE.Group(); m.add(box(0.006, len, 0.006, M(0xd8d8d0, 0.8), 0, -len / 2, 0)); const cup = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.07, 10, 1, true), M(0xe0b82a, 0.6, 0, { side: THREE.DoubleSide })); cup.position.y = -len - 0.03; m.add(cup); m.position.set(x + (R() - 0.5) * 0.3, 1.84, z); m.userData.ph = R() * 6; masks.add(m); } scene.add(masks);
   const smoke = []; for (let k = 0; k < 16; k++) { const sp = sprite(puff, 0x8a8782, 2.5 + R() * 2.5, (R() - 0.5) * 3, 1.2 + R() * 1.1, -8 + R() * 16, 0.16 + R() * 0.12, false); sp.userData.v = 0.12 + R() * 0.2; scene.add(sp); smoke.push(sp); }
@@ -217,7 +239,7 @@ function after() {
       for (const sp of smoke) { sp.position.z += sp.userData.v * 0.016; if (sp.position.z > 8) sp.position.z = -8; }
       if (line === 0) { const k = ease(lt / 12); cam.fov = 46; cam.position.set(0.05, 1.35, lerp(-7.6, -4.6, k)); look.set(0, 1.0, 8); }                        // down the aisle toward the light
       else if (line === 1) { const k = ease(lt / 10); cam.fov = 38; cam.position.set(0.2, 1.25, lerp(3.2, 0.6, k)); look.set(lerp(1.4, -1.2, k), 0.95, lerp(1.6, -0.6, k)); }   // across the faces
-      else { const k = ease(lt / 7); cam.fov = lerp(34, 26, k); cam.position.set(0.15, 1.12, -0.35); look.set(-1.0, 1.02, -1.5); if (head && hq) { const u = ease(clamp((lt - 2.2) / 2.4, 0, 1)); head.quaternion.copy(hq).multiply(lift.setFromEuler(e3.set(-0.5 * u, 0.25 * u, 0))); } }
+      else { const k = ease(lt / 7); cam.fov = lerp(40, 30, k); cam.position.set(0.25, 1.2, lerp(0.2, -0.3, k)); look.set(-1.1, 0.9, -1.5); if (head && hq) { const u = ease(clamp((lt - 2.2) / 2.4, 0, 1)); head.quaternion.copy(hq).multiply(lift.setFromEuler(e3.set(-0.5 * u, 0.25 * u, 0))); } }
       cam.updateProjectionMatrix(); cam.lookAt(look);
     },
   };
@@ -238,6 +260,7 @@ function ocean(scene, glow, puff, stormy) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- cockpit
+const oh0 = () => tex(128, 128, (g, w, h) => { g.fillStyle = '#1a1e25'; g.fillRect(0, 0, w, h); for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { g.fillStyle = '#0c0f13'; g.fillRect(i * 16 + 3, j * 16 + 3, 10, 10); g.fillStyle = R() < 0.2 ? '#ffb347' : '#3a3f47'; g.fillRect(i * 16 + 6, j * 16 + 6, 4, 4); } });
 function cockpit() {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(58, 2, 0.05, 30000), glow = glowTex(), puff = puffTex();
   scene.fog = new THREE.FogExp2(0xb9d2e6, 0.00006);
@@ -247,6 +270,15 @@ function cockpit() {
   const dark = M(0x3a4049, 0.8), grey = M(0x6b7380, 0.8), trim = M(0x7b838f, 0.6, 0.3);
   // shell: floor, side walls, ceiling, the frame of the windscreen
   C.add(box(2.6, 0.1, 4, dark, 0, 0, 0.2), box(0.1, 1.2, 4, grey, -1.3, 0.55, 0.2), box(0.1, 1.2, 4, grey, 1.3, 0.55, 0.2), box(2.7, 0.12, 2.6, grey, 0, 2.02, -0.6));
+  // closed in: liner above the side windows, posts, the solid wall behind each pilot, the rear bulkhead with its door
+  const liner = M(0xb9bcc0, 0.9), dk = M(0x2b3038, 0.85);
+  for (const sd of [-1, 1]) {
+    C.add(box(0.12, 0.4, 4.2, liner, sd * 1.3, 1.86, 0.2), box(0.16, 0.1, 3.0, dk, sd * 1.28, 1.2, 0.5), box(0.12, 0.56, 0.1, dk, sd * 1.3, 1.44, 0.15), box(0.12, 0.56, 0.1, dk, sd * 1.3, 1.44, 0.9), box(0.12, 0.6, 1.5, liner, sd * 1.3, 1.42, -1.25));
+    const pl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 0.42), new THREE.MeshBasicMaterial({ map: oh0() })); pl.position.set(sd * 1.235, 1.45, -1.2); pl.rotation.y = -sd * Math.PI / 2; C.add(pl);
+    C.add(box(0.34, 0.16, 0.9, dk, sd * 1.1, 1.02, 0.35));                                                   // side console
+  }
+  C.add(box(2.7, 2.2, 0.1, liner, 0, 1.0, -1.98), box(0.78, 1.8, 0.04, M(0x8f949b, 0.7), 0, 0.95, -1.92), box(0.05, 0.14, 0.03, M(0x30343a, 0.5, 0.6), 0.3, 0.95, -1.88));
+  C.add(box(2.7, 0.12, 1.2, liner, 0, 2.02, 0.75));
   const pillar = (x, lean) => { const p = box(0.09, 1.25, 0.09, dark, x, 1.55, 1.42); p.rotation.x = -0.5; p.rotation.z = lean; return p; };
   C.add(pillar(0, 0), pillar(-0.72, 0.1), pillar(0.72, -0.1), pillar(-1.28, 0.16), pillar(1.28, -0.16));
   const top = box(2.75, 0.14, 0.5, dark, 0, 2.02, 0.95); top.rotation.x = -0.35; C.add(top);
@@ -305,6 +337,8 @@ function dive() {
   const fire = sprite(glow, 0xff7a20, 9, 0, 0, 0, 1), fire2 = sprite(glow, 0xffd070, 4, 0, 0, 0, 1); scene.add(fire, fire2);
   const trail = []; for (let i = 0; i < 46; i++) { const s = sprite(puff, 0x1c1b1a, 6, 0, -999, 0, 0, false); scene.add(s); trail.push({ s, age: 99 }); }
   let ti = 0, acc = 0; const look = new THREE.Vector3(), e = new THREE.Vector3(), off = new THREE.Vector3();
+  // the one who lives: torn out through the break in the hull, falling toward the trees
+  const man = person('male_adult_01', { arm: -0.5 }); let mp = null, mv = null; if (man) { man.visible = false; man.scale.setScalar(1.6); scene.add(man); } const deb = []; for (let k = 0; k < 14; k++) { const d = box(0.5 + R() * 1.2, 0.08, 0.4 + R() * 0.9, M(k % 3 ? 0xd9dcdf : 0x2f4a84, 0.6, 0.3)); d.visible = false; scene.add(d); deb.push({ d, v: new THREE.Vector3((R() - 0.5) * 16, R() * 8, -20 - R() * 22), w: R() * 5 }); }
   return {
     scene, cam,
     update(t, line, lt, dt) {
@@ -316,7 +350,14 @@ function dive() {
       for (const q of trail) { q.age += dt; const k = q.age / 2.4; q.s.material.opacity = k < 1 ? 0.75 * (1 - k) : 0; q.s.scale.setScalar(5 + q.age * 16); q.s.position.y += dt * 3; }
       const sh = Math.sin(t * 23) * 0.12;
       if (line === 0) { off.set(-34, 9, -44); cam.fov = 38; } else if (line === 1) { off.set(24 + lt * 1.5, -4, 46); cam.fov = 44; } else { off.set(-16, 16 + lt, -60 - lt * 4); cam.fov = 50; }
-      cam.position.copy(P.position).add(off); cam.position.y += sh; look.copy(P.position); if (line === 2) look.z += 260, look.y -= 60; cam.updateProjectionMatrix(); cam.lookAt(look); W.dome.position.copy(cam.position);
+      cam.position.copy(P.position).add(off); cam.position.y += sh; look.copy(P.position); if (line === 2) look.z += 260, look.y -= 60;
+      if (line === 2 && man) {                                   // the hull tears open behind the wing: seats, panels and one man go out into the air
+        if (!mp) { mp = new THREE.Vector3(2.4, 0.6, -5).applyMatrix4(P.matrixWorld); mv = new THREE.Vector3(7, 5, 0.86 * v * Math.cos(pitch)); mv.y -= 0.8 * v * Math.sin(pitch); man.visible = true; for (const q of deb) { q.d.visible = true; q.d.position.copy(mp); q.v.add(mv); } plane.tail.rotation.set(-0.12, 0.05, 0.2); }
+        mv.y -= 9.8 * dt; mv.z *= 1 - 0.35 * dt; mv.x *= 1 - 0.3 * dt; mp.addScaledVector(mv, dt); man.position.copy(mp); man.rotation.x += dt * 1.9; man.rotation.z += dt * 0.7;
+        for (const q of deb) { q.v.y -= 9.8 * dt; q.v.z *= 1 - 0.5 * dt; q.d.position.addScaledVector(q.v, dt); q.d.rotation.x += q.w * dt; q.d.rotation.z += q.w * 0.6 * dt; }
+        const k = ease(clamp((lt - 0.5) / 1.6, 0, 1)); cam.fov = lerp(50, 34, k); e.copy(mp).add(off.set(6.5 - lt * 0.5, 2.2, -11 + lt * 0.6)); cam.position.lerp(e, k); look.lerp(mp, k);
+      } else if (line < 2 && mp) { mp = null; if (man) man.visible = false; for (const q of deb) q.d.visible = false; plane.tail.rotation.set(0, 0, 0); }
+      cam.updateProjectionMatrix(); cam.lookAt(look); W.dome.position.copy(cam.position);
     },
   };
 }
@@ -348,3 +389,5 @@ export function makeIntro3D() {
     _state: () => ({ key, line }),
   };
 }
+
+export { person };
