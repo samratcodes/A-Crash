@@ -204,23 +204,23 @@ export function buildWreck() {
   // wings: the port wing is whole and sags, its outer engine burnt out; the starboard wing has snapped outboard of the inner engine
   const wingY = (x) => 2.05 + Math.max(0, x - 6.6) / 13.6 * 0.4;
   const nacelle = (x, s, dead, blades) => {
-    const e = new THREE.Group(); e.position.set(s * x, wingY(x) - 1.05, 4.9); g.add(e);
-    add(e, loft(NACELLE, 3.3, -4.0, { seg: 16, flat: 1 }), dead ? burnt : paintD); add(e, new THREE.TorusGeometry(0.31, 0.03, 6, 16), black, 0, 0, 3.3);
-    add(e, loft(SCOOP, 3.25, 0.7, { seg: 10, flat: 1 }), dead ? burnt : paintD); add(e, loft(SPINNER, 4.15, 3.3, { seg: 14, flat: 1, step: 0.15 }), dead ? burnt : metal);
-    const bg = bladeGeo(0.22, dead ? 1.0 : 2.05); blades.forEach((a, i) => { const b = add(e, bg, dead ? burnt : propM, 0, 0, 3.6); b.rotation.z = a; b.rotation.x = dead ? 0 : (i % 2 ? -0.35 : 0.25); });   // bent back by the ground
+    // (the aircraft is a twin jet: one turbofan under each wing, on a pylon. No propellers.)
+    const e = new THREE.Group(); e.position.set(s * x, wingY(x) - 1.72, 4.3); e.rotation.z = s * (dead ? 0.22 : 0.06); e.rotation.x = dead ? 0.14 : 0; g.add(e);
+    add(e, loft(JNAC, 2.45, -2.3, { seg: 20, flat: 1 }), dead ? burnt : paintD); add(e, loft(JNAC, 2.45, 2.15, { seg: 20, flat: 1, grow: 0.012 }), dead ? burnt : metal);
+    add(e, loft(JCORE, -1.6, -3.6, { seg: 12, flat: 1 }), dead ? burnt : metal); add(e, new THREE.CircleGeometry(0.88, 20), black, 0, 0, 1.95); add(e, new THREE.BoxGeometry(0.22, 1.0, 3.4), dead ? burnt : paintD, 0, 1.12, -0.6); void blades; void propM;
     return e;
   };
   const port = new THREE.Group(); port.rotation.z = -0.045; g.add(port);
   add(port, surface([{ x: 0, le: 5.3, chord: 5.0, y: 2.05, th: 0.16 }, { x: 6.6, le: 5.3, chord: 5.0, y: 2.05, th: 0.16 }, { x: 20.2, le: 4.75, chord: 2.6, y: 2.45, th: 0.13 }]), paint);
   add(port, surface([{ x: 8.6, le: 5.25, chord: 4.72, y: 2.12, th: 0.168 }, { x: 13.4, le: 5.05, chord: 3.8, y: 2.26, th: 0.156 }]), burnt);        // soot around the dead engine
   add(port, loft(TANK, 3.4, -3.4, { seg: 14, flat: 1 }), paint, 7.8, 0.92, 3.0); add(port, new THREE.BoxGeometry(0.14, 0.62, 2.8), paintD, 7.8, 1.6, 3.0);
-  nacelle(5.2, 1, false, [0.3, 1.9, 3.4, 5.0]); nacelle(10.4, 1, true, [0.9, 3.1]);
+  nacelle(5.6, 1, true, []);
   const stb = add(g, surface([{ x: 0, le: 5.3, chord: 5.0, y: 2.05, th: 0.16 }, { x: 6.6, le: 5.3, chord: 5.0, y: 2.05, th: 0.16 }, { x: 8.3, le: 5.25, chord: 4.72, y: 2.1, th: 0.16 }]), paint); stb.scale.x = -1;
   add(g, new THREE.BoxGeometry(0.5, 0.9, 4.6), burnt, -8.3, 2.1, 3.0);                                                           // torn spar where the wing let go
-  nacelle(5.2, -1, false, [0.6, 2.2, 3.7, 5.3]);
+  nacelle(5.6, -1, false, []);
   const lost = new THREE.Group(); lost.position.set(-13.5, -1.72, -3.5); lost.rotation.set(0.05, 0.5, -0.04); g.add(lost);          // the outer starboard wing, on the ground
   add(lost, surface([{ x: 0, le: 2.3, chord: 4.72, y: 0, th: 0.16 }, { x: 11.9, le: 1.75, chord: 2.6, y: 0, th: 0.13 }]), paint).scale.x = -1;
-  add(lost, loft(NACELLE, 3.3, -4.0, { seg: 14, flat: 1 }), burnt, -2.1, -0.1, 1.9);
+
 
   // the tail section, thrown clear and leaning on one tailplane
   const tail = new THREE.Group(); tail.position.set(6.5, -0.25, -12.5); tail.rotation.set(0, -0.45, 0.42); g.add(tail);
