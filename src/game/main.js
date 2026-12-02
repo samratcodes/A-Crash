@@ -357,7 +357,8 @@ async function boot() {
     bag.makeIcons(); weapons.touch(); const T2 = performance.now(); setTimeout(() => { window.__enterMs = Object.assign(window.__enterMs || {}, { mode: Math.round(T1 - T0), icons: Math.round(T2 - T1), firstFrame: Math.round(performance.now() - T2) }); }, 0);
     audio.start(); state = 'playing'; player.active = true; if (!isTouch) player.requestLock();
     const sv = startKind === 'continue' ? Saves.read(selMode) : null;
-    { const Tb = performance.now(); if (selMode === 'story') story.begin(); window.__enterMs = Object.assign(window.__enterMs || {}, { begin: Math.round(performance.now() - Tb) }); }
+    const Tb = performance.now();
+    if (selMode === 'story') { story.begin(); window.__enterMs = Object.assign(window.__enterMs || {}, { begin: Math.round(performance.now() - Tb) }); }
     else {
       sky.setHours(10); sky.setWeather(0); if (!sv) weapons.giveAll(); if (heli.repair) heli.repair();
       ui.toast('Open World: you cannot die. G fly · Tab bag · N map · T / [ ] time · K rain', 6000, true);
