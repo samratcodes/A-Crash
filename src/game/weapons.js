@@ -464,7 +464,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
         if (body) { body.visible = true; hands.visible = false; poseArms(e); body.position.set(0, -1.6, 0.16 - 0.1 * e); }
         else hands.visible = true;
         for (const arm of hands.children) { const sd = arm.userData.sd; arm.position.set(sd * (0.2 - 0.05 * e), -0.3 + 0.17 * e, -0.2 - 0.36 * e); arm.rotation.set(-0.35 + 0.5 * e, sd * -0.12 * e, sd * 0.15); }
-      } else { if (hands.visible) hands.visible = false; if (body) { body.visible = show; if (show) poseHold(); } }
+      } else { if (hands.visible) hands.visible = false; if (body && body.visible) body.visible = false; }      // (the gun's own hands hold it; the full arms only come up for the shove)
       if (!envDone && api.renderer) { try { pmrem = new THREE.PMREMGenerator(api.renderer); vm.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture; vm.environmentIntensity = 0.55; } catch (e) { /* no env: still lit */ } envDone = true; }
       if (active && S.cur) {
         const w = S.cur, m = models[w], U = m.userData, P = U.parts, cfg = WEAPONS[w], wk = Math.hypot(0, speed);
@@ -568,14 +568,37 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
   });
   const fingers = [], _fq = new THREE.Quaternion(), _fa = new THREE.Vector3();
   function curl(c) { const h = (typeof window !== 'undefined' && window.__hold) || HOLD, ax = h.fax || 'z'; _fa.set(ax === 'x' ? 1 : 0, ax === 'y' ? 1 : 0, ax === 'z' ? 1 : 0); for (const f of fingers) { f.n.quaternion.copy(f.q); if (c) f.n.quaternion.multiply(_fq.setFromAxisAngle(_fa, (f.thumb ? 0.35 : 1) * c * (h.fs || -1))); } }
-  // both hands on the weapon: right on the grip, left under the fore-end (angles tuned by eye against the rifle's place in view)
-  const HOLD = { fc: 0.9, ru: 0.62, ri: 0.62, rf: 1.25, rt: -0.2, lu: 1.02, li: 0.72, lf: 0.55, lt: 0.0, hx: 0.3, by: -1.56, bz: 0.2 };
+  // both hands on the weapon. Each arm is solved to its grip point (shoulder–elbow–wrist, two-bone IK), so the hand is ON the gun
+  // wherever that gun sits in view: right hand at the pistol grip, left under the fore-end (or cupping the right on a handgun).
+  const ik_S = new THREE.Vector3(), ik_E = new THREE.Vector3(), ik_W = new THREE.Vector3(), ik_T = new THREE.Vector3(), ik_d = new THREE.Vector3(), ik_pl = new THREE.Vector3(), ik_e2 = new THREE.Vector3(), ik_v1 = new THREE.Vector3(), ik_v2 = new THREE.Vector3(), ik_q = new THREE.Quaternion(), ik_pq2 = new THREE.Quaternion(), ik_bx = new THREE.Box3();
+  function aimBone(bone, from, to) {            // turn `bone` (world space) so the direction `from` becomes `to`
+    ik_q.setFromUnitVectors(ik_v1.copy(from).normalize(), ik_v2.copy(to).normalize()); bone.parent.updateWorldMatrix(true, false); bone.parent.getWorldQuaternion(ik_pq2);
+    bone.quaternion.premultiply(ik_pq2).premultiply(ik_q).premultiply(ik_pq2.invert()); bone.updateMatrixWorld(true);
+  }
+  function reach(S, target, pole) {
+    const up = BB[S + 'Arm'], fo = BB[S + 'ForeArm'], ha = BB[S + 'Hand']; up.updateWorldMatrix(true, true);
+    up.getWorldPosition(ik_S); fo.getWorldPosition(ik_E); ha.getWorldPosition(ik_W);
+    const a = ik_S.distanceTo(ik_E), b = ik_E.distanceTo(ik_W); ik_d.copy(target).sub(ik_S); const d = Math.min(a + b - 0.004, Math.max(0.05, ik_d.length())); ik_d.normalize();
+    const ca = (a * a + d * d - b * b) / (2 * a * d), sa = Math.sqrt(Math.max(0, 1 - ca * ca));
+    ik_pl.copy(pole).addScaledVector(ik_d, -pole.dot(ik_d)).normalize();                         // elbow bends toward the pole, square to the reach
+    ik_e2.copy(ik_S).addScaledVector(ik_d, a * ca).addScaledVector(ik_pl, a * sa);
+    aimBone(up, ik_v1.copy(ik_E).sub(ik_S), ik_v2.copy(ik_e2).sub(ik_S)); fo.getWorldPosition(ik_E); ha.getWorldPosition(ik_W);
+    ik_T.copy(ik_S).addScaledVector(ik_d, d); aimBone(fo, ik_v1.copy(ik_W).sub(ik_E), ik_v2.copy(ik_T).sub(ik_E));
+  }
+  const HOLD = { fc: 1.0, by: -1.58, bz: 0.24, rroll: 1.2, lroll: -0.5, lpit: 0.0 }; let gripKey = null; const GR = new THREE.Vector3(), GL = new THREE.Vector3(); let small = false;
   function poseHold() {
     const h = (typeof window !== 'undefined' && window.__hold) || HOLD; for (const k in base) BB[k].quaternion.copy(base[k]);
-    body.position.set(0, h.by, h.bz);
-    turn(BB.RightArm, 1, 0, 0, h.ru); turn(BB.RightArm, 0, 1, 0, h.ri); turn(BB.RightForeArm, 1, 0, 0, h.rf); turn(BB.RightForeArm, 0, 1, 0, h.rt); turn(BB.RightHand, 1, 0, 0, h.hx);
-    curl(h.fc == null ? 0.8 : h.fc);
-    turn(BB.LeftArm, 1, 0, 0, h.lu); turn(BB.LeftArm, 0, 1, 0, -h.li); turn(BB.LeftForeArm, 1, 0, 0, h.lf); turn(BB.LeftForeArm, 0, 1, 0, -h.lt); turn(BB.LeftHand, 1, 0, 0, h.hx);
+    body.position.set(0.02, h.by, h.bz); body.updateMatrixWorld(true);
+    // where the hands go: the gun models carry their own grip points (their old gloved hands, now hidden): the real hands take those places
+    let gm = null; holder.traverse((c) => { if (!gm && c.userData && c.userData.rhand && c.visible) gm = c; }); if (!gm) { body.visible = false; return; }
+    const rh = gm.userData.rhand, lh = gm.userData.lhand; rh.visible = false; if (lh) lh.visible = false; holder.updateMatrixWorld(true);
+    rh.getWorldPosition(GR); GR.z += 0.075; GR.y -= 0.012; if (lh) { lh.getWorldPosition(GL); GL.z += 0.07; GL.y -= 0.02; small = false; } else { GL.copy(GR); GL.x -= 0.05; GL.y -= 0.015; small = true; }
+    if (h.gr) GR.add(ik_v1.fromArray(h.gr)); if (h.gl) GL.add(ik_v1.fromArray(h.gl));
+    reach('Right', GR, ik_v2.set(0.75, -0.65, 0.2)); reach('Left', GL, ik_v2.set(-0.7, -0.7, 0.1));
+    // wrists: right hand rolled thumb-up around its forearm, palm in toward the grip; left palm up under the fore-end
+    BB.RightForeArm.getWorldPosition(ik_E); BB.RightHand.getWorldPosition(ik_W); ik_d.copy(ik_W).sub(ik_E).normalize(); turn(BB.RightHand, ik_d.x, ik_d.y, ik_d.z, h.rroll);
+    BB.LeftForeArm.getWorldPosition(ik_E); BB.LeftHand.getWorldPosition(ik_W); ik_d.copy(ik_W).sub(ik_E).normalize(); turn(BB.LeftHand, ik_d.x, ik_d.y, ik_d.z, small ? -1.2 : h.lroll); turn(BB.LeftHand, 1, 0, 0, h.lpit);
+    curl(h.fc);
   }
   function poseArms(e) {
     for (const k in base) BB[k].quaternion.copy(base[k]); curl(0);

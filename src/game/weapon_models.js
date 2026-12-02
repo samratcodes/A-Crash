@@ -40,6 +40,7 @@ export function makeGunMaterials() {
     dot: new THREE.MeshBasicMaterial({ color: 0xff2a1a }),
     olive: new THREE.MeshStandardMaterial({ color: 0x4d5a3c, metalness: 0, roughness: 0.92 }),
     glove: new THREE.MeshStandardMaterial({ color: 0x1b1c1a, metalness: 0, roughness: 0.85 }),
+    skin: new THREE.MeshStandardMaterial({ color: 0xd2a183, metalness: 0, roughness: 0.62 }),      // bare hands and forearms, the same arms that shove
     finger: new THREE.MeshStandardMaterial({ color: 0x242622, metalness: 0, roughness: 0.9 }),
   };
 }
@@ -58,12 +59,12 @@ const grp = (parent, x = 0, y = 0, z = 0) => { const g = new THREE.Group(); g.po
 /** gloved hand with a sleeved forearm running back toward the camera. side: +1 right, -1 left */
 function hand(M, parent, x, y, z, side, o = {}) {
   const g = grp(parent, x, y, z); g.rotation.set(o.rx || 0, o.ry || 0, o.rz || 0); g.userData.isHand = true;
-  rb(0.062, 0.036, 0.092, 0.012, M.glove, 0, 0, 0, g);                                  // palm
-  for (let i = 0; i < 4; i++) { const f = rb(0.014, 0.014, o.curl ? 0.05 : 0.06, 0.006, M.finger, -0.024 + i * 0.016, -0.004, -0.07 - (i === 1 || i === 2 ? 0.006 : 0), g); f.rotation.x = o.curl ? 0.55 : 0.25; }
-  rb(0.016, 0.016, 0.05, 0.007, M.finger, side * 0.04, 0.004, -0.03, g, 0, side * 0.5, 0);   // thumb
-  rb(0.07, 0.04, 0.03, 0.012, M.glove, 0, 0.002, 0.058, g);                              // cuff
+  rb(0.064, 0.034, 0.092, 0.016, M.skin, 0, 0, 0, g);                                  // palm
+  for (let i = 0; i < 4; i++) { const f = rb(0.014, 0.014, o.curl ? 0.05 : 0.06, 0.006, M.skin, -0.024 + i * 0.016, -0.004, -0.07 - (i === 1 || i === 2 ? 0.006 : 0), g); f.rotation.x = o.curl ? 0.55 : 0.25; }
+  rb(0.016, 0.016, 0.05, 0.007, M.skin, side * 0.04, 0.004, -0.03, g, 0, side * 0.5, 0);   // thumb
+  rb(0.052, 0.034, 0.034, 0.014, M.skin, 0, 0.001, 0.058, g);                              // cuff
   const dir = new V3(side * (o.out == null ? 0.3 : o.out), -(o.down == null ? 0.5 : o.down), 0.9).normalize();
-  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.46, 12), M.olive); arm.position.copy(dir.clone().multiplyScalar(0.27)).add(new V3(0, 0, 0.06));
+  const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.029, 0.46, 14), M.skin); arm.position.copy(dir.clone().multiplyScalar(0.27)).add(new V3(0, 0, 0.06));
   arm.quaternion.setFromUnitVectors(new V3(0, 1, 0), dir); g.add(arm); return g;
 }
 
