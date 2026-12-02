@@ -339,7 +339,7 @@ async function boot() {
     const open = m === 'open'; game.mode = m; document.body.dataset.mode = m;
     player.canFly = open; if (!open && player.mode === 'fly') player.setMode('walk');
     weapons.autoEquip = open; weapons.god = open;
-    story.setEnabled(!open); $('mSub').textContent = open ? 'Open World · immortal, free to roam' : 'Story Mode · Escape from Verdant Isle';
+    story.setEnabled(!open); $('mSub').textContent = open ? 'Open World · immortal, free to roam' : 'Story Mode · Crash';
     if (open) { health.hp = health.max; ui.setObjective(''); }
   }
   game.applyMode = applyMode;

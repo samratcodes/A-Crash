@@ -5,7 +5,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
 <div id="intro">
   <canvas id="titleCv"></canvas><div class="shade"></div><div id="titleFade"></div>
   <div class="tmain">
-    <header class="ttl"><small>A procedural world &middot; a story of survival</small><h1>VERDANT<em>ISLE</em></h1></header>
+    <header class="ttl"><small>A procedural world &middot; a story of survival</small><h1>CRASH</h1></header>
     <div id="tmenuWrap">
       <nav id="tmenu">
         <button data-go="open"><b>Open World</b><small>Roam freely. You cannot die.</small></button>
@@ -94,14 +94,14 @@ export default `<canvas id="view" tabindex="0"></canvas>
   </div>
 </div>
 <div id="journal" class="hidden"><div class="panel" id="jBody"></div></div>
-<div id="ending" class="hidden"><div class="box"><small id="enS">Escape from Verdant Isle</small><h1 id="enH">You Escaped</h1>
+<div id="ending" class="hidden"><div class="box"><small id="enS">Crash</small><h1 id="enH">You Escaped</h1>
   <p id="enP1"></p>
   <p class="rad" id="enP2"></p>
   <div id="endStats"></div><div class="acts"><button id="eKeep">Keep exploring</button><button id="eAgain" class="alt">Play the story again</button></div></div></div>
 <div id="menu" class="hidden">
   <div class="mTop">
     <div class="mTab"><b>ESC</b> PAUSED</div>
-    <div class="sub" id="mSub">Verdant Isle &middot; a procedurally generated island</div>
+    <div class="sub" id="mSub">Crash &middot; survive the island</div>
     <button class="mX" id="bResumeTop" type="button">Resume</button>
     <div class="sub" id="lockNote" style="display:none;color:#f2c879;line-height:1.4"></div>
   </div>

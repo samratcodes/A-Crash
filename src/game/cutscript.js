@@ -16,9 +16,9 @@ export const CUTS = {
   // about 45 seconds: the gate, seat 14A, the cockpit, the dive
   intro: [
     { art: 'airport', amb: 'amb_airport', lines: [L('cap', 'Port Calder International · 06:10', 6000), L('cap', 'Meridian Air 209 · 47 on board', 5000), L('cap', '', 8500, 'amb_takeoff')] },
-    { art: 'dive', amb: 'amb_cabin', lines: [L('cap', 'Two hours out', 6200), L('cap', '', 6500, 'amb_dive'), L('cap', '', 7000, 'amb_dive')] },
+    { art: 'dive', amb: 'amb_cabin', lines: [L('cap', 'Two hours out', 4400), L('cap', '', 5200, 'amb_dive')] },
   ],
-  after: [{ art: 'after', amb: 'aftermath', lines: [L('cap', 'Verdant Isle · eleven minutes later', 7000), L('nar', 'Forty-seven people boarded flight two-zero-nine.'), L('nar', 'Only one of them is still alive.')] }],
+  after: [{ art: 'after', amb: 'aftermath', lines: [L('cap', 'Eleven minutes later', 7000), L('nar', 'Forty-seven people boarded flight two-zero-nine.'), L('nar', 'Only one of them is still alive.')] }],
   wake: [],
 };
 // Overwatch's calls during play (spoken by Maya over the radio). The on-screen text adds the direction; the recording is the bare call.

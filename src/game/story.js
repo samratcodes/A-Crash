@@ -393,7 +393,7 @@ export function makeStory(game, ctx) {
   function showEnding() {
     const rel = game.weapons.S, min = st.t / 60;
     const rank = st.deaths <= 1 && min < 60 ? 'S' : st.deaths <= 4 && min < 100 ? 'A' : 'B';
-    $('enS').textContent = 'Escape from Verdant Isle'; $('enH').textContent = 'You Escaped';
+    $('enS').textContent = 'Crash'; $('enH').textContent = 'You Escaped';
     $('enP1').textContent = 'The island shrinks behind you until it is a green speck in a silver sea. Somewhere down there, the dark forest goes quiet. The ones who could not leave are, at last, left in peace.';
     $('enP2').textContent = 'Fuel for two hours. Anywhere but here.';
     $('endStats').innerHTML = [['Time', fmtT(st.t)], ['Journal pages', `${st.pages.filter((id) => PG.some((q) => q.id === id)).length}/${PG.length}`], ['Golden relics', `${rel.relics}/${rel.relicsTotal}`], ['Defeats', st.deaths], ['Rank', rank]].map(([k, v]) => `<div><b>${v}</b><small>${k}</small></div>`).join('');
@@ -476,7 +476,7 @@ export function makeStory(game, ctx) {
   // ------------------------------------------------------------------ journal
   function renderJournal() {
     const dim = game.dimension || 0, obj = objective(dim) || 'Explore freely';
-    let h = `<div class="jh"><div><small>Escape from Verdant Isle</small><b>${esc(['The Crash', 'The Compass', 'The Five Shards', 'The Gateway', 'The Lost World', 'The Guardian', 'The Power Cell', 'The Flight Core', 'Parts & Fuel', 'The Repair', 'The Flight', 'The Escape', 'Escaped'][st.stage] || 'Journal')}</b></div><button id="jClose">Close · J</button></div>`;
+    let h = `<div class="jh"><div><small>Crash</small><b>${esc(['The Crash', 'The Compass', 'The Five Shards', 'The Gateway', 'The Lost World', 'The Guardian', 'The Power Cell', 'The Flight Core', 'Parts & Fuel', 'The Repair', 'The Flight', 'The Escape', 'Escaped'][st.stage] || 'Journal')}</b></div><button id="jClose">Close · J</button></div>`;
     h += `<p class="jo"><em>Objective</em> ${esc(obj)}</p>`;
     h += `<div class="js">${SHARDS.map((d, i) => { const g = st.got[i] || st.put[i], p = st.put[i]; const extra = i === 3 && !g ? ` (${st.frag.reduce((a, b) => a + b, 0)}/3)` : ''; return `<span class="${g ? 'on' : ''}" style="--c:#${d.col.toString(16).padStart(6, '0')}"><i></i>${d.name}<small>${g ? (p ? 'on the altar' : 'carried') : esc(d.hint) + extra}</small></span>`; }).join('')}</div>`;
     h += `<h3>Journal pages · ${st.pages.filter((id) => PG.some((q) => q.id === id)).length}/${PG.length}</h3><div class="jp">`;

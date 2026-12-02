@@ -455,8 +455,8 @@ function dive() {
       P.position.set(Math.sin(t * 0.3) * 6, y, z); P.rotation.set(pitch, hit ? Math.sin(t * 0.7) * 0.05 : 0, roll + (hit ? Math.sin(t * 19) * 0.006 : 0), 'YXZ'); P.updateMatrixWorld();
       e.set(6, -2.2, 2.2).applyMatrix4(P.matrixWorld);                                                         // the engine under the port wing
       // the flock: ahead of that engine, closing fast until the first line ends
-      const gap = line === 0 ? Math.max(0, (6.2 - lt)) * 46 : -40 - td * 120;
-      for (const b of birds) { b.m.visible = line === 0 || td < 0.5; b.m.position.set(e.x + b.o.x * (0.25 + gap / 200), e.y + b.o.y * (0.25 + gap / 200) + 0.3, e.z + 6 + gap + b.o.z); b.m.rotation.set(0, Math.PI, Math.sin(t * 9 + b.ph) * 0.5); b.m.scale.set(b.m.userData.s, b.m.userData.s * (1 + Math.sin(t * 18 + b.ph) * 1.6), b.m.userData.s); }
+      const gap = line === 0 ? Math.max(0, 4.4 - lt) * 150 : -40 - td * 150;      // the flock comes straight in at closing speed and is gone: no hanging in front of the aircraft
+      for (const b of birds) { b.m.visible = line === 0 || td < 0.5; b.m.position.set(e.x + b.o.x * (0.2 + gap / 160) + gap * 0.05, e.y + b.o.y * (0.2 + gap / 160) + 0.3 + gap * 0.012, e.z + 4 + gap + b.o.z * 0.6); b.m.rotation.set(0, Math.PI, Math.sin(t * 9 + b.ph) * 0.5); b.m.scale.set(b.m.userData.s, b.m.userData.s * (1 + Math.sin(t * 18 + b.ph) * 1.6), b.m.userData.s); }
       if (line >= 1 && !hit) { hit = true; for (const q of deb) { q.d.visible = true; q.d.position.copy(e); q.v.set((R() - 0.5) * 30, R() * 14, v * 0.7 - R() * 50); } }
       const fl = 0.8 + 0.4 * Math.sin(t * 31) * Math.sin(t * 17), burn = hit ? Math.min(1, td / 0.25) : 0;
       fire.position.copy(e); fire2.position.copy(e); flash.position.copy(e); fire.material.opacity = burn; fire2.material.opacity = burn; fire.scale.setScalar((9 + Math.min(8, td)) * fl); fire2.scale.setScalar(4.5 * fl); flash.material.opacity = hit ? Math.max(0, 1 - td / 0.55) : 0;
@@ -464,7 +464,7 @@ function dive() {
       for (const q of trail) { q.age += dt; const k = q.age / 2.8; q.s.material.opacity = k < 1 ? 0.8 * (1 - k) : 0; q.s.scale.setScalar(5 + q.age * 18); q.s.position.y += dt * 3; }
       for (const q of deb) if (q.d.visible) { q.v.y -= 9.8 * dt; q.d.position.addScaledVector(q.v, dt); q.d.rotation.x += dt * 7; q.d.rotation.z += dt * 5; }
       const sh = hit ? Math.sin(t * 23) * 0.14 : 0;
-      if (line === 0) { const k = ease(lt / 7); off.set(lerp(30, 19, k), lerp(3, -1.5, k), lerp(42, 30, k)); cam.fov = 36; look.copy(P.position).add(q0.set(4, -1.2, 2)); }           // cruise: wing and engine, the flock coming on
+      if (line === 0) { const k = ease(lt / 4.4); off.set(lerp(30, 19, k), lerp(3, -1.5, k), lerp(42, 30, k)); cam.fov = 36; look.copy(P.position).add(q0.set(4, -1.2, 2)); }           // cruise: wing and engine, the flock coming on
       else if (line === 1) { off.set(15 + lt * 1.2, -3 + lt * 0.3, 24 - lt * 2.5); cam.fov = 40; look.copy(e); }                                                                    // the strike, the fire
       else { off.set(-26 - lt * 2, 10 + lt * 1.5, -58 - lt * 5); cam.fov = 46; look.copy(P.position); look.y -= 4; }                                                               // going down toward the island
       cam.position.copy(P.position).add(off); cam.position.y += sh; cam.updateProjectionMatrix(); cam.lookAt(look); W.dome.position.copy(cam.position);
