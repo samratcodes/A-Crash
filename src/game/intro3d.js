@@ -238,6 +238,7 @@ function airport() {
     [[110, 236, 0], [10, 256, 1]].forEach(([x, z, n]) => {
       const H = new THREE.Group(); H.position.set(x, 0, z); scene.add(H);
       const sh = new THREE.Shape(); sh.moveTo(-26, 0); sh.lineTo(-26, 7); sh.absellipse(0, 7, 26, 13, Math.PI, 0, true); sh.lineTo(26, 0); sh.closePath();
+      { const fc = new THREE.Mesh(new THREE.PlaneGeometry(70, 110), M(0xffffff, 0.86, 0, { map: asph })); fc.rotation.x = -Math.PI / 2; fc.position.set(0, 0.03, -52); fc.receiveShadow = true; H.add(fc); const ll = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 104), new THREE.MeshBasicMaterial({ color: 0xe8c41c })); ll.rotation.x = -Math.PI / 2; ll.position.set(0, 0.05, -53); H.add(ll); }
       const vault = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 64, bevelEnabled: false, curveSegments: 20 }), M(0xffffff, 0.5, 0.55, { map: skinT })); vault.castShadow = true; H.add(vault);
       // door wall faces the apron (-z): dark opening, lit inside, two leaves slid half apart
       H.add(box(40, 15, 0.4, M(0x0c0e11, 1), 0, 7.5, -0.25), box(12, 0.3, 40, new THREE.MeshBasicMaterial({ color: 0xfff0d0 }), 0, 15.5, 22), box(48, 0.6, 0.9, M(0x4a4f56, 0.6, 0.5), 0, 15.4, -0.5));
@@ -553,11 +554,11 @@ const BUILD = { gate, airport, cabin, cockpit, dive, after, cast };
 
 export function makeIntro3D() {
   let renderer = null, canvas = null, host = null, cur = null, key = null, line = 0, t0 = 0, l0 = 0, last = 0, raf = 0, failed = false; const cache = {};
-  let frozen = null;
+  let frozen = null, camOv = null;
   const size = () => { if (!renderer || !host) return; const w = host.clientWidth || 1280, h = host.clientHeight || 560; renderer.setSize(w, h, false); if (cur) { cur.cam.aspect = w / h; cur.cam.updateProjectionMatrix(); } };
   const tick = (now) => {
     raf = requestAnimationFrame(tick); if (!cur) return; const dt = Math.min(0.05, (now - last) / 1000); last = now;
-    if (frozen != null) cur.update(frozen, line, frozen, 0.016); else cur.update((now - t0) / 1000, line, (now - l0) / 1000, dt); renderer.render(cur.scene, cur.cam);
+    if (frozen != null) cur.update(frozen, line, frozen, 0.016); else cur.update((now - t0) / 1000, line, (now - l0) / 1000, dt); if (camOv) { cur.cam.position.set(camOv[0], camOv[1], camOv[2]); cur.cam.lookAt(camOv[3], camOv[4], camOv[5]); } renderer.render(cur.scene, cur.cam);
   };
   return {
     has: (k) => !failed && !!BUILD[k],
@@ -590,6 +591,7 @@ export function makeIntro3D() {
     dispose() { this.hide(); window.removeEventListener('resize', size); if (renderer) { renderer.dispose(); renderer = null; } },
     _state: () => ({ key, line }),
     _freeze(t) { frozen = t; },
+    _cam(a) { camOv = a; },
   };
 }
 

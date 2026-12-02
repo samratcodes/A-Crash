@@ -284,6 +284,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       const mats = [new THREE.MeshStandardMaterial({ color: 0xc9ced2, roughness: 0.55, metalness: 0.4 }), new THREE.MeshStandardMaterial({ color: 0x1b1d1f, roughness: 0.9 })], boxes = mats.map((m, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); b.position.set(C.x + i * 2, C.y + 3, C.z); scene.add(b); return b; });
       const wreck = (site.id && scene.getObjectByName(site.id)) || scene.getObjectByName('plane'), wv = wreck ? wreck.visible : false; if (wreck) wreck.visible = true;
       for (const [k, h, up] of [[-400, 170, 5], [-120, 60, 4], [-36, 34, 2], [0, 34, 12], [0, 4, 3]]) { camera.position.set(C.x + D.x * k - D.z * h, groundH(C.x + D.x * k - D.z * h, C.z + D.z * k + D.x * h) + up, C.z + D.z * k + D.x * h); camera.lookAt(C.x, C.y + 3, C.z); camera.updateMatrixWorld(); game.renderer.render(scene, camera); }
+      for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2, ex = C.x - D.x * 17, ez = C.z - D.z * 17; camera.position.set(ex, groundH(ex, ez) + 1.7, ez); camera.lookAt(ex + Math.cos(an) * 30, groundH(ex, ez) + 2, ez + Math.sin(an) * 30); camera.updateMatrixWorld(); game.renderer.render(scene, camera); }
       if (wreck) wreck.visible = wv; scene.remove(plane.root); for (const b of boxes) { scene.remove(b); b.geometry.dispose(); } camera.position.copy(p0); camera.quaternion.copy(q0); camera.updateMatrixWorld();
     } catch (e) { /* warm-up only */ }
   };
