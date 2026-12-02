@@ -163,11 +163,58 @@ function airport() {
   };
 }
 
+// ---------------------------------------------------------------------------------------------------------------- inside the terminal
+// Gate 4, the same morning light as outside: the people who will be in the cabin wait here, the same aircraft stands beyond the glass.
+function gate() {
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 2, 0.1, 6000), glow = glowTex();
+  scene.fog = new THREE.FogExp2(0xcfdcea, 0.00034);
+  const dome = skyDome(0x2f6fc4, 0x9cc4ea, 0xf4e6cf); scene.add(dome); clouds(scene, puffTex(), 30, 0xffffff, 700, 1500, 7000, 1400, 0.75);
+  const sun = new THREE.DirectionalLight(0xfff0d8, 4.6); sun.position.set(-0.5, 0.55, -0.68).multiplyScalar(100); scene.add(sun); scene.add(new THREE.HemisphereLight(0xdfe9f6, 0x8a857c, 2.9));
+  const white = M(0xf1f3f5, 0.5, 0.15), steel = M(0xaab0b7, 0.45, 0.6), dark = M(0x2a2e34, 0.7);
+  // hall: polished floor, ceiling with light strips, back wall; the long side toward the apron (-x) is all glass
+  const fl = tex(256, 256, (g, w, h) => { g.fillStyle = '#cfd2d4'; g.fillRect(0, 0, w, h); for (let i = 0; i < 900; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '90,90,90'},${0.04 + R() * 0.06})`; g.fillRect(R() * w, R() * h, 2, 2); } g.strokeStyle = 'rgba(0,0,0,.18)'; g.lineWidth = 1; g.strokeRect(0, 0, w, h); }, [14, 30]);
+  scene.add(box(30, 0.2, 90, M(0xffffff, 0.22, 0.1, { map: fl }), 0, -0.1, 0), box(30, 0.3, 90, white, 0, 7.6, 0), box(0.4, 7.6, 90, M(0xe4e1da, 0.8), 15, 3.8, 0));
+  for (let z = -40; z <= 40; z += 8) { scene.add(box(18, 0.06, 0.5, new THREE.MeshBasicMaterial({ color: 0xfff6e6 }), 2, 7.42, z)); const l = new THREE.PointLight(0xfff0dc, 10, 16, 1.5); l.position.set(2, 6.6, z); if (Math.abs(z) < 26) scene.add(l); }
+  for (let z = -45; z <= 45; z += 6) scene.add(box(0.22, 7.6, 0.22, white, -14.9, 3.8, z)); for (const y of [0.25, 2.9, 5.4, 7.3]) scene.add(box(0.2, 0.16, 90, white, -14.9, y, 0));
+  for (let z = -42; z <= 42; z += 12) { const st = box(0.3, 8.4, 0.3, white, -13.4, 3.8, z); st.rotation.x = 0.5; scene.add(st); }
+  const gl = new THREE.Mesh(new THREE.PlaneGeometry(90, 7.6), new THREE.MeshStandardMaterial({ color: 0x9fc4e0, transparent: true, opacity: 0.16, roughness: 0.05, metalness: 0.6 })); gl.rotation.y = Math.PI / 2; gl.position.set(-14.95, 3.8, 0); scene.add(gl);
+  // outside: apron, our aircraft at the stand with its jet bridge, another beyond
+  const apron = new THREE.Mesh(new THREE.PlaneGeometry(900, 900), M(0x8b8e93, 0.92)); apron.rotation.x = -Math.PI / 2; apron.position.set(-460, -5.2, 0); scene.add(apron);
+  const grass = new THREE.Mesh(new THREE.PlaneGeometry(9000, 9000), M(0x5f7a45, 1)); grass.rotation.x = -Math.PI / 2; grass.position.y = -5.4; scene.add(grass);
+  for (const [x, z, ry] of [[-62, -6, 0.25], [-70, 96, 0], [-70, -112, 0]]) { const o = buildPlane({ healthy: true }); addGear(o); o.root.position.set(x, GEAR_Y - 5.2, z); o.root.rotation.y = Math.PI / 2 + ry; scene.add(o.root); }
+  scene.add(box(34, 3.0, 2.8, white, -33, 0.6, 14), box(34.2, 1.1, 2.86, M(0x24303c, 0.2, 0.6), -33, 0.95, 14), box(0.8, 5.4, 0.8, steel, -44, -2.6, 14));
+  // the gate: desk, sign, door to the bridge, rows of lounge seats
+  const sign = tex(512, 128, (g, w, h) => { g.fillStyle = '#10161f'; g.fillRect(0, 0, w, h); g.fillStyle = '#ffc93a'; g.font = '700 56px Segoe UI, Arial'; g.fillText('GATE 4', 22, 62); g.fillStyle = '#e9eef4'; g.font = '600 34px Segoe UI, Arial'; g.fillText('MA 209   SAINT MARLOW', 22, 108); g.fillStyle = '#63e08a'; g.font = '600 34px Segoe UI, Arial'; g.fillText('BOARDING', 318, 58); });
+  const sg = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 1.05), new THREE.MeshBasicMaterial({ map: sign })); sg.position.set(-11.5, 4.4, 14); sg.rotation.y = Math.PI / 2 - 0.5; scene.add(sg, box(0.1, 3.4, 0.1, steel, -11.5, 6.0, 14));
+  scene.add(box(1.0, 1.1, 2.6, M(0x16386e, 0.5, 0.2), -10.4, 0.55, 10.4), box(1.1, 0.06, 2.7, white, -10.4, 1.13, 10.4), box(0.3, 2.4, 2.2, dark, -14.6, 1.2, 14));
+  for (const z of [8.4, 12.2]) for (let x = -9; x <= -3; x += 2) { scene.add(box(0.07, 1.0, 0.07, steel, x, 0.5, z)); if (x < -3) scene.add(box(2, 0.05, 0.05, M(0x16386e, 0.6), x + 1, 0.92, z)); }
+  const benchM = M(0x26303c, 0.55, 0.2), SP = [];
+  for (const [bx, face] of [[-9, 1], [-7.6, -1], [-2.5, 1], [-1.1, -1], [4, 1], [5.4, -1]]) for (let z = -22; z <= 2; z += 0.62) { if (Math.round((z + 22) / 0.62) % 6 === 5) continue; scene.add(box(0.5, 0.08, 0.56, benchM, bx, 0.44, z), box(0.08, 0.5, 0.56, benchM, bx - face * 0.24, 0.72, z)); if (R() < 0.42) SP.push([bx, z, face]); }
+  for (const bx of [-8.3, -1.8, 4.7]) scene.add(box(1.5, 0.06, 25, steel, bx, 0.36, -10), box(0.08, 0.36, 0.08, steel, bx, 0.18, -21), box(0.08, 0.36, 0.08, steel, bx, 0.18, 1));
+  const PAX = ['female_adult_01', 'business_male_02', 'female_adult_04', 'male_adult_05', 'business_female_01'];
+  SP.forEach(([x, z, face], i) => { const q = person(PAX[i % PAX.length], { pose: R() < 0.2 ? 'sleep' : 'sit', look: (R() - 0.5) * 0.8 }); if (!q) return; q.position.set(x + face * 0.06, 0.02, z); q.rotation.y = face * Math.PI / 2; scene.add(q); });
+  // the queue at the gate (Alex, striped shirt, third in line), the agent at the desk, the crew walking through
+  [['business_male_02', -7.6, 10.3, 'stand'], ['female_adult_04', -6.5, 10.25, 'stand'], ['male_adult_01', -5.4, 10.35, 'stand'], ['male_adult_05', -4.3, 10.3, 'stand'], ['female_adult_01', -3.2, 10.2, 'stand']].forEach(([n, x, z, po]) => { const q = person(n, { pose: po }); if (q) { q.position.set(x, 0, z); q.rotation.y = -Math.PI / 2; scene.add(q); } });
+  const agent = person('business_female_01', { pose: 'serve' }); if (agent) { agent.position.set(-11.2, 0, 10.4); agent.rotation.y = Math.PI / 2; scene.add(agent); }
+  const crew = [['pilot_male_01', 0], ['pilot_male_02', 1.1]].map(([n, d]) => { const q = person(n, { pose: 'walk' }); if (q) { q.rotation.y = 0; scene.add(q); } return { q, d }; });
+  for (const [x, z] of [[-6.9, 9.6], [-4.8, 9.7], [-3.7, 9.6]]) scene.add(box(0.36, 0.56, 0.24, M([0x8a3b34, 0x2a2d33, 0x2f5d8a][(x * 3 | 0) % 3 < 0 ? 0 : 1], 0.6), x, 0.3, z), box(0.03, 0.4, 0.03, steel, x, 0.75, z));
+  const look = new THREE.Vector3();
+  return {
+    scene, cam,
+    update(t, line, lt) {
+      for (const c of crew) if (c.q) { const z = -16 + (t * 1.25 + c.d * 1.2) % 40; c.q.position.set(1.4 + c.d * 0.7, Math.abs(Math.sin(t * 6 + c.d)) * 0.03, z); }
+      if (line === 0) { const k = ease(lt / 9); cam.fov = 42; cam.position.set(lerp(9.5, 6.5, k), lerp(2.3, 1.9, k), lerp(-20, -12, k)); look.set(-16, 1.5, 8); }        // the lounge, the glass, the aircraft beyond
+      else { const k = ease(lt / 9); cam.fov = 36; cam.position.set(lerp(0.2, -1.2, k), 1.62, lerp(6.2, 7.2, k)); look.set(-8.5, 1.35, 11); }                               // the queue at the desk
+      cam.updateProjectionMatrix(); cam.lookAt(look); dome.position.copy(cam.position);
+    },
+  };
+}
+
 // ---------------------------------------------------------------------------------------------------------------- cabin
 function cabin() {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 2, 0.05, 200), glow = glowTex();
   scene.background = new THREE.Color(0x0b0d12); scene.fog = new THREE.Fog(0x1a1e26, 9, 30);
-  scene.add(new THREE.HemisphereLight(0xeef2ff, 0x6a6258, 1.9));
+  scene.add(new THREE.HemisphereLight(0xdfe9f6, 0x8a857c, 2.0)); { const sn = new THREE.DirectionalLight(0xfff0d8, 1.6); sn.position.set(-1, 0.5, 0.3); scene.add(sn); }
   const LEN = 26, shell = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, LEN, 40, 1, true), M(0xe4e2dc, 0.85, 0, { side: THREE.BackSide })); shell.rotation.x = Math.PI / 2; shell.position.y = 0.95; scene.add(shell);
   const carpet = tex(64, 64, (g, w, h) => { g.fillStyle = '#1c2740'; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(120,150,220,${R() * 0.12})`; g.fillRect(R() * w, R() * h, 2, 2); } }, [6, 40]);
   scene.add(box(4.5, 0.1, LEN, M(0xffffff, 1, 0, { map: carpet }), 0, -0.05, 0));
@@ -362,7 +409,7 @@ function dive() {
   };
 }
 
-const BUILD = { airport, cabin, cockpit, dive, after, cast };
+const BUILD = { gate, airport, cabin, cockpit, dive, after, cast };
 
 export function makeIntro3D() {
   let renderer = null, canvas = null, host = null, cur = null, key = null, line = 0, t0 = 0, l0 = 0, last = 0, raf = 0, failed = false; const cache = {};

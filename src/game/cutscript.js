@@ -15,7 +15,8 @@ const L = (who, text, ms) => ({ who, text, ms });
 export const CUTS = {
   // about 45 seconds: the gate, seat 14A, the cockpit, the dive
   intro: [
-    { art: 'airport', amb: 'amb_airport', lines: [L('cap', 'Port Calder International · 06:10', 6500), L('gate', 'Final call for Meridian Air flight two-zero-nine to Saint Marlow. All passengers to gate four.'), L('cap', 'Meridian Air 209 · 47 on board', 7500)] },
+    { art: 'gate', amb: 'amb_airport', lines: [L('cap', 'Port Calder International · 06:10', 7500), L('gate', 'Final call for Meridian Air flight two-zero-nine to Saint Marlow. All passengers to gate four.')] },
+    { art: 'airport', amb: 'amb_airport', lines: [L('cap', 'Meridian Air 209 · 47 on board', 5500), L('cap', '', 4500), L('cap', '', 7500)] },
     { art: 'cabin', amb: 'amb_cabin', lines: [L('cap', 'Two hours out', 6000), L('cap', '', 5000)] },
     { art: 'cockpit', amb: 'amb_cabin', lines: [L('cap', 'Autopilot on', 5500), L('cap', 'Nobody is flying flight 209', 5000), L('gpws', 'Terrain. Terrain. Pull up.'), L('gpws', 'Pull up. Pull up.')] },
     { art: 'dive', amb: 'amb_dive', lines: [L('cap', '', 5000), L('cap', '', 4500), L('cap', '', 6500)] },
