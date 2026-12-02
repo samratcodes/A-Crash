@@ -458,6 +458,10 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
       player.zoomFov = active && S.cur && aimK > 0.05 ? (w0.scope ? w0.scope : player.baseFov * 0.8) : 0; if (player.zoomFov && aimK < 0.5) player.zoomFov = lerp(player.baseFov, player.zoomFov, Math.min(1, aimK * 2));
       // ---- viewmodel pose
       const show = active && !!S.cur && !scoped; holder.visible = show; api.visible = (active && !!S.cur) || (boomT > 0);
+      if (shoveT > 0) { shoveT -= dt; const u = 1 - Math.max(0, shoveT) / 0.5, k = u < 0.28 ? u / 0.28 : 1 - (u - 0.28) / 0.72, e = k * k * (3 - 2 * k);      // out fast, back slower
+        hands.visible = true; api.visible = true; holder.visible = show && u > 0.75;
+        for (const arm of hands.children) { const sd = arm.userData.sd; arm.position.set(sd * (0.2 - 0.05 * e), -0.3 + 0.17 * e, -0.2 - 0.36 * e); arm.rotation.set(-0.35 + 0.5 * e, sd * -0.12 * e, sd * 0.15); }
+      } else if (hands.visible) hands.visible = false;
       if (!envDone && api.renderer) { try { pmrem = new THREE.PMREMGenerator(api.renderer); vm.environment = pmrem.fromScene(new RoomEnvironment(), 0.03).texture; vm.environmentIntensity = 0.55; } catch (e) { /* no env: still lit */ } envDone = true; }
       if (active && S.cur) {
         const w = S.cur, m = models[w], U = m.userData, P = U.parts, cfg = WEAPONS[w], wk = Math.hypot(0, speed);
@@ -537,6 +541,18 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
     blast: explode,
   };
   let ejected2 = false, cycSnd = false;
+  // ---- the shove: both forearms thrown out, palms open, from under the camera
+  const hands = new THREE.Group(); hands.visible = false; vm.add(hands); let shoveT = 0;
+  { const skin = new THREE.MeshStandardMaterial({ color: 0xc8956e, roughness: 0.75 }), sleeve = new THREE.MeshStandardMaterial({ color: 0x4a5a6c, roughness: 0.9 });
+    for (const sd of [-1, 1]) { const arm = new THREE.Group();
+      const fore = new THREE.Mesh(new THREE.CapsuleGeometry(0.042, 0.3, 4, 10), sleeve); fore.rotation.x = Math.PI / 2; fore.position.z = 0.2;
+      const wrist = new THREE.Mesh(new THREE.CapsuleGeometry(0.034, 0.06, 4, 10), skin); wrist.rotation.x = Math.PI / 2; wrist.position.z = -0.01;
+      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.1, 0.03), skin); palm.position.set(0, 0.03, -0.075);
+      arm.add(fore, wrist, palm);
+      for (let f = 0; f < 4; f++) { const fg = new THREE.Mesh(new THREE.CapsuleGeometry(0.0105, 0.055, 3, 6), skin); fg.position.set((f - 1.5) * 0.022, 0.115, -0.08); fg.rotation.x = -0.12; arm.add(fg); }
+      const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.04, 3, 6), skin); th.position.set(-sd * 0.055, 0.05, -0.07); th.rotation.z = sd * 0.9; arm.add(th);
+      arm.userData.sd = sd; hands.add(arm); } }
+  api.shove = () => { shoveT = 0.5; };
   /** pistol/rifle-style magazine swap: the old one drops out and a fresh one slides up from below */
   function mag(g, rlp, on, drop) {
     if (!g) return; if (!on) { g.position.y = g.userData.y0 == null ? (g.userData.y0 = g.position.y) : g.userData.y0; g.visible = true; return; }

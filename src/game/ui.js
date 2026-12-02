@@ -337,6 +337,7 @@ export class UI {
       const cl = Math.max(-82, Math.min(82, rel)), x = w / 2 + cl * ppd, edge = Math.abs(rel) > 82;
       c.shadowBlur = 8; c.shadowColor = '#000'; c.fillStyle = q.side ? '#7fd8ff' : '#ffd24a'; c.strokeStyle = '#fff'; c.lineWidth = 3; c.globalAlpha = edge ? 0.7 : 1;
       const sc = trk && trk.key === q.key ? 1.35 : 1; c.beginPath(); c.moveTo(x, 55 - 11 * sc); c.lineTo(x + 11 * sc, 55); c.lineTo(x, 55 + 11 * sc); c.lineTo(x - 11 * sc, 55); c.closePath(); c.fill(); c.stroke(); c.globalAlpha = 1;
+      if (trk && trk.key === q.key) { const dd = Math.hypot(q.x - p.x, q.z - p.z); c.font = '700 15px system-ui'; c.fillStyle = '#fff'; c.shadowBlur = 6; c.fillText((dd >= 1000 ? (dd / 1000).toFixed(1) + ' km' : Math.round(dd / 5) * 5 + ' m') + (q.label ? '  ·  ' + q.label : ''), Math.max(90, Math.min(w - 90, x)), 84); }
     }
   }
   drawMini() {

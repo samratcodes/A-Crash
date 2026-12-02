@@ -1,5 +1,6 @@
 import { makeRadio } from './radio.js';
 import { makeRain } from './rain.js';
+import { makeTrail } from './trail.js';
 import { makeShop, KILL_COINS } from './shop.js';
 import { makeCutscenes } from './cutscenes.js';
 import * as THREE from 'three';
@@ -222,13 +223,13 @@ async function boot() {
     if (game.dead || game.cine || player.seated || combat.pushCd > 0) return;
     let best = null, bd = 1e9;
     for (const a of (dimension.dim ? dinos.list : animals.list.concat(wraiths.list))) { if (a.dead || a.dormant || !a.push) continue; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < bd && facing(a, 4.6 + (a.radius || 0), 0.25)) { bd = d; best = a; } }
-    combat.pushCd = 0.9;
+    combat.pushCd = 0.9; if (weapons.shove) weapons.shove(); if (audio.grunt) audio.grunt();
     if (!best) { ui.toast('Nothing close enough to push'); return; }
     if ((best.mass || 1) > 5) { ui.toast('Too heavy to push — move!'); return; }
     const dx = best.x - player.pos.x, dz = best.z - player.pos.z, d = Math.hypot(dx, dz) || 1, m = best.mass || 1;
     best.push(dx / d * 15 * Math.sqrt(m), dz / d * 15 * Math.sqrt(m)); if (best.cfg && best.cfg.stamina) best.stam = best.cfg.stamina;   // thrown a few metres, and it does not lose interest: it gets up and comes again                    // push() divides by the mass: lighter animals fly further
     if (best.state === 'attack' || best.state === 'chase' || best.state === 'charge') { best.state = 'chase'; best.windup = 0; best.hitDone = true; best.rear = 0; }
-    best.cd = Math.max(best.cd || 0, 2.2); best.speed = 0; best.downT = 1.9;               // knocked down: it lies there, then gets up and comes again
+    best.cd = Math.max(best.cd || 0, 3.2); best.speed = 0; best.downT = 1.9; best.leap = 0; best.hop = 0; best.wary = 2.6;      // it gets up slowly and circles before it tries again               // knocked down: it lies there, then gets up and comes again
     combat.pushCd = 1.6; combat.slowT = Math.max(combat.slowT, 1.1); game.shakeT = Math.max(game.shakeT || 0, 0.3); audio.thud(1); ui.toast('Pushed back — shoot!');
   }
   const game = { pool, grid, groundH, structures, sites, renderer, scene, camera, sky, terrain, water, world, fields, grass, place, fauna, player, audio, animals, dinos, volcano, dinoWorld, ruins, pos: player.pos, dead: false, dimension: 0, mode: selMode };
@@ -522,7 +523,7 @@ async function boot() {
   // ------------------------------------------------------------------ frame
   const teal = new THREE.Color(0.03, 0.2, 0.22);
   let wet = 0, perfT = 0, perfN = 0, caveAmt = 0;
-  const envV = { night: 0, day: 1, wet: 0 }, rainFx = makeRain(scene);
+  const envV = { night: 0, day: 1, wet: 0 }, rainFx = makeRain(scene), trail = makeTrail(scene, groundH);
   const cone = { cull: false, fx: 1, fz: 0, yaw: 0, half: 3 }, camDir = new THREE.Vector3(); let fieldI = 0, shadowTick = 0;
   const cabI = cab;
   function indoorsNow() {
@@ -618,6 +619,7 @@ async function boot() {
       if (game.dead) { health.deadT += dt; if (health.deadT > 3.6) respawn(); }
     }
     $('rainfx').style.opacity = indoors ? 0 : clamp((wth - 0.5) * 1.4, 0, 0.6);
+    trail.update(dt, player, state === 'playing' && !game.cine && !game.dead && game.mode === 'story' && story.tracked ? story.tracked() : null);
     rainFx.update(dt, camera, indoors || dimension.dim || game.cine ? 0 : clamp((wth - 0.3) / 0.5, 0, 1), envV.night || 0); player.night = dimension.dim ? 0 : (envV.night || 0);
     if (state === 'playing') {
       const i = Math.round((pos.x + HALF) / CELL), j = Math.round((pos.z + HALF) / CELL);

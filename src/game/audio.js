@@ -382,6 +382,8 @@ export class Audio {
   }
   hurt(k = 1) { if (!this.ready) return; if (this._play('hurt', { gain: k })) return; this._noise(this.pink, 0.35, 'lowpass', 300, 0.8, 0.5 * k); this._tone(150, 70, 0.3, 0.18 * k); this._noise(this.white, 0.12, 'bandpass', 1200, 1, 0.06 * k); }
   crash(k = 1) { if (!this.ready) return; if (this._play('crash', { gain: clamp(k, 0.2, 1.4) })) return; k = clamp(k, 0.2, 1.4); this._noise(this.white, 0.3, 'bandpass', 900, 0.7, 0.3 * k); this._noise(this.pink, 0.5, 'lowpass', 160, 0.6, 0.6 * k); this._tone(90, 45, 0.4, 0.3 * k); }
+  /** the survivor's effort when he shoves something off him: a short voiced grunt and a breath out */
+  grunt() { if (!this.ready) return; this._tone(150, 96, 0.2, 0.2, 0, 'sawtooth'); this._tone(300, 190, 0.16, 0.05, 0, 'triangle'); this._noise(this.pink, 0.22, 'bandpass', 650, 1.2, 0.2); this._noise(this.white, 0.3, 'bandpass', 1800, 0.8, 0.045, 0, undefined, 0.14); }
   thud(k = 1) { if (!this.ready) return; if (this._play('thud', { gain: clamp(k, 0.2, 1.4) })) return; k = clamp(k, 0.2, 1.4); this._noise(this.pink, 0.3, 'lowpass', 150, 0.7, 0.4 * k); this._noise(this.white, 0.1, 'bandpass', 500, 0.8, 0.08 * k); }
   // ---- weapons / pickups / portal
   gun(kind = 'pistol') {
