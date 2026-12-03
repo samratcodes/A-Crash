@@ -60,6 +60,7 @@ const DBG = new Set((params.get('dbg') || '').split(','));
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer:coarse)').matches && 'ontouchstart' in window;
 const yieldUI = () => new Promise((r) => setTimeout(r, 0));
+const __T = (n) => { if (typeof window !== 'undefined') (window.__load = window.__load || []).push([Math.round(performance.now()), 0.92, n]); };
 const setProgress = (f, t) => { if (typeof window !== 'undefined') (window.__load = window.__load || []).push([Math.round(performance.now()), +f.toFixed(2), t || '']); $('bar').style.width = (clamp(f, 0, 1) * 100).toFixed(0) + '%'; if (t) $('status').textContent = t; };
 
 // The game ships on a single Low preset (smooth on integrated graphics, phones and tablets).
@@ -214,9 +215,13 @@ async function boot() {
 
   const sp = world.pois.spawn, cab = world.pois.cabin;
   const player = new Player({ camera, canvas, scene, structures, grid, pos: new THREE.Vector3(sp.x, groundH(sp.x, sp.z) + 1.7, sp.z), yaw: -sp.yaw - Math.PI / 2 });
+  __T('player');
   const audio = new Audio();
+  __T('audio');
   const animals = makeAnimals(scene, { grid, structures, audio, camera });
+  __T('animals');
   const dinos = makeDinos(scene, { grid, structures, audio, camera, volcano });
+  __T('dinos');
   const creatures = { circles: animals.circles.concat(dinos.circles), list: animals.list.concat(dinos.list) };
   player.creatures = [animals.list, dinos.list];   // the live lists: story guards are added to them after start-up
   // ---- close combat: the moment an animal winds up to strike, time slows (once every few seconds) and Q shoves it back, which breaks the
@@ -257,38 +262,53 @@ async function boot() {
   const game = { pool, grid, groundH, structures, sites, renderer, scene, camera, sky, terrain, water, world, fields, grass, place, fauna, player, audio, animals, dinos, volcano, dinoWorld, ruins, pos: player.pos, dead: false, dimension: 0, mode: selMode };
   window.__game = game; game.world = world; game.customStatus = CUSTOM_STATUS; game.sites = sites; game.structures = structures;
   const vehicles = makeVehicles(scene, { pool, structures, grid, audio, camera, player, animals: creatures, game }); game.vehicles = vehicles; vehicles.onCoins = (n, why) => game.shop && game.shop.add(n, why);
+  __T('vehicles');
   const ui = new UI(game); game.ui = ui; const radio = makeRadio(game); game.radio = radio; game.audio = audio; game.shove = shove; game.combat = combat;
+  __T('ui');
   // a hit shows the animal's health above it for a few seconds; a head hit slows time for a beat and calls it
   weapons_onHit = (e, head, killed) => { lastHead = !!head; combat.bar = e; combat.barT = 4; if (head) { combat.hsT = killed ? 0.75 : 0.4; const el = $('hsBanner'); if (el) { el.textContent = killed ? 'HEADSHOT KILL' : 'HEADSHOT'; el.classList.remove('on'); void el.offsetWidth; el.classList.add('on'); } } };
   player.onToast = (m) => ui.toast(m);
   const weapons = makeWeapons(scene, camera, { audio, pool, player, toast: (m, ms, f) => ui.toast(m, ms, f), $ }); game.weapons = weapons; weapons.onHit = (e, head, killed) => weapons_onHit && weapons_onHit(e, head, killed);
+  __T('weapons');
   const wraiths = makeWraiths(game); game.wraiths = wraiths;
+  __T('wraiths');
   const tgtCache = [];
   weapons.targets = () => { if (dimension.dim) return dinos.list; tgtCache.length = 0; for (const a of animals.list) tgtCache.push(a); for (const w of wraiths.list) tgtCache.push(w); return tgtCache; };
   let lastHead = false;
   weapons.onKill = (e) => { if (LOOT[e.kind]) { shop.gain('meat', LOOT[e.kind][0], true); shop.gain('hide', LOOT[e.kind][1], true); setTimeout(() => ui.toast('+' + LOOT[e.kind][0] + ' meat, +' + LOOT[e.kind][1] + ' hide', 2200), 1700); } if (shop) { const c = (KILL_COINS[e.kind] != null ? KILL_COINS[e.kind] : 15) + (lastHead ? 5 : 0); if (c) shop.add(c, lastHead ? 'headshot' : ''); } const nm = e.cfg && e.cfg.name ? e.cfg.name : e.kind[0].toUpperCase() + e.kind.slice(1); const gun = weapons.S.cur && weapons.WEAPONS[weapons.S.cur]; ui.feed('You', nm + (gun ? '  ·  ' + gun.name : '')); ui.toast(nm + ' down', 1600); story.onKill(e); };
   weapons.onShot = () => { if (dimension.dim) dinos.gunshot(player.pos.x, player.pos.z); };
   const pickups = makePickups(scene, { weapons, audio, toast: (m, ms) => ui.toast(m, ms), structures, sites, ruins }); game.pickups = pickups;
+  __T('pickups');
   const shop = makeShop(game, { weapons, ui, audio, $ }); game.shop = shop;
+  __T('shop');
   game.mainIsland = MAIN;
   const homestead = makeHomestead(scene, { world, groundH, player, animals, weapons, shop, ui, audio, structures, game, $ }); game.homestead = homestead;
+  __T('homestead');
   game.sleep = () => { sky.setHours(7); };
   const LOOT = { wolf: [1, 1], tiger: [2, 1], bear: [3, 1], elephant: [4, 1], cow: [3, 1], horse: [2, 1], raptor: [2, 1], trike: [4, 1], steg: [4, 1], trex: [6, 2] };
   const bag = makeInventory(game, { weapons, pickups, ui, audio, $ }); game.bag = bag; weapons.icon = (k) => bag.icon(k);
+  __T('bag');
   const dimension = makeDimension(game); game.dim = dimension;
+  __T('dimension');
   const hauntZones = world.extras.filter((e) => e.kind === 'graves' || e.kind === 'hamlet' || e.kind === 'well').map((e) => ({ x: e.x, z: e.z, r: e.kind === 'graves' ? 44 : 34, w: e.kind === 'graves' ? 0.6 : 0.2, night: 1 })); game.hauntZones = hauntZones;
   const heli = makeHeli(game); game.heli = heli; game.dinoPortal = dinoWorld.portal ? dinoWorld.portal.fx : null;
+  __T('heli');
   // moving between places (and worlds) in one call: used by the story and the respawn
   const fadeFx = $('fade');
   game.setWorld = (dim, x, z) => { if (dimension.dim !== dim) dimension.setDim(dim, true); game.forceTerrain = 1; for (const f of fields) f.update(x, z, true); };
   game.tele = (x, z, dim, yaw) => { vehicles.exit(true); heli.exit(true); game.setWorld(dim || 0, x, z); player.teleport(x, z, yaw || 0); player.pitch = 0; player.vel.set(0, 0, 0); };
   const waypoint = makeWaypoint(game); game.waypoint = waypoint;
+  __T('waypoint');
   game.crash = makeCrash(game); if (DBG.has('nocine')) game.noCine = true;
+  __T('crash');
   const story = makeStory(game, { scene, pool, audio, structures, sites, ruins, volcano, toast: (m, ms) => ui.toast(m, ms) });
+  __T('story');
   const haunt = makeHaunt(game); game.haunt = haunt;
+  __T('haunt');
   dinos.onKilled = (a) => story.onBossKill(a);
   wraiths.onKill = (w) => story.onWraithKill(w); wraiths.onAttack = onAttack;
   const darkfx = makeDarkFX(scene);
+  __T('darkfx');
   sky.onLightning = (k) => { audio.thunder && audio.thunder(k); };
   dimension.onSwitch = () => { game.forceTerrain = 1; for (const f of fields) f.update(player.pos.x, player.pos.z, true); weapons.touch(); };
   // ---- health: wild animals hurt, and only a medkit (M) or a bandage (B) brings it back: nothing regenerates by itself. Mauled to death = waking up at the cabin
@@ -296,6 +316,7 @@ async function boot() {
   game.health = health;
   game.heal = (n) => { health.hp = Math.min(health.max, health.hp + n); health.since = 0; };
   const saver = makeSaver(game, { weapons, pickups, sky, player, health, ui, dimension, getState: () => state }); game.saver = saver;
+  __T('saver');
   const DEATH = { tiger: 'Mauled by a tiger', bear: 'Mauled by a bear', elephant: 'Trampled by an elephant', lava: 'You fell into the volcano', trex: 'Eaten by a Tyrannosaurus', raptor: 'Torn apart by raptors', trike: 'Gored by a Triceratops', steg: 'Struck by a Stegosaurus', wolf: 'Torn apart by wolves', wraith: 'The dark took you', blast: 'Blown up by a grenade' };
   // how hard each creature throws the player when it connects (m/s)
   const KB = { wolf: 2.5, tiger: 5, bear: 9, elephant: 24, trex: 32, raptor: 3.5, trike: 22, steg: 19, wraith: 1.5, blast: 16 };   // a bite staggers you; only the giants and blasts throw you
@@ -433,6 +454,7 @@ async function boot() {
   // a cutscene freezes play exactly like the map does, and gives control back when it ends
   game.holdForCut = (on) => { if (on) { if (state === 'playing') { state = 'map'; player.active = false; player.keys.clear(); weapons.setTrigger(false); weapons.setAim(false); if (document.pointerLockElement) document.exitPointerLock(); } } else if (state === 'map' && !shop.isOpen && !bag.shown) resume(); };
   const cuts = makeCutscenes(game); game.cuts = cuts;
+  __T('cuts');
   function openBag() { if (state !== 'playing' || game.dead) return; state = 'map'; player.active = false; player.keys.clear(); weapons.setTrigger(false); weapons.setAim(false); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; bag.open(); }
   bag.onClose(() => { if (state === 'map') resume(); });
   game.closeOverlay = resume; game.openBag = openBag;
