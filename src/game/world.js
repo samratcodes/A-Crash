@@ -683,7 +683,7 @@ function buildRoads(hm, legs, avoid) {
     const pin = sm.map(([x, z], i) => i === 0 || i === sm.length - 1 || plateau(x, z));   // the track meets each site at the site's own level
     // where this leg joins or shares a track that is already cut, it takes that track's level: no step at a junction
     for (let i = 0; i < sm.length; i++) { const id = Math.round((sm[i][1] + HALF) / CELL) * W + Math.round((sm[i][0] + HALF) / CELL); if (rw[id] > 0.55) { hs[i] = rh[id]; pin[i] = true; } }
-    for (let it = 0; it < 6; it++) { const o = hs.slice(); for (let i = 0; i < hs.length; i++) { let t = 0, n = 0; for (let d = -12; d <= 12; d++) { const q = i + d; if (q >= 0 && q < hs.length) { t += o[q]; n++; } } if (!pin[i]) hs[i] = t / n; } }
+    for (let it = 0; it < 10; it++) { const o = hs.slice(); for (let i = 0; i < hs.length; i++) { let t = 0, n = 0; for (let d = -12; d <= 12; d++) { const q = i + d; if (q >= 0 && q < hs.length) { t += o[q]; n++; } } if (!pin[i]) hs[i] = t / n; } }
     for (let i = 0; i < sm.length; i++) {
       const [x, z] = sm[i], flat = plateau(x, z), ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL);
       const kf = avoid ? smoothstep(58, 92, Math.hypot(x - avoid.x, z - avoid.z)) : 1; if (kf <= 0) continue;      // the track gives out before the crash site: nothing is cut or worn through the wreck
@@ -693,7 +693,7 @@ function buildRoads(hm, legs, avoid) {
         if (w > rw[id]) { rw[id] = w; rh[id] = flat ? hm[id] : hs[i]; }
       }
     }
-    world.roads.push(sm.filter((q, i) => (i % 3 === 0 || i === sm.length - 1) && !(avoid && Math.hypot(q[0] - avoid.x, q[1] - avoid.z) < 62)));
+    world.roads.push(sm.filter((q, i) => (i % 3 === 0 || i === sm.length - 1) && !(avoid && Math.hypot(q[0] - avoid.x, q[1] - avoid.z) < 76)));
   }
   world.roadMask = new Uint8Array(W * W);
   for (let k = 0; k < W * W; k++) if (rw[k] > 0) { if (hm[k] > 0.8) hm[k] += (rh[k] - hm[k]) * rw[k]; world.roadMask[k] = rw[k] * 255; }
