@@ -453,7 +453,12 @@ export function makeStory(game, ctx) {
     const viaStairs = (o, label) => { if (!o || dim || !tmS || !tmS.stairFoot || !pp || !/^(Temple|Altar|Portal)$/.test(label)) return o; const P0 = world.pois && world.pois.temple, feet = pp.y - (game.player.eye || 1.7); if (!P0 || feet > tmS.top - 2.5 || Math.hypot(pp.x - P0.x, pp.z - P0.z) > 75) return o; const sf = tmS.stairFoot(); return Math.hypot(pp.x - sf.x, pp.z - sf.z) > 3.5 ? sf : o; };
     // the cabin's shard is inside: from outside, the marker leads to the door
     const viaDoor = (o, label) => { if (!o || dim || label !== 'Hearth Shard' || !pp || typeof cabinL !== 'function' || !cab) return o; const c = Math.cos(cab.yaw), s2 = Math.sin(cab.yaw), dx = pp.x - cab.x, dz = pp.z - cab.z, lx = dx * c + dz * s2, lz = -dx * s2 + dz * c; if (Math.abs(lx) < 2.9 && Math.abs(lz) < 3.6) return o; if (Math.hypot(dx, dz) > 30) return o; const q = cabinL(4.4, 0); return Math.hypot(pp.x - q.x, pp.z - q.z) > 1.2 ? { x: q.x, z: q.z, y: o.y } : o; };
-    const add = (o0, label, primary = true) => { const o = viaDoor(viaStairs(o0, label), label); if (o) T.push({ x: o.x, z: o.z, y: o.y, label, main: true, primary, key: label + '@' + Math.round(o.x) + ',' + Math.round(o.z) }); };
+    // the deep shard is down the cave: outside, the marker leads to the mouth; inside, from one bend of the tunnel to the next
+    const viaCave = (o, label) => { const Z = P.cave && P.cave.zones; if (!o || dim || label !== 'Deep Shard' || !Z || !Z.length || !pp) return o; if (Math.hypot(pp.x - o.x, pp.z - o.z) < 7 || Math.hypot(pp.x - Z[0].x, pp.z - Z[0].z) > 90) return o;
+      let si = 0, sd = 1e9; Z.forEach((z, i) => { const d = Math.hypot(z.x - o.x, z.z - o.z); if (d < sd) { sd = d; si = i; } });
+      let pi = -1, pd = 1e9; Z.forEach((z, i) => { const d = Math.hypot(z.x - pp.x, z.z - pp.z); if (d < z.r + 2 && d < pd) { pd = d; pi = i; } });
+      if (pi < 0) return { x: Z[0].x, z: Z[0].z, y: o.y }; const ni = Math.min(si, pi + 2); return ni >= si ? o : { x: Z[ni].x, z: Z[ni].z, y: o.y }; };
+    const add = (o0, label, primary = true) => { const o = viaCave(viaDoor(viaStairs(o0, label), label), label); if (o) T.push({ x: o.x, z: o.z, y: o.y, label, main: true, primary, key: label + '@' + Math.round(o.x) + ',' + Math.round(o.z) }); };
     const dinoPortal = dn.portal, heliS = ruins.heliSite;
     switch (st.stage) {
       case ST.WAKE: add(slots.plane, 'Crashed plane'); break;

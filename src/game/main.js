@@ -670,7 +670,8 @@ async function boot() {
       if (el && show !== combat.barOn) { combat.barOn = show; el.classList.toggle('on', show); } }
     { const near = combat.target && !combat.target.dead && Math.hypot(combat.target.x - player.pos.x, combat.target.z - player.pos.z) < 9, on = ((combat.slowT > 0 && near) || combat.hsT > 0) && !game.dead && state === 'playing';
       combat.scale += ((on ? 0.28 : 1) - combat.scale) * Math.min(1, dt * (on ? 14 : 6));
-      if (on !== combat.on) { combat.on = on; document.body.classList.toggle('slowmo', on); } }
+      if (on !== combat.on) { combat.on = on; document.body.classList.toggle('slowmo', on); }
+      const push = on && combat.slowT > 0 && near; if (push !== combat.push) { combat.push = push; document.body.classList.toggle('strike', push); } }      // the push hint only when something is striking at you, not for a headshot's slow beat
     const sdt = state === 'playing' || worldFilm.on ? dt * combat.scale : 0;
     U.uTime.value += sdt; setPlayerTime(U.uTime.value);
     const psdt = game.dead ? 0 : sdt;
