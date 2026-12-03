@@ -271,7 +271,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
       ui.toast('Mission done: ' + m.name + '  +' + m.coins + ' coins', 4200);
       if (tierNow() !== tier) setTimeout(() => ui.toast(tierNow() > 3 ? 'Every mission is done. The island is yours to keep.' : 'New missions: ' + TIER[tierNow()], 5000), 4400);
     }
-    if (!mEl) return; const show = mShow && player.active && !game.cine && !game.filmOn && !player.seated; mEl.style.display = show ? '' : 'none'; if (!show) return;
+    if (!mEl) return; const show = mShow && player.active && !game.cine && !game.filmOn && !player.seated && !game.dimension; mEl.style.display = show ? '' : 'none'; if (!show) return;
     const t2 = tierNow(), d = Math.round(Math.hypot(hs.x - player.pos.x, hs.z - player.pos.z));
     const rows = t2 > 3 ? '<p class="all">All missions complete</p>' : MISSIONS.filter((m) => m.tier === t2).map((m) => { const v = Math.min(m.need, m.get()), ok = H.mdone[m.id]; return `<div class="${ok ? 'ok' : ''}"><b>${m.name}</b><i>${ok ? 'done' : v + (m.unit || '') + ' / ' + m.need + (m.unit || '')}</i><small>${m.what}</small><u style="width:${Math.round(v / m.need * 100)}%"></u></div>`; }).join('');
     const html = `<h4>Missions · ${t2 > 3 ? 'done' : TIER[t2]}</h4>${rows}<em>Homestead ${d} m · L hides this</em>`; if (mEl.dataset.h !== html) { mEl.dataset.h = html; mEl.innerHTML = html; }

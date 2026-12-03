@@ -60,6 +60,8 @@ export function makeWaypoint(game) {
         const kx = dx !== 0 ? ((dx > 0 ? W - mx : mx) - cx) / dx : 1e9, ky = dy !== 0 ? ((dy > 0 ? Hh - mb : mt) - cy) / dy : 1e9, k = Math.min(kx, ky);
         sx = cx + dx * k; sy = cy + dy * k;
       }
+      if (sx > W - 250 && sy < 292) sy = 292;                                    // never on top of the minimap and the clock
+      if (sx < 262 && sy > 180 && sy < 440) sx = 262;                            // nor on the missions panel
       if (edge !== wp.edge) { wp.edge = edge; el.classList.toggle('edge', edge); }
       el.style.setProperty('--ph', ((t * 0.55) % 1).toFixed(3)); el.style.setProperty('--r', ang + 'rad'); el.style.setProperty('--ax', Math.cos(ang) * 30 + 'px'); el.style.setProperty('--ay', Math.sin(ang) * 30 + 'px');
       el.style.transform = 'translate3d(' + sx.toFixed(1) + 'px,' + sy.toFixed(1) + 'px,0)';

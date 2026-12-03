@@ -197,7 +197,9 @@ export class Sky {
     this.sun.color.setRGB(lCol.r, lCol.g, lCol.b); this.sun.intensity = lInt * (1 - 0.97 * cv);
     const skyC = new THREE.Color().setRGB(...gray(k.hSky, w * 0.5, 0.9)), gndC = new THREE.Color().setRGB(...k.hGnd);
     if (dm > 0.001) { skyC.lerp(new THREE.Color(0.3, 0.14, 0.46), dm * 0.7); gndC.lerp(new THREE.Color(0.2, 0.05, 0.08), dm * 0.6); }
-    this.hemi.color.copy(skyC); this.hemi.groundColor.copy(gndC); const hE = lerp(hI, 0.38, cv) * (1 - 0.34 * dm) + 2.0 * lt; this.hemi.intensity = hE;
+    this.hemi.color.copy(skyC); this.hemi.groundColor.copy(gndC); const fillK = 1.08 + 0.42 * Math.min(1, lInt / 3);                       // daylight bounces: the shaded side of a wall is dim, not black
+    gndC.multiplyScalar(1 + 0.4 * Math.min(1, lInt / 3));
+    this.hemi.groundColor.copy(gndC); const hE = (lerp(hI, 0.38, cv) * (1 - 0.34 * dm) + 2.0 * lt) * fillK; this.hemi.intensity = hE;
     U.uAmbient.value.set(skyC.r * hE, skyC.g * hE, skyC.b * hE);
     // fog
     const fog = this.scene.fog; fog.color.setRGB(hor[0], hor[1], hor[2]);

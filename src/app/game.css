@@ -104,7 +104,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 #fade.portal{background:radial-gradient(circle,#d9c6ff,#6a3dd8 55%,#120a2e)}
 #where{position:absolute;left:50%;top:calc(52px + var(--st));transform:translateX(-50%);font-size:11px;letter-spacing:.3em;text-transform:uppercase;color:var(--acc2);text-shadow:0 1px 8px #000}
 #tFire{position:absolute;right:calc(var(--sr) + 96px);bottom:calc(150px + var(--sb));width:76px;height:76px}
-#prompt{position:absolute;left:50%;top:64%;transform:translateX(-50%);padding:9px 18px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:14px;letter-spacing:.04em;white-space:nowrap}
+#prompt{position:absolute;left:50%;top:60%;transform:translateX(-50%);padding:9px 18px;border-radius:999px;background:var(--glass);border:1px solid var(--line);font-size:14px;letter-spacing:.04em;white-space:nowrap}
 #prompt b{display:inline-block;min-width:22px;text-align:center;margin-right:8px;padding:1px 6px;border-radius:6px;background:var(--acc);color:#141000}
 #stunt{position:absolute;left:50%;top:24%;transform:translateX(-50%) scale(.92);text-align:center;opacity:0;transition:opacity .35s,transform .35s;pointer-events:none;text-shadow:0 2px 16px #000b}
 #stunt.show{opacity:1;transform:translateX(-50%) scale(1)}
@@ -435,7 +435,7 @@ body[data-mode=story] .open-only,body[data-mode=open] .story-only{display:none!i
 #useBar .tr{height:7px;border-radius:2px;background:#000b;border:1px solid #ffffff3a;margin-top:7px;overflow:hidden}
 #useBar .tr i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4cf08a,#c8e6a0)}
 #useBar small{display:block;margin-top:6px;font-size:10px;letter-spacing:.1em;color:#ffd9a0;text-transform:none}
-#toast{bottom:calc(150px + var(--sb))}
+#toast{bottom:calc(198px + var(--sb))}
 #sub{bottom:calc(150px + var(--sb))}
 #note{bottom:calc(190px + var(--sb))}
 #veh{bottom:calc(14px + var(--sb))}

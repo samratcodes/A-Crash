@@ -77,7 +77,7 @@ vec3 tAlb(float layer, vec2 p){
     }
     vec3 col = grassA;
     col = mix(col, forestA, forestW);
-    col = mix(col, dirtA, dirtW * 0.92);
+    col = mix(col, dirtA * 1.45, dirtW * 0.92);
     col = mix(col, sandA, sandW);
     col = mix(col, rockA, rockW);
     col = mix(col, snowA, snowW);
