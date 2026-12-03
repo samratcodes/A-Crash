@@ -21,6 +21,16 @@ export const CUTS = {
   ],
   after: [{ art: 'after', amb: 'aftermath', lines: [L('cap', 'Eleven minutes later', 5000), L('nar', 'Forty-seven people boarded flight two-zero-nine.'), L('nar', 'Only one of them is still alive.')] }],
   wake: [],
+  // the film the temple door plays the first time he tries it: what this place is, and what he has to do
+  temple: [{ art: 'temple', amb: 'amb_temple', lines: [
+    L('cap', 'The Temple of the Sun', 4200),
+    L('nar', 'No one lives on this island. No one has, for a very long time.'),
+    L('nar', 'The people who built this door sealed it, and broke the key into five pieces. Five Sun Shards.'),
+    L('nar', 'One lies at the cabin. One at the lighthouse. One in the caves. One in the ruins. And one in the dark jungle.'),
+    L('nar', 'Find all five. Bring them back here, and set them in the altar.'),
+    L('nar', 'When the fifth is home, the seal will break, and the gateway will open.'),
+    L('nar', 'Beyond it lies a lost world. And somewhere in that world, the way home.'),
+  ] }],
 };
 // Overwatch's calls during play (spoken by Maya over the radio). The on-screen text adds the direction; the recording is the bare call.
 export const RADIO = {

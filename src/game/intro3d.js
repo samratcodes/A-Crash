@@ -550,7 +550,100 @@ function dive() {
   };
 }
 
-const BUILD = { gate, airport, cabin, cockpit, dive, after, cast };
+// ---------------------------------------------------------------------------------------------------------------- the temple film
+// Played when the survivor first tries the temple door. Seven shots, one per line of CUTS.temple: the sealed temple, the empty
+// village (nobody lives here), the seal, the five shards, the altar, the seal breaking, and the lost world beyond the gateway.
+function temple() {
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(40, 2, 0.1, 14000), glow = glowTex(), puff = puffTex();
+  scene.fog = new THREE.Fog(SKY.fog, 60, 900); scene.add(skyDome(SKY.top, SKY.mid, SKY.bot));
+  scene.add(new THREE.HemisphereLight(SKY.hemiSky, SKY.hemiGround, 0.95));
+  const sun = new THREE.DirectionalLight(SKY.sun, 2.4); sun.position.set(-60, 55, 80); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024); const sc = sun.shadow.camera; sc.left = -45; sc.right = 45; sc.top = 45; sc.bottom = -45; sc.far = 260; scene.add(sun); scene.add(sun.target);
+  const stoneT = tex(256, 256, (g) => { g.fillStyle = '#8b867c'; g.fillRect(0, 0, 256, 256); for (let i = 0; i < 2600; i++) { const v = 100 + R() * 70 | 0; g.fillStyle = `rgba(${v},${v - 4},${v - 12},${0.25 + R() * 0.3})`; g.fillRect(R() * 256, R() * 256, 1 + R() * 3, 1 + R() * 3); } g.strokeStyle = 'rgba(40,36,30,0.55)'; g.lineWidth = 2; for (let y = 0; y < 256; y += 32) { g.beginPath(); g.moveTo(0, y); g.lineTo(256, y); g.stroke(); for (let x = (y / 32 % 2) * 32; x < 256; x += 64) { g.beginPath(); g.moveTo(x, y); g.lineTo(x, y + 32); g.stroke(); } } for (let i = 0; i < 60; i++) { g.fillStyle = `rgba(60,84,44,${0.1 + R() * 0.25})`; g.beginPath(); g.ellipse(R() * 256, R() * 256, 6 + R() * 18, 4 + R() * 10, R() * 3, 0, 7); g.fill(); } }, [3, 1]);
+  const stone = M(0xffffff, 0.95, 0, { map: stoneT }), stoneD = M(0x57534c, 1), moss = M(0x4d6a37, 1), grass = M(0x5f7a3c, 1), dark = M(0x0c0d0e, 1), chainM = M(0x2a2622, 0.6, 0.7), wood = M(0x5b4028, 0.95);
+  const SOCK = [0xffa53a, 0x5ad0ff, 0x9a86ff, 0x6dff8e, 0xff6ad0];
+  const ground = new THREE.Mesh(new THREE.PlaneGeometry(4000, 4000), grass); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+  const tree = (x, z, h, c = 0x24391f) => { const g = new THREE.Group(); const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.3, h * 0.45, 6), M(0x3a2a1c, 1)); tr.position.y = h * 0.22; g.add(tr); for (let i = 0; i < 3; i++) { const cn = new THREE.Mesh(new THREE.ConeGeometry(h * (0.3 - i * 0.07), h * 0.42, 7), M(c, 1)); cn.position.y = h * (0.45 + i * 0.2); g.add(cn); } g.position.set(x, 0, z); scene.add(g); return g; };
+  // ---- A: the temple (at the origin, stairs and door facing +z)
+  const T = new THREE.Group(); scene.add(T);
+  for (let i = 0; i < 5; i++) { const w = 30 - i * 4.6; const b = box(w, 1.6, w, stone, 0, 0.8 + i * 1.6, -w / 2 + 15 - i * 0.2); T.add(b); if (i % 2 === 0) T.add(box(w + 0.3, 0.14, w + 0.3, moss, 0, 1.62 + i * 1.6, -w / 2 + 15 - i * 0.2)); }
+  for (let i = 0; i < 20; i++) T.add(box(5, 0.4, 0.62, stoneD, 0, 0.2 + i * 0.4, 21.5 - i * 0.62));
+  const TOP = 8;
+  for (const sx of [-1, 1]) { T.add(box(1.1, 6.4, 1.1, stone, sx * 3.0, TOP + 3.2, 8)); T.add(box(0.7, 2.6, 0.7, stoneD, sx * 5.4, TOP + 1.3, 11)); const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.35, 0.4, 10), chainM); bowl.position.set(sx * 5.4, TOP + 2.8, 11); T.add(bowl); }
+  T.add(box(8.6, 1.2, 1.4, stone, 0, TOP + 7.0, 8)); T.add(box(6.4, 5.6, 0.5, stoneD, 0, TOP + 3.2, 7.5));
+  const ring = new THREE.Mesh(new THREE.TorusGeometry(1.95, 0.24, 10, 40), stone); ring.position.set(0, TOP + 3.1, 7.9); T.add(ring);
+  const slab = new THREE.Mesh(new THREE.CylinderGeometry(1.82, 1.82, 0.2, 40), M(0x35322d, 1)); slab.rotation.x = Math.PI / 2; slab.position.set(0, TOP + 3.1, 7.95); T.add(slab);
+  const chains = [0.62, -0.62].map((a) => { const c = box(4.2, 0.14, 0.1, chainM, 0, TOP + 3.1, 8.12); c.rotation.z = a; T.add(c); return c; });
+  const lock = box(0.5, 0.56, 0.2, chainM, 0, TOP + 3.1, 8.2); T.add(lock);
+  const sig = new THREE.Mesh(new THREE.RingGeometry(0.12, 0.2, 24), new THREE.MeshBasicMaterial({ color: 0xff3a22 })); sig.position.set(0, TOP + 3.1, 8.32); T.add(sig);
+  const sigGlow = sprite(glow, 0xff3a22, 3.2, 0, TOP + 3.1, 8.4, 0.7); T.add(sigGlow);
+  const socks = [0, 1, 2, 3, 4].map((i) => { const a = Math.PI / 2 + i / 5 * Math.PI * 2, m = new THREE.Mesh(new THREE.OctahedronGeometry(0.17), new THREE.MeshBasicMaterial({ color: 0x1c1614 })); m.position.set(Math.cos(a) * 1.3, TOP + 3.1 + Math.sin(a) * 1.3, 8.1); T.add(m); return m; });
+  const portal = new THREE.Mesh(new THREE.CircleGeometry(1.8, 40), new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0 })); portal.position.set(0, TOP + 3.1, 7.98); T.add(portal);
+  const portalGlow = sprite(glow, 0xffd27a, 12, 0, TOP + 3.1, 8.6, 0); T.add(portalGlow);
+  const portalLight = new THREE.PointLight(0xffd08a, 0, 40, 1.6); portalLight.position.set(0, TOP + 3.1, 10); T.add(portalLight);
+  // the altar before the door, five sockets in its top
+  T.add(box(3.4, 1.0, 1.5, stone, 0, TOP + 0.5, 12)); T.add(box(3.7, 0.14, 1.8, stoneD, 0, TOP + 1.05, 12));
+  const altarGems = [0, 1, 2, 3, 4].map((i) => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.2), new THREE.MeshBasicMaterial({ color: SOCK[i] })); m.scale.y = 1.5; m.position.set(-1.3 + i * 0.65, TOP + 4, 12); m.visible = false; T.add(m); const gl = sprite(glow, SOCK[i], 1.6, 0, 0, 0, 0.8); m.add(gl); return m; });
+  shade(T);
+  for (let i = 0; i < 46; i++) { const a = R() * 6.283, r = 34 + R() * 150; if (Math.abs(Math.cos(a) * r) < 9 && Math.sin(a) > 0) continue; tree(Math.cos(a) * r, Math.sin(a) * r, 9 + R() * 9); }
+  const vol = new THREE.Mesh(new THREE.ConeGeometry(260, 300, 18, 1, true), M(0x4b4350, 1)); vol.position.set(-520, 150, -900); scene.add(vol); scene.add(sprite(glow, 0xff7a3a, 160, -520, 305, -900, 0.55)); for (let i = 0; i < 6; i++) scene.add(sprite(puff, 0x4a4648, 110 + i * 26, -520 + i * 34, 330 + i * 50, -900, 0.45, false));
+  // ---- B: the empty village (x = 400): roofless stone huts, a cold hearth, a fallen cart, nobody
+  const V = new THREE.Group(); V.position.x = 400; scene.add(V);
+  for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283 + 0.3, r = 13 + (i % 3) * 5, x = Math.cos(a) * r, z = Math.sin(a) * r, h = new THREE.Group(), w = 4 + R() * 2, d = 3.4 + R() * 1.5; for (const [bw, bd, bx, bz, hh] of [[w, 0.4, 0, -d / 2, 2.2 + R()], [w, 0.4, 0, d / 2, 1.2 + R() * 1.4], [0.4, d, -w / 2, 0, 2 + R()], [0.4, d, w / 2, 0, 0.8 + R() * 1.6]]) h.add(box(bw, hh, bd, stone, bx, hh / 2, bz)); h.add(box(0.9, 0.5, 0.7, stoneD, w * 0.2, 0.25, d * 0.9)); { const beam = box(w * 0.7, 0.12, 0.2, wood, 0, 1.2, 0); beam.rotation.set(0.2, 0.5, 0.35); h.add(beam); } h.position.set(x, 0, z); h.rotation.y = -a + 1.57; V.add(h); }
+  for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; V.add(box(0.5, 0.3, 0.4, stoneD, Math.cos(a) * 1.1, 0.15, Math.sin(a) * 1.1)); } V.add(box(1.4, 0.12, 0.2, dark, 0, 0.1, 0)); V.add(box(0.2, 0.12, 1.2, dark, 0.1, 0.12, 0));
+  { const cart = new THREE.Group(); cart.add(box(2.4, 0.16, 1.3, wood, 0, 0.7, 0)); cart.add(box(2.4, 0.5, 0.1, wood, 0, 1.0, 0.6)); const wh = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 6, 16), wood); wh.position.set(0.6, 0.55, -0.72); cart.add(wh); cart.rotation.z = 0.38; cart.position.set(5, 0.2, 3); V.add(cart); }
+  for (let i = 0; i < 10; i++) V.add(box(0.4 + R(), 0.3 + R() * 0.4, 0.4 + R(), moss, (R() - 0.5) * 40, 0.2, (R() - 0.5) * 40));
+  shade(V); for (let i = 0; i < 26; i++) { const a = R() * 6.283, r = 30 + R() * 90; tree(400 + Math.cos(a) * r, Math.sin(a) * r, 9 + R() * 8); }
+  const dust = []; for (let i = 0; i < 10; i++) { const sp = sprite(puff, 0xd8c6b4, 7 + R() * 6, 400 + (R() - 0.5) * 50, 0.8 + R() * 2, (R() - 0.5) * 40, 0.12, false); scene.add(sp); dust.push(sp); }
+  // ---- C: the five shards (x = 800), shown against the dark
+  const C = new THREE.Group(); C.position.set(800, 40, 0); scene.add(C); C.add(box(60, 40, 0.5, dark, 0, 0, -6));
+  const shards = [0, 1, 2, 3, 4].map((i) => { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.42), new THREE.MeshStandardMaterial({ color: 0x2a2826, roughness: 0.25, metalness: 0.1, emissive: SOCK[i], emissiveIntensity: 0 })); m.scale.y = 1.7; m.position.set((i - 2) * 1.9, Math.sin(i * 1.3) * 0.25, 0); C.add(m); const gl = sprite(glow, SOCK[i], 3.4, 0, 0, 0.2, 0); m.add(gl); m.userData.gl = gl; return m; });
+  // ---- D: the lost world (x = 1200): giant ferns, mist, something very large walking through the light
+  const Dz = new THREE.Group(); Dz.position.x = 1200; scene.add(Dz);
+  const sil = new THREE.MeshBasicMaterial({ color: 0x1a1f1a }), silFar = new THREE.MeshBasicMaterial({ color: 0x4a5340 });
+  for (let i = 0; i < 40; i++) { const z = -20 - R() * 120, x = (R() - 0.5) * 220, h = 14 + R() * 22, g = new THREE.Group(), mt = z < -70 ? silFar : sil; const tr = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.9, h, 6), mt); tr.position.y = h / 2; g.add(tr); for (let k = 0; k < 7; k++) { const f = new THREE.Mesh(new THREE.ConeGeometry(1.2, 9, 4), mt); f.position.y = h; f.rotation.set(0, 0, 1.15 + R() * 0.3); const pv = new THREE.Group(); pv.rotation.y = k / 7 * 6.283; pv.position.y = 0; f.position.x = -4; pv.add(f); g.add(pv); } g.position.set(x, 0, z); Dz.add(g); }
+  const dino = new THREE.Group(); { const b = new THREE.Mesh(new THREE.SphereGeometry(1, 14, 10), sil); b.scale.set(7, 3.4, 3); b.position.y = 8; dino.add(b); for (let i = 0; i < 9; i++) { const n = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), sil); const u = i / 8; n.scale.setScalar(1.7 - u * 0.9); n.position.set(6 + u * 7, 9 + u * u * 11, 0); dino.add(n); } const hd = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), sil); hd.scale.set(1.6, 0.8, 0.8); hd.position.set(14.2, 20.2, 0); dino.add(hd); for (let i = 0; i < 9; i++) { const n = new THREE.Mesh(new THREE.SphereGeometry(1, 8, 6), sil); const u = i / 8; n.scale.setScalar(1.6 - u * 1.4); n.position.set(-6 - u * 9, 8 - u * 3.5, 0); dino.add(n); } dino.userData.legs = [[4, 1.3], [4, -1.3], [-4, 1.3], [-4, -1.3]].map(([x, z]) => { const l = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.1, 7, 8), sil); l.geometry.translate(0, -3.5, 0); l.position.set(x, 7, z); dino.add(l); return l; }); }
+  dino.position.set(-70, 0, -46); Dz.add(dino);
+  const backGlow = sprite(glow, 0xffe6b0, 420, 1200, 46, -190, 1); scene.add(backGlow);
+  const mist = []; for (let i = 0; i < 14; i++) { const sp = sprite(puff, 0xe6dcc0, 40 + R() * 40, 1200 + (R() - 0.5) * 200, 3 + R() * 9, -20 - R() * 90, 0.22, false); scene.add(sp); mist.push(sp); }
+  const birds = []; for (let i = 0; i < 5; i++) { const b = new THREE.Group(); for (const s of [-1, 1]) { const w = box(2.4, 0.06, 0.8, sil, s * 1.2, 0, 0); b.add(w); } b.position.set(1200 - 40 + i * 9, 34 + (i % 2) * 4, -70 - i * 5); scene.add(b); birds.push(b); }
+  const look = new THREE.Vector3(), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, lerp = (a, b, k) => a + (b - a) * k;
+  const GY = TOP + 3.1;
+  return {
+    scene, cam,
+    update(t, line, lt) {
+      const pulse = 0.6 + 0.4 * Math.sin(t * 2.4); sig.material.color.setRGB(1 * pulse, 0.23 * pulse, 0.13 * pulse); sigGlow.material.opacity = 0.35 + 0.35 * pulse;
+      for (const d of dust) { d.position.x += 0.02; d.material.opacity = 0.1 + 0.05 * Math.sin(t * 0.7 + d.position.z); }
+      for (const m of mist) m.position.x += 0.012;
+      backGlow.visible = line >= 6; Dz.visible = line >= 6; V.visible = line === 1; C.visible = line === 3;
+      let fogN = 60, fogF = 900, fogC = SKY.fog; sun.target.position.set(0, 0, 0); sun.position.set(-60, 55, 80);
+      const opened = line >= 5 ? ease((line > 5 ? 9 : lt - 0.6) / 2.6) : 0;
+      slab.visible = opened < 1; slab.scale.set(1 - opened * 0.999, 1, 1 - opened * 0.999); sig.visible = sigGlow.visible = lock.visible = opened < 0.15;
+      chains.forEach((c, i) => { c.visible = opened < 0.9; c.position.y = GY - opened * opened * 7; c.rotation.z = (i ? -0.62 : 0.62) + opened * (i ? -0.9 : 0.9); });
+      portal.material.opacity = opened; portalGlow.material.opacity = opened * 0.9; portalLight.intensity = opened * 420;
+      const placed = line === 4 ? clamp(Math.floor((lt - 0.8) / 0.7) + 1, 0, 5) : line > 4 ? 5 : 0;
+      socks.forEach((m, i) => m.material.color.setHex(i < placed ? SOCK[i] : 0x1c1614));
+      altarGems.forEach((m, i) => { m.visible = line === 4 || line === 5; const u = ease((lt - 0.2 - i * 0.7) / 0.9); m.position.y = line === 4 ? lerp(TOP + 3.6, TOP + 1.28, u) : TOP + 1.28; m.rotation.y = t * 1.4 + i; });
+      if (line <= 0) { const k = ease(lt / 9); cam.fov = 40; cam.position.set(lerp(-22, -9, k), lerp(3.2, 6, k), lerp(64, 44, k)); look.set(0, lerp(8, 10.5, k), 8); }                                            // the temple at dawn
+      else if (line === 1) { const k = ease(lt / 11); cam.fov = 46; cam.position.set(400 + lerp(-24, -6, k), lerp(2.0, 1.7, k), lerp(20, 9, k)); look.set(400 + lerp(2, 8, k), 1.4, lerp(-2, -6, k)); sun.target.position.set(400, 0, 0); sun.position.set(340, 55, 80); }   // nobody home
+      else if (line === 2) { const k = ease(lt / 9); cam.fov = lerp(34, 26, k); cam.position.set(lerp(2.4, 0.6, k), GY + lerp(-0.4, 0.1, k), lerp(20, 15.5, k)); look.set(0, GY, 8); }                              // the seal
+      else if (line === 3) {                                                                                                                                                                                  // five shards, named one by one
+        const k = ease(lt / 12); cam.fov = 34; cam.position.set(800 + lerp(-2.2, 2.2, k), 40.2, lerp(11, 9.4, k)); look.set(800 + lerp(-0.8, 0.8, k), 40, 0); fogN = 30; fogF = 80; fogC = 0x08090a;
+        shards.forEach((m, i) => { const on = ease((lt - 1.2 - i * 1.55) / 0.8); m.material.emissiveIntensity = on * 2.2; m.userData.gl.material.opacity = on * 0.85; m.rotation.y = t * 0.9 + i; m.position.y = Math.sin(t * 1.1 + i * 1.3) * 0.22; });
+      }
+      else if (line === 4) { const k = ease(lt / 8); cam.fov = 36; cam.position.set(lerp(-3.4, -1.6, k), TOP + lerp(3.6, 2.9, k), lerp(17.5, 16, k)); look.set(0, TOP + lerp(1.6, 2.2, k), 11); }                    // set them in the altar
+      else if (line === 5) { const k = ease(lt / 8); cam.fov = lerp(36, 44, k); cam.position.set(lerp(0.8, 0, k), GY + lerp(-0.6, -1.0, k), lerp(16.5, 22, k)); look.set(0, GY, 8); }                              // the seal breaks
+      else {                                                                                                                                                                                                  // the lost world
+        const k = ease(lt / 12); cam.fov = 44; cam.position.set(1200 + lerp(-6, 6, k), lerp(2.2, 3.4, k), lerp(46, 36, k)); look.set(1200 + lerp(-10, 4, k), lerp(12, 15, k), -50); fogN = 30; fogF = 260; fogC = 0xf0dfae;
+        dino.position.x = -70 + lt * 3.4; dino.userData.legs.forEach((l, i) => { l.rotation.z = Math.sin(lt * 1.5 + (i % 2 ? 0 : Math.PI) + (i > 1 ? 1.2 : 0)) * 0.3; }); dino.position.y = Math.sin(lt * 3) * 0.12;
+        birds.forEach((b, i) => { b.position.x += 0.09; b.position.y += Math.sin(t * 1.3 + i) * 0.01; b.children.forEach((w, j) => { w.rotation.z = (j ? -1 : 1) * Math.sin(t * 5 + i) * 0.5; }); });
+      }
+      scene.fog.near = fogN; scene.fog.far = fogF; scene.fog.color.setHex(fogC);
+      cam.updateProjectionMatrix(); cam.lookAt(look);
+    },
+  };
+}
+
+const BUILD = { gate, airport, cabin, cockpit, dive, after, cast, temple };
 
 export function makeIntro3D() {
   let renderer = null, canvas = null, host = null, cur = null, key = null, line = 0, t0 = 0, l0 = 0, last = 0, raf = 0, failed = false; const cache = {};

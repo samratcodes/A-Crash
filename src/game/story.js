@@ -210,6 +210,22 @@ export function makeStory(game, ctx) {
   refreshAltar();
   gate.lit = st.stage >= ST.LIGHT;           // the portal sleeps until the altar is full
   gate.n = st.put.filter(Boolean).length;
+  let templeNear = false, templeBusy = false, templePrep = false, templeMine = false;
+  const templeDoor = () => {
+    if (!templeNear || templeBusy || st.templeSeen) return; templeBusy = true; templeNear = false;
+    const after = () => {
+      templeBusy = false; st.templeSeen = true; giveJournal('temple'); audio.page(); save && save();
+      if (!game.weapons.S.have.launcher) { game.weapons.give('launcher', true); game.weapons.give('ammoG', true); game.weapons.give('ammoG', true); }
+      sayNow('The door will not move until the altar holds all five shards. The first is at the cabin.', 5200, 'nar');
+      say('Several goals will show on the map. Press Y to choose which one the marker follows.', 4600, 'tip');
+      advance(ST.SHARDS); save();
+      setTimeout(() => { if (game.ui) game.ui.say('Wrapped in oilcloth behind the altar: a 40 mm grenade launcher and a box of shells. Now you can hit them from far away (slot ' + (game.weapons.slotOf ? game.weapons.slotOf('launcher') + 1 : 1) + ').', 5200, 'nar'); }, 7000);
+    };
+    // he puts his shoulder to it: stone on stone, dust, nothing gives
+    if (audio.thud) audio.thud(1.4); if (audio.grunt) audio.grunt(); game.shakeT = Math.max(game.shakeT || 0, 0.5); sayNow('It does not move. Not a hair.', 2200, 'think');
+    setTimeout(() => { if (game.cuts && !game.noCine) game.cuts.play('temple', { again: true, onDone: after }); else after(); }, 1500);
+  };
+  addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && templeNear && game.player.active) { e.stopImmediatePropagation(); templeDoor(); } }, true);
 
   // ---- the escape portal (appears next to the crashed plane)
   let escP = null;
@@ -550,15 +566,17 @@ export function makeStory(game, ctx) {
       if (altarBeam) altarBeam.material.opacity = 0.08 + 0.06 * (game.nightK || 0) + 0.02 * Math.sin(t * 1.5);
     }
     gate.n = st.put.filter(Boolean).length;
-    // temple: the lore of the dead gateway
-    if (dim === 0 && st.stage >= ST.TEMPLE && !st.templeSeen && pl.alive) {
-      const dx = gate.x - px, dz = gate.z - pz;
-      if (dx * dx + dz * dz < 9 * 9 && Math.abs(py - (gate.y - 1.2)) < 6) {
-        st.templeSeen = true; giveJournal('temple'); audio.page();
-        try { const d = document.createElement('div'); d.id = 'lore'; d.innerHTML = '<small>The inscription on the altar</small><h2>The gateway is sealed</h2><p>Those who fall from the sky do not leave this island. One road leads away.</p><ol><li>Find the <b>five Sun Shards</b>: the cabin, the lighthouse, the caves, the ruins, the dark jungle.</li><li>Bring each one back and set it in the <b>altar</b>. The red light over the temple turns gold.</li><li>The <b>gateway</b> under the temple opens onto the lost world.</li><li>In that world there is a machine that can fly you home.</li></ol><em>Enter to close · J opens your journal</em>';
-          document.body.appendChild(d); const close = (e) => { if (e && e.type === 'keydown' && e.code !== 'Enter' && e.code !== 'Escape') return; d.classList.add('out'); setTimeout(() => d.remove(), 500); removeEventListener('keydown', close, true); }; addEventListener('keydown', close, true); setTimeout(close, 26000); } catch (e) { /* the spoken lines still tell it */ }
-        if (!game.weapons.S.have.launcher) { game.weapons.give('launcher', true); game.weapons.give('ammoG', true); game.weapons.give('ammoG', true); }
-        setTimeout(() => { if (game.ui) game.ui.say('Wrapped in oilcloth behind the altar: a 40 mm grenade launcher and a box of shells. Now you can hit them from far away (slot ' + (game.weapons.slotOf ? game.weapons.slotOf('launcher') + 1 : 1) + ').', 5200, 'nar'); }, 21000);
+    // temple: the door is shut. Walk up to it and try it (E): it does not move, and the temple shows him why: a short film, narrated,
+    // about the island with no people on it, the five shards, and the gateway that opens when the fifth is set in the altar.
+    templeNear = false;
+    if (dim === 0 && st.stage >= ST.TEMPLE && !st.templeSeen && pl.alive && !templeBusy) {
+      const dx = gate.x - px, dz = gate.z - pz, d2 = dx * dx + dz * dz;
+      if (d2 < 90 * 90 && !templePrep && game.cuts && game.cuts.prep) { templePrep = true; game.cuts.prep(['temple']); }
+      templeNear = d2 < 8 * 8 && Math.abs(py - (gate.y - 1.2)) < 6;
+    }
+    { const pr = document.getElementById('prompt'); if (pr) { if (templeNear && pl.active && !game.cine) { const h = '<b>E</b> Open the door'; pr.classList.remove('hidden'); if (pr.dataset.tp !== h) { pr.dataset.tp = h; pr.dataset.h = ''; pr.dataset.hs = ''; pr.innerHTML = h; } templeMine = true; } else if (templeMine) { templeMine = false; pr.dataset.tp = ''; pr.classList.add('hidden'); } } }
+    if (false) {
+      if (true) {
         sayNow('The portal is dead. Cold stone, and five empty sockets in the altar before it.', 4200, 'nar');
         say('Those who fall from the sky never leave the island. They wake as shadows and drift into the dark forest.', 4800, 'Inscription');
         say('Only one road leads away: light the gateway with five Sun Shards, and cross into the other world.', 4800, 'Inscription');
@@ -679,8 +697,8 @@ export function makeStory(game, ctx) {
             { at: 7.0, x: vol ? vol.x : pl.pos.x + 200, z: vol ? vol.z : pl.pos.z, y: (vol && vol.h ? vol.h : 140) * 0.8, clip: 'wake_b', text: 'What is this place?... Is that... a volcano?', ms: 4400 },
             { at: 12.2, x: planeE.x, z: planeE.z, y: groundH(planeE.x, planeE.z) + 1.4, clip: 'wake_c', text: 'Okay. Think. I need to know which way is which. There has to be a compass in that plane.', ms: 6600 },
           ];
-          let t0 = performance.now(), cur = -1, snd = null, ended = false; pl.active = false; pl.keys && pl.keys.clear(); pl.pitch = -0.5;
-          const fin = () => { if (ended) return; ended = true; if (game.getState && game.getState() === 'playing') pl.active = true; removeEventListener('keydown', skip, true); done(); };
+          let t0 = performance.now(), cur = -1, snd = null, ended = false; game.wakeHold = true; pl.active = false; pl.keys && pl.keys.clear(); pl.pitch = -0.5;
+          const fin = () => { if (ended) return; ended = true; game.wakeHold = false; if (game.getState && game.getState() === 'playing') pl.active = true; removeEventListener('keydown', skip, true); done(); };
           const skip = (e) => { if (e.code === 'Escape') { if (snd) try { snd.pause(); } catch (e2) { /* ignore */ } fin(); } }; addEventListener('keydown', skip, true);
           let last = t0; const step = (now) => {
             if (ended) return; const tt = (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now; pl.active = false; if (pl.keys) pl.keys.clear();

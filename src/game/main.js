@@ -590,7 +590,8 @@ async function boot() {
   const avatar = { g: null, B: null, base: null, ph: 0 }; player.groundAt = groundH;
   loadPeople(['male_adult_01']).then(() => { const g = person('male_adult_01', { pose: 'stand' }); if (!g) return; g.visible = false; g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.frustumCulled = false; } }); scene.add(g); avatar.g = g; avatar.B = g.userData.B; avatar.base = {}; for (const k of ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Spine']) if (avatar.B[k]) avatar.base[k] = avatar.B[k].quaternion.clone(); });
   function updateAvatar(dt) {
-    const g = avatar.g; if (!g) return; const show = (player.thirdK || 0) > 0.5 && !player.seated && !game.cine && state !== 'ready'; g.visible = show; weapons.hideView = (player.thirdK || 0) > 0.5; if (!show) return;
+    weapons.hideView = (player.thirdK || 0) > 0.5 || !!game.cine || !!game.filmOn || !!game.wakeHold;
+    const g = avatar.g; if (!g) return; const show = (player.thirdK || 0) > 0.5 && !player.seated && !game.cine && state !== 'ready'; g.visible = show; if (!show) return;
     const B = avatar.B, sp = Math.hypot(player.vel.x, player.vel.z), run = clamp(sp / 6.5, 0, 1); avatar.ph += dt * (5 + sp * 1.1) * (sp > 0.3 ? 1 : 0);
     const rid = player.mount; g.position.set(player.pos.x, player.pos.y - player.eye + (rid ? 0.86 : 0), player.pos.z); g.rotation.set(0, rid ? -rid.h + Math.PI / 2 : player.yaw + Math.PI, 0); g.updateMatrixWorld(true);
     for (const k in avatar.base) B[k].quaternion.copy(avatar.base[k]);

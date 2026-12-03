@@ -47,6 +47,8 @@ export function makeCutscenes(game) {
   const C = {
     /** resolves when the opening film and the crash can play without loading anything more */
     ready: () => allReady(),
+    /** build and pre-draw film scenes ahead of time (the temple film, as you walk up to the temple) */
+    prep: (keys) => { try { return stage.prepare(keys); } catch (e) { return Promise.resolve(); } },
     active: false,
     /** play CUTS[id] (once per save unless again = true); resolves when it ends or is skipped */
     play(id, { again = false, onDone, before } = {}) {

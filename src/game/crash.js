@@ -101,6 +101,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     S.skip = skip; window.addEventListener('keydown', skip, true); window.addEventListener('mousedown', skip, true);
     S.look.copy(P(S0)); S.look.y = gC + 190;
     S.gOf = gOf; S.P = P; S.V0 = V0; S.S0 = S0; S.STD = STD; S.ACC = ACC; S.T_TD = T_TD; S.T_SL = T_SL; S.T_STOP = T_STOP; S.T_CUT = T_CUT; S.T_EXP = T_EXP; S.T_FADE = T_FADE; S.T_END = T_END; S.gC = gC;
+    buildPath();
     audio.alarm && audio.alarm();
   };
 
@@ -110,11 +111,24 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     if (t < T_TD) { s = S0 + V0 * t; v = V0; } else { const u = Math.min(t - T_TD, T_SL); s = STD + V0 * u - 0.5 * ACC * u * u; v = Math.max(0, V0 - ACC * u); if (u >= T_SL) s = 0; }
     return { s, v };
   }
+  // The flight path is a smoothed curve, not the raw ground profile: the aircraft used to ride every hummock under it, in the air
+  // and on its belly, which made the whole descent judder. Built once per run: an upper envelope of the terrain (so it never clips a
+  // ridge), blurred wide while it is flying and narrow once it is sliding (a 30 m hull bridges the small bumps).
+  function buildPath() {
+    const { STD, gC, gOf, S0 } = S, STEP = 3, s0 = S0 - 60, n = Math.ceil((60 - s0) / STEP) + 1, raw = new Float32Array(n), env = new Float32Array(n), out = new Float32Array(n);
+    const rawAt = (q) => { if (q >= STD) return gOf(q) + 1.55; const glide = gC + 4 + Math.max(0, -q - 130) * 0.2, clear = 3 + 14 * clamp((STD - q) / 200, 0, 1); return Math.max(glide, gOf(q) + clear); };
+    for (let i = 0; i < n; i++) raw[i] = rawAt(s0 + i * STEP);
+    for (let i = 0; i < n; i++) { const q = s0 + i * STEP, w = q < STD ? 10 : 0; let m = raw[i]; for (let k = -w; k <= w; k++) { const j = i + k; if (j >= 0 && j < n && s0 + j * STEP < STD + 1) m = Math.max(m, raw[j]); } env[i] = m; }
+    for (let i = 0; i < n; i++) {
+      const q = s0 + i * STEP, half = lerp(5, 26, clamp((STD - q) / 90, 0, 1)), sg = half / 2; let a = 0, wsum = 0;
+      for (let k = -Math.ceil(half); k <= Math.ceil(half); k++) { const j = Math.min(n - 1, Math.max(0, i + k)), wgt = Math.exp(-(k * k) / (2 * sg * sg)); a += env[j] * wgt; wsum += wgt; }
+      out[i] = Math.max(a / wsum, gOf(q) + (q >= STD ? 1.15 : 2.4));
+    }
+    S.path = { s0, STEP, n, h: out };
+  }
   function heightAt(s) {
-    const { STD, gC, gOf } = S;
-    if (s >= STD) return gOf(s) + 1.55;
-    const glide = gC + 4 + Math.max(0, -s - 130) * 0.2, clear = 3 + 14 * clamp((STD - s) / 200, 0, 1);
-    return Math.max(glide, gOf(s) + clear);
+    const p = S.path, f = clamp((s - p.s0) / p.STEP, 0, p.n - 1.001), i = Math.floor(f), u = f - i;
+    return p.h[i] + (p.h[i + 1] - p.h[i]) * u;
   }
 
   const POOF = { life: 6.5, s0: 2.0, s1: 11, a: 0.85, drag: 0.15, grav: -1.6, c0: [0.07, 0.07, 0.075], c1: [0.24, 0.24, 0.26] };
