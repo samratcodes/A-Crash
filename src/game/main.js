@@ -160,6 +160,12 @@ if (params.has('auto') || params.has('start')) {
 }
 
 // ------------------------------------------------------------------ boot
+// The island is the same whatever you choose on the title screen, so it is generated while the title is up (about a third of the old
+// loading bar). Whoever asks first starts it; boot() simply waits for the same promise.
+let worldP = null;
+const worldReady = () => worldP || (worldP = generateWorld((f, t) => setProgress(f * 0.3, t)));
+if (typeof window !== 'undefined' && !params.has('nowarm')) setTimeout(() => { if (!worldP) worldReady().catch((e) => console.warn('world prewarm', e)); }, 900);
+
 async function boot() {
   installFog(); installGrade();
   const canvas = $('view');
@@ -173,7 +179,7 @@ async function boot() {
   const scene = new THREE.Scene();
   const camera = new THREE.PerspectiveCamera(72, innerWidth / innerHeight, 0.12, 7000);
 
-  await generateWorld((f, t) => setProgress(f * 0.3, t));
+  await worldReady();
   makeWorldTextures();
   const arrays = await makeTerrainArrays((f, t) => setProgress(0.3 + f * 0.12, t));
   const macro = makeMacroTexture(); const waterN = makeWaterNormals();
@@ -496,6 +502,7 @@ async function boot() {
     else if (k === 'KeyY' && game.mode === 'story') story.cycle();
   });
   document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
+  __T('keys');
   addEventListener('pagehide', () => saver.save());
   // firing: left mouse (pointer locked) or the on-screen FIRE button
   addEventListener('mousedown', (e) => {
@@ -576,7 +583,9 @@ async function boot() {
   // ------------------------------------------------------------------ frame
   const teal = new THREE.Color(0.03, 0.2, 0.22);
   let wet = 0, perfT = 0, perfN = 0, caveAmt = 0;
+  __T('pre-rain')
   const envV = { night: 0, day: 1, wet: 0 }, rainFx = makeRain(scene), trail = makeTrail(scene, groundH), roads = makeRoads(scene, world, groundH); game.roads = roads;
+  __T('rain-trail-roads');
   // ---- the survivor's body, seen in third-person view: the same model as the opening, walking when you walk
   const avatar = { g: null, B: null, base: null, ph: 0 }; player.groundAt = groundH;
   loadPeople(['male_adult_01']).then(() => { const g = person('male_adult_01', { pose: 'stand' }); if (!g) return; g.visible = false; g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.frustumCulled = false; } }); scene.add(g); avatar.g = g; avatar.B = g.userData.B; avatar.base = {}; for (const k of ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Spine']) if (avatar.B[k]) avatar.base[k] = avatar.B[k].quaternion.clone(); });
@@ -718,6 +727,7 @@ async function boot() {
   terrain.update(player.pos, 999, true);
   for (let i = 0; i < 2; i++) { for (const f of fields) f.update(player.pos.x, player.pos.z, true); frame(0, true); }
   // compile every shader now, including the lost world and distant ruins (hidden at the moment), so nothing stalls the first time it appears
+  __T('pre-shaders');
   setProgress(0.97, 'Preparing shaders'); await yieldUI();
   if (!params.has('nopre')) {
     const hid = []; scene.traverse((o) => { if (!o.visible) hid.push(o); }); hid.forEach((o) => { o.visible = true; });

@@ -89,7 +89,7 @@ export function makeMaterial(kind, variant = 0, seed = 0) {
   } else if (mid > 4.5) {
     float g = hairN(P, flowA, 3.0, 95.0); gH = (g-0.5)*fMid; diffuseColor.rgb *= 0.55 + 0.9*g; shade = 1.0;
   }
-  diffuseColor.rgb *= shade * mix(0.45, 1.0, vInfo.w);`)
+  diffuseColor.rgb *= shade * mix(0.64, 1.0, vInfo.w);`)
       .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
   if (mid > 0.5) roughnessFactor = mid < 1.5 ? 0.38 : mid < 2.5 ? 0.05 : mid < 3.5 ? 0.2 : mid < 4.5 ? 0.38 : 0.8;`)
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>

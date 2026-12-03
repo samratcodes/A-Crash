@@ -22,8 +22,8 @@ const build = () => {
           c = mix(c, S(158, 116, 74), sm(0.09, 0.0, Math.hypot(x - 1.48, y - 1.3, Math.abs(z) - 0.17)) * 0.7);
           if (y > 1.47 && x < 1.3) c = mix(c, S(48, 30, 20), 0.75);
         }
-        c = mix(c, S(96, 62, 38), sm(1.0, 0.55, y) * (part === 0 ? 0.55 : 0));     // belly and flanks a shade darker than the back
-        if (part >= 1 && part <= 4) c = mix(c, S(54, 34, 22), sm(0.5, 0.1, y));
+        c = mix(c, S(110, 72, 44), sm(1.0, 0.55, y) * (part === 0 ? 0.55 : 0));     // belly and flanks a shade darker than the back
+        if (part >= 1 && part <= 4) c = mix(c, S(86, 56, 34), sm(0.5, 0.1, y));
         return c;
       }
     }
