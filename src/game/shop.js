@@ -42,7 +42,7 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
     { at: 'locker', id: 'rifle', name: 'Assault rifle', note: 'Full-auto 5.56', price: 150, can: () => !S.have.rifle, give: () => weapons.give('rifle', true) },
   ];
   const RES = { wood: 'wood', meat: 'meat', hide: 'hides', food: 'rations' };
-  let popT = 0, shown = 0, station = 'locker';
+  let popT = 0, shown = 0, painted = -1, station = 'locker';
   const paint = () => { if (num) num.textContent = S.coins; };
   const hasNeed = (it) => !it.need || Object.keys(it.need).every((k) => (H[k] || 0) >= it.need[k]);
   const cost = (it) => [it.price ? it.price + '' : '', ...(it.need ? Object.keys(it.need).map((k) => it.need[k] + ' ' + RES[k]) : [])].filter(Boolean);
@@ -82,7 +82,7 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
     close() { if (!el) return; el.classList.remove('on'); out.isOpen = false; },
     toggle() { out.isOpen ? out.close() : out.open(station); },
     isOpen: false,
-    update(dt) { if (popT > 0) popT -= dt; },
+    update(dt) { if (popT > 0) popT -= dt; if (num && painted !== S.coins) { painted = S.coins; paint(); } },      // also after a save is loaded
     paint,
   };
   if (list) list.addEventListener('click', (e) => {

@@ -740,7 +740,7 @@ async function boot() {
       if (game.dead) { health.deadT += dt; if (health.deadT > 3.6) respawn(); }
     }
     $('rainfx').style.opacity = indoors ? 0 : clamp((wth - 0.5) * 1.4, 0, 0.6);
-    updateAvatar(dt);
+    updateAvatar(dt); shop.update(dt);
     { const over = weapons.weight() > weapons.capacity() + 1e-6; player.loadMul = over ? 0.62 : 1; if (over && !game.overT && state === 'playing') { game.overT = 1; ui.toast('Your bag is over its limit (' + weapons.weight().toFixed(0) + ' / ' + weapons.capacity() + ' kg): you walk slowly and cannot run. Press Tab to drop something.', 5200); } else if (!over) game.overT = 0; }
     { const gt = game.mode === 'story' && !dimension.dim && story.gate ? story.gate() : null; beam.visible = !!gt && !game.cine; if (gt) { const open = story.st && story.st.put && story.st.put.every((q) => q); beam.position.set(gt.x, gt.y + 258, gt.z); const pu = 0.85 + 0.15 * Math.sin(t * (open ? 3 : 1.3)); beam.children[0].material.opacity = (open ? 0.6 : 0.34) * pu; beam.children[1].material.opacity = (open ? 0.2 : 0.1) * pu; const c = open ? 0xfff2c8 : 0xff8a4a; beam.children[0].material.color.setHex(c); beam.children[1].material.color.setHex(c); } }
     trail.update(dt, player, state === 'playing' && !game.cine && !game.dead && game.mode === 'story' && story.tracked ? story.tracked() : null);
