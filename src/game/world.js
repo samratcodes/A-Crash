@@ -501,6 +501,15 @@ export async function generateWorld(progress = () => { }) {
       if (cfg.flat) flatten(hm, p.x, p.z, sampleH(p.x, p.z), cfg.flat, cfg.flat + 14);
       const e = { id: (dim ? 'd' : 'x') + cfg.k, kind: cfg.k, name: cfg.n, dim, x: p.x, z: p.z, y: sampleH(p.x, p.z), yaw, R: cfg.R };
       world.extras.push(e);
+      // the aircraft's last two hundred metres: a graded strip running in to the wreck along its heading, so it comes down across open
+      // ground instead of over hummocks and through trees (the crash film follows exactly this line)
+      if (cfg.k === 'plane') {
+        const cx = Math.cos(yaw), cz = Math.sin(yaw), n = 66; let hs = []; for (let i = 0; i <= n; i++) { const u = -198 + i * 3; hs.push(Math.max(1.6, sampleH(p.x + cx * u, p.z + cz * u))); }
+        hs[n] = e.y; for (let it = 0; it < 10; it++) { const o = hs.slice(); for (let i = 1; i < n; i++) hs[i] = (o[Math.max(0, i - 2)] + o[i - 1] + o[i] + o[i + 1] + o[Math.min(n, i + 2)]) / 5; }
+        world.crashStrip = [];
+        for (let i = 0; i <= n; i++) { const u = -198 + i * 3, x = p.x + cx * u, z = p.z + cz * u; if (sampleH(x, z) < 0.9) continue; flatten(hm, x, z, hs[i], 10, 24); if (i % 4 === 0) world.crashStrip.push({ x, z, r: 16, flat: 10 }); }
+        e.y = sampleH(p.x, p.z);
+      }
     };
     for (const cfg of MAIN_X) put(cfg, PL[cfg.k], 0, tp);
     for (const cfg of DINO_X) put(cfg, world.planD[cfg.k], 1, world.dino.portal);
@@ -508,7 +517,7 @@ export async function generateWorld(progress = () => { }) {
   }
   buildLakeMasks(hm);
 
-  world.clearZones = world.clearZones.concat([
+  world.clearZones = world.clearZones.concat(world.crashStrip || []).concat([
     { x: cabin.x, z: cabin.z, r: 15, flat: 12 },
     { x: cf.x, z: cf.z, r: 8, flat: 6 },
     { x: hs.x, z: hs.z, r: 24, flat: 20 },

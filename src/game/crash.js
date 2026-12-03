@@ -106,7 +106,8 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     hint.style.cssText = 'position:fixed;right:22px;bottom:16px;z-index:36;color:#fff;opacity:.55;font:600 12px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;pointer-events:none';
     document.body.appendChild(hint);
     document.body.classList.add('cine'); { const b = $('bars'); b && b.classList.add('on'); }
-    sky.setHours(17.5); sky.setWeather(0.45); sky.wxT = 200;
+    sky.setHours(7.25); sky.setWeather(0.28); sky.wxT = 200;            // early morning, the same light he wakes in eleven minutes later
+    if (game.animals && game.animals.clearArea) game.animals.clearArea(C.x, C.z, 230);
     player.cine = true; game.cine = true; if (player.keys) player.keys.clear();
     const fade = $('fade'); if (fade) { fade.classList.add('on'); setTimeout(() => fade.classList.remove('on'), 120); }
     S = { t: 0, plane, smoke, fire, debris, tailOff: null, shake: 0, exploded: false, small: false, cut: false, look: new V3(), nextRoar: 0, nextScr: 0, spt: 0, sputT: [3.2, 5.6, 7.3, 9.1], hint, fading: false, wreck, lightFire, lightBoom, done: false, onDone, dbMats, C, D, N, camA, camB, startLoc, flash: 0, finished: false };
@@ -120,7 +121,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       for (let i = 0; i < n; i++) { const a2 = i * 2; idx.push(a2, a2 + 1, a2 + 2, a2 + 1, a2 + 3, a2 + 2); }
       const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.setDrawRange(0, 0);
       const old = scene.getObjectByName('crashScar'); if (old) scene.remove(old);
-      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x241a11, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, side: THREE.DoubleSide })); m.name = 'crashScar'; m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x3d2c1b, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, side: THREE.DoubleSide })); m.name = 'crashScar'; m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
       S.scar = { mesh: m, n, step }; }
     audio.alarm && audio.alarm();
   };
@@ -160,7 +161,9 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
   }
   function spawnDebris(n, x, y, z, vx, vz, spread, up) {
     for (let i = 0; i < n; i++) {
-      const w = rr(0.5, 2.6), h = rr(0.08, 0.5), d = rr(0.5, 2.2), m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), S.dbMats[(Math.random() * 4) | 0]);
+      const big = Math.random() < 0.3, w = big ? rr(1.2, 3.2) : rr(0.2, 0.9), d = big ? rr(0.8, 2.4) : rr(0.2, 0.8), h = rr(0.03, 0.09);
+      const geo = new THREE.PlaneGeometry(w, d, 3, 3); { const pa = geo.attributes.position; for (let q = 0; q < pa.count; q++) pa.setXYZ(q, pa.getX(q) + rr(-0.18, 0.18) * w, pa.getY(q) + rr(-0.18, 0.18) * d, rr(-0.5, 0.5) * h * 8); geo.computeVertexNormals(); }
+      const m = new THREE.Mesh(geo, S.dbMats[(Math.random() * 4) | 0]); m.material.side = THREE.DoubleSide;
       m.position.set(x + rr(-2, 2), y + rr(0, 2), z + rr(-2, 2)); m.rotation.set(rr(0, 6), rr(0, 6), rr(0, 6)); m.frustumCulled = false; scene.add(m);
       const a = Math.random() * Math.PI * 2, sp = spread * rr(0.3, 1);
       S.debris.push({ m, v: new V3(vx + Math.cos(a) * sp, rr(0.4, 1) * up, vz + Math.sin(a) * sp), w: new V3(rr(-5, 5), rr(-5, 5), rr(-5, 5)), rest: false });
@@ -234,9 +237,10 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     // ---- the small fire flash as the fuel lines go, then the big explosion once it has stopped
     if (!S.small && afterTD && uSl > 1.8) { S.small = true; burst(fire, 40, pos.x, y + 1, pos.z, 12, { life: 0.9, s0: 4, s1: 9, a: 0.3, drag: 1.6, c0: [1, 0.55, 0.14], c1: [0.7, 0.1, 0.02] }, 2); S.shake = Math.max(S.shake, 0.4); audio.explosion && audio.explosion(0.5, 0); }
     if (!S.exploded && t >= S.T_EXP) {
-      S.exploded = true; S.flash = 0.8; S.shake = 1.2; plane.root.visible = false; if (S.tail0) S.tail0 = 0;
+      S.exploded = true; S.flash = 0.35; S.shake = 1.2; plane.root.visible = false; if (S.tail0) S.tail0 = 0;
       const ex = C.x, ez = C.z, ey = S.gC + 1;
-      burst(fire, 160, ex, ey + 1, ez, 16, { life: 1.6, s0: 6, s1: 20, a: 0.34, drag: 1.1, c0: [1, 0.55, 0.14], c1: [0.7, 0.08, 0.0] }, 6);
+      burst(fire, 110, ex, ey + 1, ez, 15, { life: 1.9, s0: 5, s1: 17, a: 0.16, drag: 1.0, grav: -3, c0: [1, 0.42, 0.08], c1: [0.45, 0.05, 0.0] }, 7);
+      burst(smoke, 120, ex, ey + 3, ez, 9, { life: 5, s0: 7, s1: 24, a: 0.85, drag: 0.6, grav: -5, c0: [0.03, 0.025, 0.02], c1: [0.14, 0.13, 0.13] }, 11);
       burst(fire, 70, ex, ey + 1, ez, 34, { life: 0.9, s0: 1.2, s1: 0.3, a: 0.8, drag: 0.5, grav: 8, c0: [1, 0.8, 0.4], c1: [1, 0.3, 0.05] }, 14);
       burst(smoke, 200, ex, ey + 2, ez, 12, { life: 8, s0: 8, s1: 38, a: 0.95, drag: 0.35, grav: -3.5, c0: [0.04, 0.04, 0.045], c1: [0.24, 0.24, 0.25] }, 9);
       for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, sp = rr(24, 48); smoke.emit(ex + Math.cos(a) * 3, ey, ez + Math.sin(a) * 3, Math.cos(a) * sp, rr(0, 3), Math.sin(a) * sp, { life: rr(2, 3.6), s0: 5, s1: 24, a: 0.6, drag: 2.0, grav: 0, c0: [0.24, 0.19, 0.13], c1: [0.3, 0.26, 0.2] }); }
@@ -248,9 +252,9 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       const te = t - S.T_EXP, lvl = Math.max(0, 1 - te / 7);
       // the wing tanks go one after the other
       for (const [k, at, off] of [[1, 0.7, 9], [2, 1.5, -8]]) if (te > at && !(S.sec & k)) { S.sec |= k; const sx = C.x + N.x * off + D.x * rr(-4, 4), sz = C.z + N.z * off + D.z * rr(-4, 4); burst(fire, 70, sx, S.gC + 2, sz, 13, { life: 1.3, s0: 4, s1: 13, a: 0.34, drag: 1.2, c0: [1, 0.6, 0.18], c1: [0.7, 0.08, 0.0] }, 5); burst(smoke, 60, sx, S.gC + 3, sz, 8, { life: 7, s0: 6, s1: 26, a: 0.9, drag: 0.4, grav: -3, c0: [0.04, 0.04, 0.045], c1: [0.22, 0.22, 0.23] }, 7); spawnDebris(10, sx, S.gC + 1, sz, 0, 0, 20, 18); S.shake = Math.max(S.shake, 0.7); S.flash = Math.max(S.flash || 0, 0.4); audio.explosion && audio.explosion(0.9, off > 0 ? 0.5 : -0.5); }
-      S.lightBoom.intensity = (600 * Math.pow(Math.max(0, 1 - te / 3.5), 1.5) + 70 * lvl) * (0.85 + 0.15 * Math.sin(te * 37));
+      S.lightBoom.intensity = (240 * Math.pow(Math.max(0, 1 - te / 3.5), 1.5) + 60 * lvl) * (0.85 + 0.15 * Math.sin(te * 37));
       const nf = Math.floor((70 * lvl + 10) * dt + Math.random()), ns2 = Math.floor(40 * dt + Math.random());
-      for (let i = 0; i < nf; i++) fire.emit(C.x + rr(-9, 9), S.gC + rr(0.5, 2.5), C.z + rr(-9, 9), rr(-1, 1), rr(2, 6), rr(-1, 1), { life: rr(0.5, 1.2), s0: rr(3, 5), s1: 0.8, a: 0.3, drag: 0.4, c0: [1, 0.5, 0.14], c1: [0.7, 0.08, 0.0] });
+      for (let i = 0; i < nf; i++) fire.emit(C.x + rr(-9, 9), S.gC + rr(0.5, 2.5), C.z + rr(-9, 9), rr(-1, 1), rr(2, 6), rr(-1, 1), { life: rr(0.5, 1.2), s0: rr(2.4, 4.2), s1: 0.8, a: 0.16, drag: 0.4, c0: [1, 0.45, 0.1], c1: [0.6, 0.07, 0.0] });
       for (let i = 0; i < ns2; i++) smoke.emit(C.x + rr(-8, 8), S.gC + rr(2, 4), C.z + rr(-8, 8), rr(-0.6, 0.6) + 0.8, rr(5, 9), rr(-0.6, 0.6), { life: rr(7, 11), s0: 4, s1: 20, a: 0.85, drag: 0.1, grav: -0.2, c0: [0.05, 0.05, 0.055], c1: [0.26, 0.26, 0.28] });
     }
     // ---- debris

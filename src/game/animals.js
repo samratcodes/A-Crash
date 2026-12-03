@@ -160,6 +160,8 @@ export function makeAnimals(scene, ctx) {
 
   // ---------------------------------------------------------------- per-frame behaviour
   const out = { list, circles, hurt: null, onAlert: null, onKilled: null, nearest: 1e9, aggressive: 0, visible: true };
+  /** move every animal out of a circle (the crash film: nothing grazes on the spot where an airliner is about to come down) */
+  out.clearArea = (x, z, r) => { for (const a of list) { if (a.dead || Math.hypot(a.x - x, a.z - z) > r) continue; let done = false; for (let k = 0; k < 12 && !done; k++) { const an = Math.atan2(a.z - z, a.x - x) + k * 0.52, nx = x + Math.cos(an) * (r + 50), nz = z + Math.sin(an) * (r + 50); if (groundH(nx, nz) > 3) { a.x = nx; a.z = nz; a.y = groundH(nx, nz); if (a.circ) { a.circ.x = nx; a.circ.z = nz; } a.home = { x: nx, z: nz, r: (a.home && a.home.r) || 30 }; a.tx = nx; a.tz = nz; done = true; } } } };
   const tmpP = { x: 0, z: 0 };
   out.update = (t, dt, tgt, flags = {}) => {
     // tgt: {x, z, y, speed, crouch, inVehicle, vx, vz}
