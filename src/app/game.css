@@ -652,3 +652,4 @@ body.cine #missions{display:none}
 #horsebar{position:fixed;left:50%;bottom:152px;transform:translateX(-50%);z-index:20;pointer-events:none;display:flex;align-items:center;gap:8px;font:700 10px system-ui,sans-serif;letter-spacing:.16em;color:#e9e6dc;text-shadow:0 1px 2px #000}
 #horsebar i{display:block;width:150px;height:5px;background:rgba(0,0,0,.5);border-radius:3px;overflow:hidden}#horsebar u{display:block;height:100%;background:#e2b23c;transition:width .2s}
 #horsebar.low u{background:#d0533a}body.cine #horsebar{display:none}
+@media (max-height:760px){#missions small{display:none}#missions{top:200px}}
