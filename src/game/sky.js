@@ -170,7 +170,7 @@ export class Sky {
     const lDir = useSun ? sd : this.moonDir;
     const lCol = useSun ? new THREE.Color().setRGB(...k.sunCol) : new THREE.Color(0.55, 0.68, 1.0);
     let lInt = useSun ? sunI : moonI * moonUp;
-    if (dm > 0.001) { lCol.lerp(new THREE.Color(1.0, 0.34, 0.26), dm * 0.75); lInt *= 1 - 0.68 * dm; }
+    if (dm > 0.001) { lCol.lerp(new THREE.Color(1.0, 0.42, 0.32), dm * 0.7); lInt = Math.max(lInt * (1 - 0.5 * dm), dm * (useSun ? 1.4 : 0.7)); }      // moody, never pitch black: the crimson sky always lights the ground a little
     U.uLightDir.value.copy(lDir);
     U.uLightCol.value.set(lCol.r * lInt * (1 - 0.97 * (this.cave || 0)), lCol.g * lInt * (1 - 0.97 * (this.cave || 0)), lCol.b * lInt * (1 - 0.97 * (this.cave || 0)));
     this.uni.uSunCol.value.set(k.sunCol[0], k.sunCol[1], k.sunCol[2]);
@@ -196,10 +196,10 @@ export class Sky {
     const cv = this.cave || 0;
     this.sun.color.setRGB(lCol.r, lCol.g, lCol.b); this.sun.intensity = lInt * (1 - 0.97 * cv);
     const skyC = new THREE.Color().setRGB(...gray(k.hSky, w * 0.5, 0.9)), gndC = new THREE.Color().setRGB(...k.hGnd);
-    if (dm > 0.001) { skyC.lerp(new THREE.Color(0.3, 0.14, 0.46), dm * 0.7); gndC.lerp(new THREE.Color(0.2, 0.05, 0.08), dm * 0.6); }
+    if (dm > 0.001) { skyC.lerp(new THREE.Color(0.3, 0.14, 0.46), dm * 0.7); gndC.lerp(new THREE.Color(0.26, 0.13, 0.12), dm * 0.6); }
     this.hemi.color.copy(skyC); this.hemi.groundColor.copy(gndC); const fillK = 1.08 + 0.42 * Math.min(1, lInt / 3);                       // daylight bounces: the shaded side of a wall is dim, not black
     gndC.multiplyScalar(1 + 0.4 * Math.min(1, lInt / 3));
-    this.hemi.groundColor.copy(gndC); const hE = (lerp(hI, 0.38, cv) * (1 - 0.34 * dm) + 2.0 * lt) * fillK; this.hemi.intensity = hE;
+    this.hemi.groundColor.copy(gndC); const hE = (Math.max(lerp(hI, 0.38, cv) * (1 - 0.2 * dm), dm * 1.35 * (1 - cv)) + 2.0 * lt) * fillK; this.hemi.intensity = hE;
     U.uAmbient.value.set(skyC.r * hE, skyC.g * hE, skyC.b * hE);
     // fog
     const fog = this.scene.fog; fog.color.setRGB(hor[0], hor[1], hor[2]);

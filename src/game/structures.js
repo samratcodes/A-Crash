@@ -64,7 +64,7 @@ export function buildStructures(scene, ctx) {
   const stoneMat = new THREE.MeshStandardMaterial({ map: stoneTex.albedo, normalMap: stoneTex.normal, roughness: 0.95 });
   const roofMat = new THREE.MeshStandardMaterial({ map: shTex.albedo, normalMap: shTex.normal, roughness: 0.9, side: THREE.DoubleSide });
   const glassMat = new THREE.MeshStandardMaterial({ color: 0xa8d0e0, roughness: 0.04, metalness: 0.1, transparent: true, opacity: 0.2, depthWrite: false });
-  const glowMat = new THREE.MeshBasicMaterial({ color: 0x000000, side: THREE.DoubleSide });
+  const glowMat = new THREE.MeshBasicMaterial({ color: 0x000000 });      // faces out only: from inside you look through the glass
   const clothRed = new THREE.MeshStandardMaterial({ color: 0x7a2a22, roughness: 1 });
   const clothCream = new THREE.MeshStandardMaterial({ color: 0xcfc3a4, roughness: 1 });
   const rugMat = new THREE.MeshStandardMaterial({ color: 0x5b2a24, roughness: 1 });
@@ -139,7 +139,7 @@ export function buildStructures(scene, ctx) {
       for (const sg of [-1, 1]) parts.add('plank', fr(0.08, winH, 0.14), wx + (alongZ ? 0 : sg * winZ / 2), winY, wz + (alongZ ? sg * winZ / 2 : 0));
       parts.add('plank', fr(0.04, winH, 0.1), wx, winY, wz); parts.add('plank', fr(winZ, 0.04, 0.1), wx, winY, wz);
       const gp = new THREE.PlaneGeometry(winZ, winH); if (alongZ) gp.rotateY(Math.PI / 2); gp.translate(wx, winY, wz); glass.push(gp);
-      const gl = new THREE.PlaneGeometry(winZ, winH); if (alongZ) gl.rotateY(Math.PI / 2); gl.translate(wx - (alongZ ? Math.sign(wx) * 0.14 : 0), winY, wz - (alongZ ? 0 : Math.sign(wz) * 0.14)); glow.push(gl);
+      const gl = new THREE.PlaneGeometry(winZ, winH); if (alongZ) gl.rotateY(wx < 0 ? -Math.PI / 2 : Math.PI / 2); else if (wz < 0) gl.rotateY(Math.PI); gl.translate(wx - (alongZ ? Math.sign(wx) * 0.14 : 0), winY, wz - (alongZ ? 0 : Math.sign(wz) * 0.14)); glow.push(gl);
     }
     // porch
     parts.add('plank', boxG(1.5, 0.1, 3.8, 1.5), X / 2 + 0.75 + 0.1, FL - 0.1, 0);
