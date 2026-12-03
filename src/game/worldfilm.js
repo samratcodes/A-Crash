@@ -117,7 +117,9 @@ export function makeWorldFilm(game) {
     // a place seen from outside: of twelve bearings take the one with open ground between the lens and the subject, the sun at our back if we can
     const see = (p, d, up, lab, drift = 0.3, d1 = d * 0.85) => { const py = p.y != null ? p.y : gy(p.x, p.z) + 1; let best = 0, bs = -1e9; for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, c = around({ x: p.x, y: py, z: p.z }, a, d, up); let clear = 1e9; for (let k = 1; k < 10; k++) { const u = k / 10, x = c.x + (p.x - c.x) * u, z = c.z + (p.z - c.z) * u, y = c.y + (py + 1 - c.y) * u; clear = Math.min(clear, y - gy(x, z)); } const sc = Math.min(clear, 6) * 3 - Math.max(0, c.y - py - up) * 0.6 + Math.cos(a - 4.4) * 2; if (sc > bs) { bs = sc; best = a; } } return orbit({ x: p.x, y: py, z: p.z }, best - drift / 2, best + drift / 2, d, d1, up, up * 0.85, null, lab); };
     const toDoor = (p) => { const dx = door.x - p.x, dz = door.z - p.z, l = Math.hypot(dx, dz) || 1; return { x: dx / l, z: dz / l }; };
-    const aD = toDoor(aP), gD = toDoor(gate), gY = gate.y != null ? gate.y : aP.y;                                                               // the bearing the temple faces
+    const aD = toDoor(aP), gD = toDoor(gate), gY = gate.y != null ? gate.y : aP.y;
+    // the altar is seen from deep inside the shrine, the gateway side, so the closed door is behind it and not in the way
+    const agl = Math.hypot(gate.x - aP.x, gate.z - aP.z), aG = agl > 0.5 ? { x: (gate.x - aP.x) / agl, z: (gate.z - aP.z) / agl } : { x: -aD.x, z: -aD.z }, aGd = agl > 0.5 ? Math.min(3.8, Math.max(2.2, agl * 0.72)) : 3;                                                               // the bearing the temple faces
     return {
       gp, door,
       lines: [
@@ -138,7 +140,7 @@ export function makeWorldFilm(game) {
           ruin && see({ x: ruin.x, z: ruin.z }, 30, 8, 'The ruins'),
           jun && { ...see({ x: jun.x, z: jun.z }, 75, 26, 'The dark jungle', 0.2), fov: 38 }].filter(Boolean).map((s) => ({ dur: 2.45, fov: 52, ...s })),
         // 6  "Bring them here, and set them in the altar."
-        [{ dur: 9, cam: (k) => new V3(aP.x + aD.x * (4.4 - 0.8 * k) - aD.z * 0.9, aP.y + 2.1, aP.z + aD.z * (4.4 - 0.8 * k) + aD.x * 0.9), look: () => new V3(aP.x, aP.y + 0.7, aP.z), fov: 60, lab: 'The altar' }],
+        [{ dur: 9, cam: (k) => new V3(aP.x + aG.x * (aGd - 0.5 * k) - aG.z * (0.9 - 0.5 * k), aP.y + 1.9, aP.z + aG.z * (aGd - 0.5 * k) + aG.x * (0.9 - 0.5 * k)), look: () => new V3(aP.x, aP.y + 0.6, aP.z), fov: 62, lab: 'The altar' }],
         // 7  "...the seal will break, and the gateway will open."
         [{ dur: 9, cam: (k) => new V3(gate.x + gD.x * (5.2 - 1.4 * k), gY - 0.5, gate.z + gD.z * (5.2 - 1.4 * k)), look: () => new V3(gate.x, gY, gate.z), fov: 58, lab: 'The gateway' }],
         // 8  "Beyond it lies a lost world."  from behind it, out over everything it has watched
