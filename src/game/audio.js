@@ -331,7 +331,7 @@ export class Audio {
   call(kind, dist = 8, pan = 0) {
     if (!this.ready) return;
     // (measured in the browser: the bear, the horse and the wolf came out 10 dB under a cow, so they are lifted here)
-    const att = ({ bear: 1.4, whinny: 2.4, roar: 1.3 }[kind] || 1) / Math.pow(1 + dist / 18, 1.15), dark = clamp(5200 / (1 + dist / 35), 700, 5200), j = 0.94 + this.rng() * 0.12;
+    const att = ({ whinny: 2.4, roar: 1.3 }[kind] || 1) / Math.pow(1 + dist / 18, 1.15), dark = clamp(5200 / (1 + dist / 35), 700, 5200), j = 0.94 + this.rng() * 0.12;
     if (this._play(kind, { gain: att, pan, rate: j, lp: dark })) return;   // your file for this call
     const g = (v) => v * att;
     switch (kind) {
