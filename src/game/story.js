@@ -448,7 +448,12 @@ export function makeStory(game, ctx) {
     }
   }
   function buildTargets() {
-    const dim = game.dimension || 0, T = [], add = (o, label, primary = true) => { if (o) T.push({ x: o.x, z: o.z, y: o.y, label, main: true, primary, key: label + '@' + Math.round(o.x) + ',' + Math.round(o.z) }); };
+    const dim = game.dimension || 0, T = [], tmS = sites && sites.temple, pp = game.player && game.player.pos;
+    // under the temple's walls the marker leads to the foot of the stairs, not straight at the stone
+    const viaStairs = (o, label) => { if (!o || dim || !tmS || !tmS.stairFoot || !pp || !/^(Temple|Altar|Portal)$/.test(label)) return o; const P0 = world.pois && world.pois.temple, feet = pp.y - (game.player.eye || 1.7); if (!P0 || feet > tmS.top - 2.5 || Math.hypot(pp.x - P0.x, pp.z - P0.z) > 75) return o; const sf = tmS.stairFoot(); return Math.hypot(pp.x - sf.x, pp.z - sf.z) > 3.5 ? sf : o; };
+    // the cabin's shard is inside: from outside, the marker leads to the door
+    const viaDoor = (o, label) => { if (!o || dim || label !== 'Hearth Shard' || !pp || typeof cabinL !== 'function' || !cab) return o; const c = Math.cos(cab.yaw), s2 = Math.sin(cab.yaw), dx = pp.x - cab.x, dz = pp.z - cab.z, lx = dx * c + dz * s2, lz = -dx * s2 + dz * c; if (Math.abs(lx) < 2.9 && Math.abs(lz) < 3.6) return o; if (Math.hypot(dx, dz) > 30) return o; const q = cabinL(4.4, 0); return Math.hypot(pp.x - q.x, pp.z - q.z) > 1.2 ? { x: q.x, z: q.z, y: o.y } : o; };
+    const add = (o0, label, primary = true) => { const o = viaDoor(viaStairs(o0, label), label); if (o) T.push({ x: o.x, z: o.z, y: o.y, label, main: true, primary, key: label + '@' + Math.round(o.x) + ',' + Math.round(o.z) }); };
     const dinoPortal = dn.portal, heliS = ruins.heliSite;
     switch (st.stage) {
       case ST.WAKE: add(slots.plane, 'Crashed plane'); break;
