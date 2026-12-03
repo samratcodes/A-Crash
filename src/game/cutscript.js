@@ -9,6 +9,7 @@ export const CAST = {
   crew: { name: 'Flight attendant', col: '#ffb0c8', voice: 'bf_emma', speed: 1.0 },
   fo: { name: 'First Officer Lin', col: '#b8c8ff', voice: 'am_puck', speed: 1.12 },
   gpws: { name: 'Cockpit warning', col: '#ff6a5a', voice: 'am_adam', speed: 1.15, robot: true },
+  guide: { name: '', col: '#ffe9a8', voice: 'bm_george', speed: 0.8, god: true },                 // the one in the light: no name, no face
   voss: { name: 'Dr. Elara Voss · recording', col: '#c9a8ff', voice: 'bf_isabella', speed: 0.95, radio: true },
 };
 const L = (who, text, ms, amb) => ({ who, text, ms, amb });
@@ -21,15 +22,19 @@ export const CUTS = {
   ],
   after: [{ art: 'after', amb: 'aftermath', lines: [L('cap', 'Eleven minutes later', 5000), L('nar', 'Forty-seven people boarded flight two-zero-nine.'), L('nar', 'Only one of them is still alive.')] }],
   wake: [],
-  // the film the temple door plays the first time he tries it: what this place is, and what he has to do
+  // the film behind the temple door. He pushes; light pours out; something stands in it with no face. It tells him what this place
+  // is and what he has to do, shows him, and then lets him go.
   temple: [{ art: 'temple', amb: 'amb_temple', lines: [
-    L('cap', 'The Temple of the Sun', 4200),
-    L('nar', 'No one lives on this island. No one has, for a very long time.'),
-    L('nar', 'The people who built this door sealed it, and broke the key into five pieces. Five Sun Shards.'),
-    L('nar', 'One lies at the cabin. One at the lighthouse. One in the caves. One in the ruins. And one in the dark jungle.'),
-    L('nar', 'Find all five. Bring them back here, and set them in the altar.'),
-    L('nar', 'When the fifth is home, the seal will break, and the gateway will open.'),
-    L('nar', 'Beyond it lies a lost world. And somewhere in that world, the way home.'),
+    L('cap', '', 4600),
+    L('alex', 'Who... who are you?'),
+    L('guide', 'I am here to help you.'),
+    L('guide', 'No one lives on this island. No one has, for a very long time.'),
+    L('guide', 'Those who built this door sealed it, and broke its key into five pieces. Five Sun Shards.'),
+    L('guide', 'One lies at the cabin. One at the lighthouse. One in the caves. One in the ruins. And one in the dark jungle.'),
+    L('guide', 'Find all five. Bring them here, and set them in the altar.'),
+    L('guide', 'When the fifth is home, the seal will break, and the gateway will open.'),
+    L('guide', 'Beyond it lies a lost world. And in that world, your way home.'),
+    L('guide', 'I am bound to this place until the end of this world. But you... you, I will help go home.'),
   ] }],
 };
 // Overwatch's calls during play (spoken by Maya over the radio). The on-screen text adds the direction; the recording is the bare call.

@@ -48,6 +48,23 @@ function pose(g, kind, o = {}) {
   } else if (kind === 'serve') { turn(B.LeftForeArm, 1, 0, 0, -1.3); turn(B.RightForeArm, 1, 0, 0, -1.3); turn(B.Head, 1, 0, 0, 0.12); }
   else if (kind === 'walk') { turn(B.LeftUpLeg, 1, 0, 0, -0.45); turn(B.RightUpLeg, 1, 0, 0, 0.35); turn(B.RightLeg, 1, 0, 0, 0.5); turn(B.LeftArm, 1, 0, 0, 0.4); turn(B.RightArm, 1, 0, 0, -0.4); turn(B.LeftForeArm, 1, 0, 0, -0.4); turn(B.RightForeArm, 1, 0, 0, -0.6); }
 }
+// somebody walking a beat: back and forth between two points, legs and arms swinging in step
+function walker(name, x0, z0, x1, z1, speed = 1.3, phase = 0) {
+  const g = person(name, {}); if (!g) return null; const B = g.userData.B, A = g.userData.arm; g.updateMatrixWorld(true);
+  turn(B.LeftArm, 0, 0, 1, -A); turn(B.RightArm, 0, 0, 1, A);
+  const base = {}; for (const k in B) base[k] = B[k].quaternion.clone();
+  const len = Math.hypot(x1 - x0, z1 - z0) || 1, ux = (x1 - x0) / len, uz = (z1 - z0) / len, period = 2 * len / speed;
+  g.userData.walk = (t) => {
+    const u = ((t + phase) % period + period) % period, fwd = u < period / 2, d = fwd ? u * speed : (period - u) * speed, dir = fwd ? 1 : -1;
+    g.position.set(x0 + ux * d, 0, z0 + uz * d); const ry = Math.atan2(ux * dir, uz * dir); g.rotation.y = ry; g.updateMatrixWorld(true);
+    for (const k in base) B[k].quaternion.copy(base[k]);
+    const ph = (t + phase) * speed * 3.3, s = Math.sin(ph), c = Math.cos(ph), lx = Math.cos(ry), lz = -Math.sin(ry);
+    turn(B.LeftUpLeg, lx, 0, lz, -s * 0.5); turn(B.RightUpLeg, lx, 0, lz, s * 0.5); turn(B.LeftLeg, lx, 0, lz, Math.max(0, c) * 0.7); turn(B.RightLeg, lx, 0, lz, Math.max(0, -c) * 0.7);
+    turn(B.LeftArm, lx, 0, lz, s * 0.4); turn(B.RightArm, lx, 0, lz, -s * 0.4); turn(B.LeftForeArm, lx, 0, lz, -0.3); turn(B.RightForeArm, lx, 0, lz, -0.3);
+    g.children[0].position.y += 0;
+  };
+  return g;
+}
 // a line-up for checking the models and poses:  /intro?s=cast
 function cast() {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(30, 2, 0.1, 100); scene.background = new THREE.Color(0x9fb4c8);
@@ -209,7 +226,10 @@ function airport() {
     const belt = new THREE.Group(); belt.add(rbox(4.6, 0.6, 1.6, 0.1, M(0xe9e9e6, 0.6, 0.1), 0, 0.75, 0), box(6.4, 0.16, 0.9, M(0x2a2c2f, 0.8), 1.2, 1.9, 0)); belt.children[1].rotation.z = 0.32; for (const [x, z] of [[-1.5, -0.8], [-1.5, 0.8], [1.5, -0.8], [1.5, 0.8]]) belt.add(wheel(0.3, 0.2, x, 0.3, z)); belt.position.set(63, 0, 9.5); belt.rotation.y = 1.2; scene.add(shade(belt));
     for (let k = 0; k < 9; k++) { const b = suitcase(BAGS[k * 3 % BAGS.length], 0.46 + (k % 3) * 0.05, 0.66 + (k % 4) * 0.07); b.position.set(58.2 + k * 0.7, 0.04, 12.4 + (k % 2) * 0.55); b.rotation.y = R() * 3; scene.add(shade(b)); } }
   for (let k = 0; k < 7; k++) { const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 8), M(0xff6a1a, 0.7)); cone.position.set(58 + (k % 4) * 9, 0.3, k < 4 ? 18 : -19); scene.add(cone); }
-  [['male_adult_05', 61, 21, 2.4, 'stand'], ['business_male_02', 63.2, 22.5, -1.9, 'walk'], ['male_adult_01', 70, 15.5, 0.6, 'walk']].forEach(([n, x, z, ry, po]) => { const q = person(n, { pose: po }); if (q) { q.position.set(x, 0, z); q.rotation.y = ry; scene.add(q); } });
+  // people on the move across the apron: ground crew out to the aircraft, late passengers, somebody along the terminal front
+  const walkers = [['male_adult_01', 50, 31, 74, 13, 1.35, 0], ['business_male_02', 86, 21, 57, 25, 1.25, 3], ['female_adult_01', 47, 19, 71, 27, 1.2, 7], ['female_adult_04', 48.1, 19.6, 72.1, 27.6, 1.2, 7.3], ['male_adult_05', 92, 29, 56, 31, 1.45, 11], ['business_female_01', 66, 33, 88, 16, 1.3, 5]]
+    .map(([n, a, b, c, d, sp, ph]) => { const w = walker(n, a, b, c, d, sp, ph); if (w) { w.traverse((m) => { if (m.isMesh) m.castShadow = true; }); scene.add(w); } return w; }).filter(Boolean);
+  [['male_adult_05', 61, 21, 2.4, 'stand']].forEach(([n, x, z, ry, po]) => { const q = person(n, { pose: po }); if (q) { q.position.set(x, 0, z); q.rotation.y = ry; scene.add(q); } });
   // the same dark conifers as the island, in belts around the field and thick on the hills behind
   { const tg = [], cone = (r, h, y) => { const c = new THREE.ConeGeometry(r, h, 6); c.translate(0, y, 0); return c.toNonIndexed(); };
     const crown = mergeGeo([cone(3.2, 6.5, 6.2), cone(2.4, 5.8, 10), cone(1.4, 5.2, 14)]), trunk = new THREE.CylinderGeometry(0.35, 0.5, 4, 6).translate(0, 2, 0);
@@ -260,6 +280,7 @@ function airport() {
     scene, cam,
     update(t, line, lt, dt) {
       for (const p of plane.props) p.g.rotation.z += p.rate * dt * (line < 2 ? 0.55 : 1);
+      if (line < 2) for (const w of walkers) w.userData.walk(t);
       if (line === 0) { park(); const k = ease(lt / 3.8); cam.fov = 36; cam.position.set(lerp(22, 32, k), lerp(5.5, 4.2, k), lerp(58, 46, k)); look.set(78, 6, -6); }
       else if (line === 1) { park(); const k = ease(lt / 3.2); cam.fov = 36; cam.position.set(lerp(40, 46, k), lerp(2.2, 3.0, k), lerp(34, 29, k)); look.set(76, 5.4, -4); }
       else {                                                                                        // the take-off roll and rotation
@@ -606,32 +627,90 @@ function temple() {
   const backGlow = sprite(glow, 0xffe6b0, 420, 1200, 46, -190, 1); scene.add(backGlow);
   const mist = []; for (let i = 0; i < 14; i++) { const sp = sprite(puff, 0xe6dcc0, 40 + R() * 40, 1200 + (R() - 0.5) * 200, 3 + R() * 9, -20 - R() * 90, 0.22, false); scene.add(sp); mist.push(sp); }
   const birds = []; for (let i = 0; i < 5; i++) { const b = new THREE.Group(); for (const s of [-1, 1]) { const w = box(2.4, 0.06, 0.8, sil, s * 1.2, 0, 0); b.add(w); } b.position.set(1200 - 40 + i * 9, 34 + (i % 2) * 4, -70 - i * 5); scene.add(b); birds.push(b); }
+  // ---- grandeur for the temple: a colonnade up the stairs, standing guardians, fires in the bowls, the sun behind the lintel with
+  // shafts of light, mountains all round and mist at its foot
+  const gold = M(0xb89548, 0.45, 0.7);
+  for (let i = 0; i < 6; i++) for (const sx of [-1, 1]) { const col = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.7, 7 + i * 0.2, 12), stone); col.position.set(sx * 5.2, 3.5 + i * 1.28, 23 - i * 2.5); T.add(col); const cap = box(1.7, 0.4, 1.7, stoneD, sx * 5.2, 7.2 + i * 1.4, 23 - i * 2.5); T.add(cap); const orb = new THREE.Mesh(new THREE.SphereGeometry(0.34, 10, 8), gold); orb.position.set(sx * 5.2, 7.75 + i * 1.4, 23 - i * 2.5); T.add(orb); }
+  for (const sx of [-1, 1]) { const st = new THREE.Group(); st.add(box(2.6, 1.2, 2.6, stoneD, 0, 0.6, 0)); const body = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1.5, 9, 10), stone); body.position.y = 5.7; st.add(body); const sh = box(3.6, 1.0, 1.5, stone, 0, 9.6, 0); st.add(sh); const hd = new THREE.Mesh(new THREE.SphereGeometry(0.95, 12, 10), stone); hd.position.y = 11.2; st.add(hd); const halo = new THREE.Mesh(new THREE.TorusGeometry(1.5, 0.09, 8, 30), gold); halo.position.set(0, 11.3, -0.3); st.add(halo); st.position.set(sx * 13.5, 0, 27); T.add(st); }
+  T.add(box(9.4, 0.5, 2.0, gold, 0, TOP + 7.85, 8)); for (let i = 0; i < 5; i++) T.add(box(0.5, 0.9 + (i === 2 ? 0.9 : 0), 0.5, gold, (i - 2) * 1.9, TOP + 8.5 + (i === 2 ? 0.45 : 0), 8));
+  shade(T);
+  const fires = []; for (const sx of [-1, 1]) { const f = sprite(glow, 0xff9a3a, 3.2, sx * 5.4, TOP + 3.5, 11, 0.95); T.add(f); fires.push(f); const fl = new THREE.PointLight(0xff9a48, 30, 22, 1.8); fl.position.set(sx * 5.4, TOP + 3.6, 11.3); T.add(fl); fires.push(fl); }
+  const sunDisc = sprite(glow, 0xfff0c8, 150, 0, 34, -160, 1); scene.add(sunDisc);
+  const shafts = []; for (let i = 0; i < 9; i++) { const sh = new THREE.Mesh(new THREE.PlaneGeometry(3 + R() * 5, 150), new THREE.MeshBasicMaterial({ color: 0xffe9b8, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); sh.position.set(0, 34, -60); sh.rotation.z = (i - 4) * 0.2; sh.userData.r = sh.rotation.z; scene.add(sh); shafts.push(sh); }
+  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + 0.2, r = 620 + R() * 240, h = 150 + R() * 210; if (Math.abs(a - 4.25) < 0.35) continue; const mt = new THREE.Mesh(new THREE.ConeGeometry(h * 1.15, h, 7), M(i % 2 ? 0x5a5266 : 0x6b6072, 1)); mt.position.set(Math.cos(a) * r, h / 2 - 6, Math.sin(a) * r); mt.rotation.y = R() * 3; scene.add(mt); }
+  const tMist = []; for (let i = 0; i < 16; i++) { const sp = sprite(puff, 0xf2e3d2, 26 + R() * 26, (R() - 0.5) * 120, 1 + R() * 4, 6 + (R() - 0.5) * 70, 0.16, false); scene.add(sp); tMist.push(sp); }
+  const flock = []; for (let i = 0; i < 9; i++) { const b = new THREE.Group(); for (const sgn of [-1, 1]) b.add(box(0.9, 0.03, 0.3, dark, sgn * 0.45, 0, 0)); b.position.set(-40 + i * 4 + R() * 3, 26 + R() * 8, -10 - R() * 20); scene.add(b); flock.push(b); }
+  // shock ring and sky beam for the moment the seal breaks
+  const ringFx = new THREE.Mesh(new THREE.RingGeometry(0.9, 1.0, 48), new THREE.MeshBasicMaterial({ color: 0xffe2a0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); ringFx.position.set(0, TOP + 3.1, 8.5); T.add(ringFx);
+  const beam = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 2.2, 400, 16, 1, true), new THREE.MeshBasicMaterial({ color: 0xffe9b0, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.position.set(0, TOP + 200, 6); T.add(beam);
+  // starfield behind the shards
+  { const n = 500, pos = new Float32Array(n * 3); for (let i = 0; i < n; i++) { pos[i * 3] = (R() - 0.5) * 60; pos[i * 3 + 1] = (R() - 0.5) * 30; pos[i * 3 + 2] = -5.5 + R() * 1.5; } const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); C.add(new THREE.Points(g, new THREE.PointsMaterial({ color: 0xcfd8ff, size: 0.07, transparent: true, opacity: 0.8, fog: false }))); }
+  // ---- E: the one in the light (x = -1200, high in white-gold nothing). A tall robed shape with no face: only its outline against the
+  // glare, a ring of light behind where a head would be, rays turning slowly round it. Seen from below.
+  const E = new THREE.Group(); E.position.set(-1200, 300, 0); scene.add(E);
+  const shadowM = new THREE.MeshBasicMaterial({ color: 0x0b0906, fog: false });
+  const fig = new THREE.Group(); E.add(fig);
+  { const robe = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 1.75, 4.6, 24), shadowM); robe.position.y = 2.3; fig.add(robe);
+    const chest = new THREE.Mesh(new THREE.SphereGeometry(0.78, 16, 12), shadowM); chest.scale.set(1.25, 1, 0.8); chest.position.y = 4.55; fig.add(chest);
+    const hood = new THREE.Mesh(new THREE.SphereGeometry(0.46, 16, 12), shadowM); hood.scale.set(1, 1.18, 1); hood.position.y = 5.55; fig.add(hood);
+    const cowl = new THREE.Mesh(new THREE.ConeGeometry(0.62, 1.1, 16), shadowM); cowl.position.y = 5.75; fig.add(cowl);
+    fig.userData.arms = [-1, 1].map((sx) => { const a = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.62, 2.7, 12), shadowM); a.geometry.translate(0, -1.3, 0); a.position.set(sx * 0.9, 4.75, 0); a.rotation.z = sx * 0.35; fig.add(a); return a; });
+    for (let i = 0; i < 7; i++) { const f = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 3.2), shadowM); f.position.set((i - 3) * 0.36, 1.2, 0.1); f.rotation.z = (i - 3) * 0.05; f.material = shadowM; fig.add(f); } }
+  const halo = new THREE.Mesh(new THREE.RingGeometry(1.25, 1.4, 64), new THREE.MeshBasicMaterial({ color: 0xfff6d8, fog: false, side: THREE.DoubleSide })); halo.position.set(0, 5.6, -0.8); E.add(halo);
+  const haloGlow = sprite(glow, 0xfff1c4, 15, 0, 5.2, -1.5, 0.7); haloGlow.material.fog = false; E.add(haloGlow);
+  const bigGlow = sprite(glow, 0xfff0c0, 30, 0, 6, -6, 0.55); bigGlow.material.fog = false; E.add(bigGlow);
+  { const bt = tex(256, 256, (g) => { const r = g.createRadialGradient(128, 118, 4, 128, 128, 128); r.addColorStop(0, '#ffe7a0'); r.addColorStop(0.2, '#eebc58'); r.addColorStop(0.48, '#c4852c'); r.addColorStop(0.8, '#6e4318'); r.addColorStop(1, '#2c1a0a'); g.fillStyle = r; g.fillRect(0, 0, 256, 256); });
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(260, 150), new THREE.MeshBasicMaterial({ map: bt, fog: false })); back.position.set(0, 10, -40); E.add(back); }
+  const rays = []; for (let i = 0; i < 18; i++) { const r = new THREE.Mesh(new THREE.PlaneGeometry(0.5 + R() * 1.6, 90), new THREE.MeshBasicMaterial({ color: 0xfff3cf, transparent: true, opacity: 0.07 + R() * 0.09, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); const pv = new THREE.Group(); pv.position.set(0, 5.4, -2.5); r.position.y = 45; pv.rotation.z = i / 18 * 6.283; pv.add(r); E.add(pv); rays.push(pv); }
+  const motes = []; for (let i = 0; i < 60; i++) { const m = sprite(glow, 0xfff2c8, 0.14 + R() * 0.3, (R() - 0.5) * 30, R() * 14, (R() - 0.5) * 12 + 2, 0.8); m.material.fog = false; m.userData.v = 0.2 + R() * 0.5; E.add(m); motes.push(m); }
+  const floorE = new THREE.Mesh(new THREE.CircleGeometry(60, 40), new THREE.MeshBasicMaterial({ color: 0x9a6a26, fog: false })); floorE.rotation.x = -Math.PI / 2; floorE.position.y = -0.02; E.add(floorE);
+  const figShadow = new THREE.Mesh(new THREE.PlaneGeometry(2.6, 30), new THREE.MeshBasicMaterial({ color: 0x3a2c14, transparent: true, opacity: 0.55, fog: false })); figShadow.rotation.x = -Math.PI / 2; figShadow.position.set(0, 0.01, 15); E.add(figShadow);
   const look = new THREE.Vector3(), ease = (x) => { x = clamp(x, 0, 1); return x * x * (3 - 2 * x); }, lerp = (a, b, k) => a + (b - a) * k;
   const GY = TOP + 3.1;
   return {
     scene, cam,
-    update(t, line, lt) {
+    update(t, ln, lt) {
+      // script lines -> shots:  0,1,2 the one in the light (he asks, it answers) · 3 the empty village · 4 the seal · 5 the five shards ·
+      // 6 the altar · 7 the seal breaks · 8 the lost world · 9 the one in the light again, and it lets him go
+      const inLight = ln <= 2 || ln >= 9, line = inLight ? -1 : ln - 2;      // line: 1 village, 2 seal, 3 shards, 4 altar, 5 breaks, 6 lost world
       const pulse = 0.6 + 0.4 * Math.sin(t * 2.4); sig.material.color.setRGB(1 * pulse, 0.23 * pulse, 0.13 * pulse); sigGlow.material.opacity = 0.35 + 0.35 * pulse;
       for (const d of dust) { d.position.x += 0.02; d.material.opacity = 0.1 + 0.05 * Math.sin(t * 0.7 + d.position.z); }
-      for (const m of mist) m.position.x += 0.012;
+      for (const m of mist) m.position.x += 0.012; for (const m of tMist) { m.position.x += 0.01; if (m.position.x > 70) m.position.x = -70; }
+      fires.forEach((f, i) => { if (f.isSprite) { f.material.opacity = 0.75 + 0.2 * Math.sin(t * 13 + i); f.scale.setScalar(3 + 0.5 * Math.sin(t * 9 + i * 2)); } else f.intensity = 26 + 8 * Math.sin(t * 11 + i); });
+      shafts.forEach((sh, i) => { sh.rotation.z = sh.userData.r + Math.sin(t * 0.15 + i) * 0.04; sh.material.opacity = 0.05 + 0.03 * Math.sin(t * 0.4 + i * 1.7); });
+      flock.forEach((b, i) => { b.position.x += 0.05; if (b.position.x > 60) b.position.x = -60; b.children.forEach((w, j) => { w.rotation.z = (j ? -1 : 1) * Math.sin(t * 6 + i) * 0.6; }); });
+      E.visible = inLight; T.visible = !inLight; sunDisc.visible = !inLight && line !== 3 && line !== 6; for (const sh of shafts) sh.visible = sunDisc.visible; for (const m of tMist) m.visible = !inLight && line !== 3 && line !== 6 && line !== 1;
       backGlow.visible = line >= 6; Dz.visible = line >= 6; V.visible = line === 1; C.visible = line === 3;
       let fogN = 60, fogF = 900, fogC = SKY.fog; sun.target.position.set(0, 0, 0); sun.position.set(-60, 55, 80);
       const opened = line >= 5 ? ease((line > 5 ? 9 : lt - 0.6) / 2.6) : 0;
       slab.visible = opened < 1; slab.scale.set(1 - opened * 0.999, 1, 1 - opened * 0.999); sig.visible = sigGlow.visible = lock.visible = opened < 0.15;
       chains.forEach((c, i) => { c.visible = opened < 0.9; c.position.y = GY - opened * opened * 7; c.rotation.z = (i ? -0.62 : 0.62) + opened * (i ? -0.9 : 0.9); });
       portal.material.opacity = opened; portalGlow.material.opacity = opened * 0.9; portalLight.intensity = opened * 420;
+      { const u = line === 5 ? clamp((lt - 0.9) / 2.4, 0, 1) : 0; ringFx.scale.setScalar(1 + u * 26); ringFx.material.opacity = u > 0 ? (1 - u) * 0.9 : 0; beam.material.opacity = line === 5 ? ease((lt - 1.2) / 1.6) * 0.5 : 0; beam.rotation.y = t * 0.6; }
       const placed = line === 4 ? clamp(Math.floor((lt - 0.8) / 0.7) + 1, 0, 5) : line > 4 ? 5 : 0;
       socks.forEach((m, i) => m.material.color.setHex(i < placed ? SOCK[i] : 0x1c1614));
       altarGems.forEach((m, i) => { m.visible = line === 4 || line === 5; const u = ease((lt - 0.2 - i * 0.7) / 0.9); m.position.y = line === 4 ? lerp(TOP + 3.6, TOP + 1.28, u) : TOP + 1.28; m.rotation.y = t * 1.4 + i; });
-      if (line <= 0) { const k = ease(lt / 9); cam.fov = 40; cam.position.set(lerp(-22, -9, k), lerp(3.2, 6, k), lerp(64, 44, k)); look.set(0, lerp(8, 10.5, k), 8); }                                            // the temple at dawn
+      if (inLight) {
+        // out of the glare a shape resolves: first only light, then the outline, then it is simply there, vast and still
+        const first = ln === 0, last = ln >= 9, k = ease(lt / (first ? 5 : 10));
+        rays.forEach((r, i) => { r.rotation.z += 0.0012 * (i % 2 ? 1 : -1); }); halo.rotation.z = t * 0.1; haloGlow.material.opacity = 0.6 + 0.12 * Math.sin(t * 1.3);
+        for (const m of motes) { m.position.y += m.userData.v * 0.012; if (m.position.y > 14) m.position.y = 0; m.material.opacity = 0.4 + 0.4 * Math.sin(t * 2 + m.position.x); }
+        fig.position.y = 0.5 + Math.sin(t * 0.6) * 0.12; fig.userData.arms.forEach((a, i) => { const open = ln === 2 || last ? ease(lt / 3) : 0; a.rotation.z = (i ? 1 : -1) * (0.35 + open * 0.75 + Math.sin(t * 0.5) * 0.03); });
+        const veil = first ? 1 - ease((lt - 0.6) / 3.4) : last ? ease((lt - 4.6) / 3.2) : 0;      // lost in the light at the start, and again at the end
+        bigGlow.material.opacity = 0.55 + veil * 0.45; bigGlow.scale.setScalar(30 + veil * 900); fig.scale.setScalar(1 - veil * 0.25); fig.visible = veil < 0.97; figShadow.material.opacity = 0.5 * (1 - veil);
+        cam.fov = lerp(first ? 30 : 38, first ? 38 : 34, k);
+        if (ln === 1) { cam.position.set(-1200 + lerp(3.2, 2.2, k), 300 + 1.5, lerp(15, 13.5, k)); look.set(-1200, 300 + 4.4, 0); }             // from behind his shoulder, looking up at it
+        else { cam.position.set(-1200 + lerp(-1.4, 0.6, k), 300 + lerp(1.0, 1.5, k), lerp(first ? 20 : 12.5, first ? 15 : 10.5, k)); look.set(-1200, 300 + lerp(4.2, 4.9, k), 0); }
+        fogN = 200; fogF = 2000; fogC = 0xfbe8b8;
+      }
       else if (line === 1) { const k = ease(lt / 11); cam.fov = 46; cam.position.set(400 + lerp(-24, -6, k), lerp(2.0, 1.7, k), lerp(20, 9, k)); look.set(400 + lerp(2, 8, k), 1.4, lerp(-2, -6, k)); sun.target.position.set(400, 0, 0); sun.position.set(340, 55, 80); }   // nobody home
-      else if (line === 2) { const k = ease(lt / 9); cam.fov = lerp(34, 26, k); cam.position.set(lerp(2.4, 0.6, k), GY + lerp(-0.4, 0.1, k), lerp(20, 15.5, k)); look.set(0, GY, 8); }                              // the seal
+      else if (line === 2) { const k = ease(lt / 9); cam.fov = lerp(40, 28, k); cam.position.set(lerp(-14, 0.6, k), lerp(4, GY + 0.1, k), lerp(52, 15.5, k)); look.set(0, lerp(9, GY, k), 8); }                    // up the colonnade to the seal
       else if (line === 3) {                                                                                                                                                                                  // five shards, named one by one
         const k = ease(lt / 12); cam.fov = 34; cam.position.set(800 + lerp(-2.2, 2.2, k), 40.2, lerp(11, 9.4, k)); look.set(800 + lerp(-0.8, 0.8, k), 40, 0); fogN = 30; fogF = 80; fogC = 0x08090a;
-        shards.forEach((m, i) => { const on = ease((lt - 1.2 - i * 1.55) / 0.8); m.material.emissiveIntensity = on * 2.2; m.userData.gl.material.opacity = on * 0.85; m.rotation.y = t * 0.9 + i; m.position.y = Math.sin(t * 1.1 + i * 1.3) * 0.22; });
+        shards.forEach((m, i) => { const on = ease((lt - 1.3 - i * 1.7) / 0.8); m.material.emissiveIntensity = on * 2.2; m.userData.gl.material.opacity = on * 0.85; m.rotation.y = t * 0.9 + i; m.position.y = Math.sin(t * 1.1 + i * 1.3) * 0.22; });
       }
       else if (line === 4) { const k = ease(lt / 8); cam.fov = 36; cam.position.set(lerp(-3.4, -1.6, k), TOP + lerp(3.6, 2.9, k), lerp(17.5, 16, k)); look.set(0, TOP + lerp(1.6, 2.2, k), 11); }                    // set them in the altar
-      else if (line === 5) { const k = ease(lt / 8); cam.fov = lerp(36, 44, k); cam.position.set(lerp(0.8, 0, k), GY + lerp(-0.6, -1.0, k), lerp(16.5, 22, k)); look.set(0, GY, 8); }                              // the seal breaks
+      else if (line === 5) { const k = ease(lt / 8); cam.fov = lerp(36, 50, k); cam.position.set(lerp(0.8, -6, k), lerp(GY - 0.6, 5, k), lerp(16.5, 48, k)); look.set(0, lerp(GY, GY + 6, k), 8); }                 // the seal breaks: pull back as the light goes up
       else {                                                                                                                                                                                                  // the lost world
         const k = ease(lt / 12); cam.fov = 44; cam.position.set(1200 + lerp(-6, 6, k), lerp(2.2, 3.4, k), lerp(46, 36, k)); look.set(1200 + lerp(-10, 4, k), lerp(12, 15, k), -50); fogN = 30; fogF = 260; fogC = 0xf0dfae;
         dino.position.x = -70 + lt * 3.4; dino.userData.legs.forEach((l, i) => { l.rotation.z = Math.sin(lt * 1.5 + (i % 2 ? 0 : Math.PI) + (i > 1 ? 1.2 : 0)) * 0.3; }); dino.position.y = Math.sin(lt * 3) * 0.12;

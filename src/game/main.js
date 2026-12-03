@@ -239,6 +239,8 @@ async function boot() {
   animals.onAttack = onAttack; dinos.onAttack = onAttack;
   function shove() {
     if (game.dead || game.cine || player.seated || player.mount || combat.pushCd > 0) return;
+    // at the temple door the same push goes into the stone
+    if (game.mode === 'story' && story.doorNear && story.doorNear()) { combat.pushCd = 1.6; if (weapons.shove) weapons.shove(); story.tryDoor(); return; }
     let best = null, bd = 1e9;
     // a shove is body contact: the animal has to be within arm's reach, in front of you
     for (const a of (dimension.dim ? dinos.list : animals.list.concat(wraiths.list))) { if (a.dead || a.dormant || !a.push || a.ridden) continue; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < bd && facing(a, 3.1 + (a.radius || (a.cfg && a.cfg.r) || 0), 0.3)) { bd = d; best = a; } }

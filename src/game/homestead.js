@@ -181,7 +181,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
     if (t.kind === 'station') { if (t.s.id === 'chop') { if (chopCd <= 0) { chopCd = 0.85; swing = 1; if (H.wood >= 40) say('You cannot carry more wood. Build with it at the house plot.'); else { shop.gain('wood', 1, true); if (audio.thunk) audio.thunk(0.9); say('Wood ' + H.wood, 900); } } } else game.openShop(t.s.id); }
     else if (t.kind === 'rope') { H.rope = 1; coil.visible = false; if (audio.pickup) audio.pickup(); say('You took the rope. Rope a cow or a horse with E and lead it back to the shed.', 4200); weapons.markDirty && weapons.markDirty(); }
     else if (t.kind === 'bed') { const h = game.health; if (h) h.hp = h.max; if (game.sleep) game.sleep(); say('You slept until morning. Rested.', 3200); }
-    else if (t.kind === 'door') { if (game.story && game.story.tryDoor) game.story.tryDoor(); }
+    else if (t.kind === 'door') return;                 // the door is pushed with Q (main.js shove)
     else if (t.kind === 'dismount') dismount();
     else if (t.kind === 'camp') { const c = t.c; H.camps[c.i] = 1; c.lid.rotation.z = -1.1; shop.add(40 + c.i * 10, 'strongbox'); shop.gain('wood', 4, true); shop.gain('food', 2, true); if (audio.pickup) audio.pickup(); say('An old strongbox: coins, firewood and two tins of food.', 3600); weapons.markDirty && weapons.markDirty(); }
     else if (t.kind === 'animal') {
@@ -220,7 +220,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
       // what E would do right now
       cur = null; let label = '';
       if (player.active && !game.dead && !player.seated && !game.cine) {
-        const sto = game.story; if (!m && game.mode === 'story' && sto && sto.doorNear && sto.doorNear()) { cur = { kind: 'door' }; label = 'Open the door'; }
+        const sto = game.story; if (!m && game.mode === 'story' && sto && sto.doorNear && sto.doorNear()) { cur = { kind: 'door', key: 'Q' }; label = 'Push the door'; }
         else if (m) { cur = { kind: 'dismount', quiet: Math.hypot(player.vel.x, player.vel.z) > 1.5 }; label = inPen(px, pz) ? 'Stable the horse' : 'Get down'; }
         else if (!far) {
           let bd = 1e9;
@@ -236,7 +236,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
         }
       }
       const pr = $('prompt');
-      if (pr) { if (cur && !cur.quiet && !player.underwater) { const h = '<b>E</b> ' + label; pr.classList.remove('hidden'); if (pr.dataset.hs !== h) { pr.dataset.hs = h; pr.dataset.h = ''; pr.innerHTML = h; } mine = true; } else if (mine) { mine = false; pr.dataset.hs = ''; pr.classList.add('hidden'); } }
+      if (pr) { if (cur && !cur.quiet && !player.underwater) { const h = '<b>' + (cur.key || 'E') + '</b> ' + label; pr.classList.remove('hidden'); if (pr.dataset.hs !== h) { pr.dataset.hs = h; pr.dataset.h = ''; pr.innerHTML = h; } mine = true; } else if (mine) { mine = false; pr.dataset.hs = ''; pr.classList.add('hidden'); } }
     },
   };
   return out;
