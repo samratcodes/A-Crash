@@ -214,7 +214,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           const K = player.keys, on = (c) => K && K.has(c), thr = (on('KeyW') || on('ArrowUp') ? 1 : 0) - (on('KeyS') || on('ArrowDown') ? 1 : 0), st = (on('KeyD') ? 1 : 0) - (on('KeyA') ? 1 : 0), top = on('ShiftLeft') || on('ShiftRight') ? 13.5 : 7.2;
           if (thr > 0) R.v = R.v < top ? Math.min(top, R.v + (R.v < 0 ? 12 : 5.5) * dt) : Math.max(top, R.v - 4 * dt); else if (thr < 0) R.v = Math.max(-2.4, R.v - (R.v > 0 ? 11 : 3) * dt); else R.v -= Math.sign(R.v) * Math.min(Math.abs(R.v), 2.4 * dt);
           const real = Math.hypot(player.vel.x, player.vel.z); if (real < Math.abs(R.v) - 2.5) R.v = Math.sign(R.v) * (real + 2.5);            // a wall or a cliff stops the horse, not just the rider
-          const pace = Math.min(1, Math.abs(R.v) / 13.5), rate = Math.abs(R.v) > 0.4 ? 2.3 - 1.15 * pace : 0.9; R.h += st * rate * dt * (R.v < -0.2 ? -1 : 1);
+          const pace = Math.min(1, Math.abs(R.v) / 13.5), rate = Math.abs(R.v) > 0.4 ? 1.75 - 0.85 * pace : 0.9; R.h += st * rate * dt * (R.v < -0.2 ? -1 : 1);
           player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: R.v };
           m.x = px; m.z = pz; m.circ.x = px; m.circ.z = pz; m.speed = real; m.h = R.h; m.hpT = 0.08; m.lean = -st * pace * 0.24;
           // the view comes round behind the horse unless you are looking about with the mouse

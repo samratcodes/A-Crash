@@ -218,7 +218,7 @@ export function makeStory(game, ctx) {
     const after = () => {
       templeBusy = false; st.templeSeen = true; if (sites.temple && sites.temple.door) sites.temple.door.set(true); giveJournal('temple'); audio.page(); save && save();
       if (!game.weapons.S.have.launcher) { game.weapons.give('launcher', true); game.weapons.give('ammoG', true); game.weapons.give('ammoG', true); }
-      sayNow('The door will not move until the altar holds all five shards. The first is at the cabin.', 5200, 'nar');
+      sayNow('The door stands open. The gateway inside stays sealed until the altar holds all five shards. The first is at the cabin.', 5600, 'nar');
       say('Several goals will show on the map. Press Y to choose which one the marker follows.', 4600, 'tip');
       advance(ST.SHARDS); save();
       setTimeout(() => { if (game.ui) game.ui.say('Wrapped in oilcloth behind the altar: a 40 mm grenade launcher and a box of shells. Now you can hit them from far away (slot ' + (game.weapons.slotOf ? game.weapons.slotOf('launcher') + 1 : 1) + ').', 5200, 'nar'); }, 7000);

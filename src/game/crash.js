@@ -213,7 +213,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       for (let i = 0; i < nd; i++) {
         const sd = rr(-10, 10), lat = rr(-5, 5), gy = groundH(pos.x + D.x * sd + N.x * lat, pos.z + D.z * sd + N.z * lat);
         const side = Math.sign(lat) || 1;
-        smoke.emit(pos.x + D.x * sd + N.x * lat, gy + 0.4, pos.z + D.z * sd + N.z * lat, N.x * side * rr(2, 9) - D.x * v * 0.12, rr(2, 8), N.z * side * rr(2, 9) - D.z * v * 0.12, { life: rr(2.4, 4.2), s0: 3, s1: 15, a: 0.5, drag: 0.7, grav: 1.2, c0: [0.27, 0.21, 0.14], c1: [0.33, 0.29, 0.24] });
+        smoke.emit(pos.x + D.x * sd + N.x * lat, gy + 0.4, pos.z + D.z * sd + N.z * lat, N.x * side * rr(2, 9) - D.x * v * 0.12, rr(2, 8), N.z * side * rr(2, 9) - D.z * v * 0.12, { life: rr(2.2, 3.8), s0: 2.6, s1: 13, a: 0.36, drag: 0.7, grav: 1.2, c0: [0.15, 0.115, 0.075], c1: [0.2, 0.17, 0.13] });
       }
       // the furrow it ploughs: turned earth laid down behind the belly as it goes
       if (S.scar) { const n = Math.min(S.scar.n, Math.max(0, Math.floor((s - S.STD) / S.scar.step))); S.scar.mesh.geometry.setDrawRange(0, n * 6); }
@@ -281,7 +281,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     if (S.exploded) { target.set(C.x, S.gC + 9 + 4 * Math.min(1, (t - S.T_EXP) / 2), C.z); }
     S.look.lerp(target, 1 - Math.exp(-dt * (S.cut ? (S.exploded ? 2.2 : 9) : 5.5)));
     const camPos = S.cut ? S.camB : S.camA;
-    if (S.cut && S.exploded) { const away = new V3(S.camB.x - C.x, 0, S.camB.z - C.z).normalize(); S.camB.addScaledVector(away, 2.4 * dt); }
+    if (S.cut && S.exploded) S.camB.y += 0.5 * dt;                // (it used to back away, and backed over a ridge that hid the fire)
     camPos.y = Math.max(camPos.y, groundH(camPos.x, camPos.z) + 1.5);
     const hand = S.shake, sx = (Math.random() - 0.5) * hand * 0.55, sy = (Math.random() - 0.5) * hand * 0.35;
     camera.position.set(camPos.x + sx, camPos.y + sy + (S.cut ? 0 : 0.03 * Math.sin(t * 1.7)), camPos.z + sx);
