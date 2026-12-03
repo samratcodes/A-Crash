@@ -60,7 +60,7 @@ const DBG = new Set((params.get('dbg') || '').split(','));
 const $ = (id) => document.getElementById(id);
 const isTouch = matchMedia('(pointer:coarse)').matches && 'ontouchstart' in window;
 const yieldUI = () => new Promise((r) => setTimeout(r, 0));
-const setProgress = (f, t) => { $('bar').style.width = (clamp(f, 0, 1) * 100).toFixed(0) + '%'; if (t) $('status').textContent = t; };
+const setProgress = (f, t) => { if (typeof window !== 'undefined') (window.__load = window.__load || []).push([Math.round(performance.now()), +f.toFixed(2), t || '']); $('bar').style.width = (clamp(f, 0, 1) * 100).toFixed(0) + '%'; if (t) $('status').textContent = t; };
 
 // The game ships on a single Low preset (smooth on integrated graphics, phones and tablets).
 const Q = { pr: 1, shadow: 1024, range: 45, vegDensity: 0.6, grassNear: 52000, grassMid: 0, flowers: 4500, treeDist: [30, 90, 520], terrainDist: 0.7 };

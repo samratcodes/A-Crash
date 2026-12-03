@@ -11,13 +11,18 @@ import { S, mix, sm, tube, blob, Builder, bodyTube, legTube, eyeAt } from '../an
 
 // ---- 1. SHAPE -----------------------------------------------------------------------------------------------------
 const build = () => {
-  const fur = S(104, 66, 38), snout = S(150, 110, 74);
+  const fur = S(126, 84, 50), snout = S(176, 138, 96);
   const color = (tag, x, y, z, nx, ny, nz, part) => {
     switch (tag) {
-      case 'eye': return S(30, 18, 10); case 'pupil': return [0.002, 0.002, 0.002]; case 'nose': return S(14, 12, 12); case 'claw': return S(120, 104, 84); case 'paw': return S(44, 28, 18);
+      case 'eye': return S(92, 58, 22); case 'pupil': return [0.002, 0.002, 0.002]; case 'nose': return S(14, 12, 12); case 'claw': return S(120, 104, 84); case 'paw': return S(44, 28, 18);
       default: {
         let c = fur; const hump = sm(1.25, 1.5, y) * (part === 0 ? 1 : 0.5); c = mix(c, S(150, 106, 66), hump * 0.55);
-        if (part === 5 && x > 1.5) c = mix(c, snout, 0.85);
+        if (part === 5) {                                   // the face: a pale muzzle, lighter brows over the eyes, dark ear tips
+          c = mix(c, snout, sm(1.4, 1.56, x) * 0.9);
+          c = mix(c, S(158, 116, 74), sm(0.09, 0.0, Math.hypot(x - 1.48, y - 1.3, Math.abs(z) - 0.17)) * 0.7);
+          if (y > 1.47 && x < 1.3) c = mix(c, S(48, 30, 20), 0.75);
+        }
+        c = mix(c, S(96, 62, 38), sm(1.0, 0.55, y) * (part === 0 ? 0.55 : 0));     // belly and flanks a shade darker than the back
         if (part >= 1 && part <= 4) c = mix(c, S(54, 34, 22), sm(0.5, 0.1, y));
         return c;
       }
@@ -30,8 +35,8 @@ const build = () => {
   B.add(blob([1.66, 1.0, 0], [0.18, 0.06, 0.08], -0.15, 10, 7), 'body', 5, HP, { len: 0.8, flow: -0.4 });   // chin
   B.add(blob([1.78, 1.07, 0], [0.045, 0.04, 0.06], -0.2, 8, 6), 'nose', 5, HP, { len: 0.8 });
   for (const s of [-1, 1]) {
-    eyeAt(B, [1.5, 1.25, s * 0.185], 0.022, s, 5, HP, 0.5);
-    B.add(blob([1.18, 1.46, s * 0.17], [0.035, 0.065, 0.065], 0, 10, 8), 'body', 5, HP, { len: 0.8, flow: Math.PI / 2 });
+    eyeAt(B, [1.5, 1.25, s * 0.185], 0.031, s, 5, HP, 0.5);
+    B.add(blob([1.17, 1.48, s * 0.19], [0.045, 0.085, 0.085], 0, 10, 8), 'body', 5, HP, { len: 0.8, flow: Math.PI / 2 });
   }
   const fore = [[0.55, 0.9, 0.24, 0.17], [0.55, 0.7, 0.19, 0.15], [0.6, 0.44, 0.145, 0.125], [0.62, 0.2, 0.125, 0.115], [0.63, 0.09, 0.125, 0.115]];
   const hind = [[-0.55, 0.9, 0.27, 0.19], [-0.44, 0.7, 0.21, 0.16], [-0.58, 0.44, 0.155, 0.135], [-0.6, 0.2, 0.125, 0.115], [-0.6, 0.09, 0.125, 0.115]];
@@ -49,7 +54,7 @@ const build = () => {
 // ---- 2. SKIN ------------------------------------------------------------------------------------------------------
 const coat = `
   float g1 = hairN(P+9.1, flowA, 4.0, 38.0), g2 = hairN(P, flowA, 7.0, 95.0);
-  diffuseColor.rgb *= 0.62 + 0.75*fbm3(P*5.0) * (0.6+0.4*g1);
+  diffuseColor.rgb *= 0.74 + 0.6*fbm3(P*5.0) * (0.6+0.4*g1);
   diffuseColor.rgb += vec3(0.05,0.03,0.015)*smoothstep(0.55,0.9,g2)*fHi*(0.5+0.5*h2);
   shade *= 0.9 + 0.2*g1;`;
 

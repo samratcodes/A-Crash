@@ -122,7 +122,7 @@ vec3 tAlb(float layer, vec2 p){
         pert = vec3(0.0, tX.y, tX.x) * bw.x + vec3(tY.x, 0.0, tY.y) * bw.y + vec3(tZ.x, tZ.y, 0.0) * bw.z;
       }
       vec3 soft = vec3(nSoft.x, 0.0, nSoft.y) * 0.9;
-      tN = normalize(Nw + (soft * (1.0 - rockW) + pert * 1.2 * rockW) * nf);
+      tN = normalize(Nw + (soft * (1.0 - rockW) + pert * 0.85 * rockW) * nf);
     }
     tRough = mix(0.96, 0.55, snowW) * mix(1.0, 0.55, uWet) * mix(1.0, 0.8, sandW * 0.0);
   }

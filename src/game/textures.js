@@ -122,7 +122,7 @@ const L0 = {
     return [r, g, b];
   }),
 };
-const NSTR = { grass: 2.6, forest: 3.4, rock: 6.0, sand: 2.2, snow: 1.2, dirt: 4.2 };
+const NSTR = { grass: 2.6, forest: 3.4, rock: 3.4, sand: 2.2, snow: 1.2, dirt: 4.2 };
 const LAYER_ORDER = ['grass', 'forest', 'rock', 'sand', 'snow', 'dirt'];
 
 // a picture from custom/land.js drawn into one 512 x 512 layer (tiled `repeat` times): { rgba, H, nrm|null }, or null = keep the procedural layer
