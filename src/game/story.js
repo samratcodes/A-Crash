@@ -637,7 +637,8 @@ export function makeStory(game, ctx) {
     if (heliSeated && dim === 1 && st.stage === ST.FLY && dn.portal) {
       const pt = dn.portal, h = heli(), d = Math.hypot(h.p.x - pt.x, h.p.z - pt.z);
       const k = sstep(140, 40, d); if (S.dinoGate) S.dinoGate.group.scale.setScalar(1 + 2.2 * k);
-      if (d < 14 && Math.abs(h.p.y - (pt.y + 3.3)) < 14) heliJump();
+      if (d < 22 && Math.abs(h.p.y - (pt.y + 3.3)) < 20) heliJump();
+      else if (d < 70 && h.p.y - pt.y < 45) { const k2 = (1 - d / 70) * 6 * Math.min(0.05, dt); h.p.x += (pt.x - h.p.x) / d * k2; h.p.z += (pt.z - h.p.z) / d * k2; }   // close in, the portal draws the craft in
       if (!st.vars.flyTip && h.alt > 3) { st.vars.flyTip = true; once('fly', () => say('The portal is back where you came in. Follow the green glow.', 3600, 'think')); }
     } else if (S.dinoGate && dim === 1 && S.dinoGate.group.scale.x > 1.01) S.dinoGate.group.scale.setScalar(Math.max(1, S.dinoGate.group.scale.x - dt * 1.5));
     // the escape portal grows in, then the island is left behind
