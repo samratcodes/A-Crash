@@ -198,7 +198,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
         const pv = e.prev || (e.prev = wp.clone()), px0 = pv.x, py0 = pv.y, pz0 = pv.z, wx = wp.x, wy = wp.y, wz = wp.z; pv.copy(wp);
         const rate = (e.burning ? 170 : 70) * (afterTD ? 1.6 : 1), nn = Math.floor(rate * dt + Math.random());
         for (let i = 0; i < nn; i++) { const f = Math.random(); wp.set(lerp(px0, wx, f), lerp(py0, wy, f), lerp(pz0, wz, f)); smoke.emit(wp.x + rr(-0.3, 0.3), wp.y + rr(-0.2, 0.3), wp.z + rr(-0.3, 0.3), rr(-0.8, 0.8) - D.x * v * 0.04, rr(0.5, 2.2), rr(-0.8, 0.8) - D.z * v * 0.04,
-          e.burning ? { ...POOF, s0: 3.2, s1: 16, life: rr(5, 8.5), a: 0.9 } : { life: 5, s0: 1.8, s1: 9.5, a: 0.55, drag: 0.2, grav: -1.2, c0: [0.5, 0.5, 0.52], c1: [0.62, 0.62, 0.64] }); }
+          e.burning ? { ...POOF, s0: 3.2, s1: 16, life: rr(5, 8.5), a: 0.9 } : { life: 5, s0: 1.8, s1: 9.5, a: 0.5, drag: 0.2, grav: -1.2, c0: [0.16, 0.16, 0.17], c1: [0.3, 0.3, 0.31] }); }
         wp.set(wx, wy, wz);
         if (e.burning) {
           const nf = Math.floor(150 * dt * (afterTD ? 1.8 : 1) + Math.random());
@@ -229,7 +229,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     if (S.tailOff) {
       const tl = plane.tail, o = S.tailOff; tl.position.addScaledVector(o.v, dt); o.v.y -= 9.8 * dt; tl.rotation.x += o.w.x * dt; tl.rotation.y += o.w.y * dt; tl.rotation.z += o.w.z * dt;
       const gy = groundH(tl.position.x, tl.position.z) + 1.4;
-      if (tl.position.y < gy) { tl.position.y = gy; o.v.y = Math.abs(o.v.y) * 0.25; o.v.x *= 0.9; o.v.z *= 0.9; o.w.multiplyScalar(0.8); if (Math.hypot(o.v.x, o.v.z) > 6) { for (let i = 0; i < 4; i++) smoke.emit(tl.position.x, gy, tl.position.z, rr(-3, 3), rr(1, 5), rr(-3, 3), { life: 2.6, s0: 2, s1: 9, a: 0.5, drag: 0.8, c0: [0.5, 0.42, 0.3] }); } }
+      if (tl.position.y < gy) { tl.position.y = gy; o.v.y = Math.abs(o.v.y) * 0.25; o.v.x *= 0.9; o.v.z *= 0.9; o.w.multiplyScalar(0.8); if (Math.hypot(o.v.x, o.v.z) > 6) { for (let i = 0; i < 4; i++) smoke.emit(tl.position.x, gy, tl.position.z, rr(-3, 3), rr(1, 5), rr(-3, 3), { life: 2.6, s0: 2, s1: 9, a: 0.5, drag: 0.8, c0: [0.24, 0.19, 0.13] }); } }
     }
     // ---- the small fire flash as the fuel lines go, then the big explosion once it has stopped
     if (!S.small && afterTD && uSl > 1.8) { S.small = true; burst(fire, 40, pos.x, y + 1, pos.z, 12, { life: 0.9, s0: 4, s1: 9, a: 0.3, drag: 1.6, c0: [1, 0.55, 0.14], c1: [0.7, 0.1, 0.02] }, 2); S.shake = Math.max(S.shake, 0.4); audio.explosion && audio.explosion(0.5, 0); }
@@ -239,7 +239,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       burst(fire, 160, ex, ey + 1, ez, 16, { life: 1.6, s0: 6, s1: 20, a: 0.34, drag: 1.1, c0: [1, 0.55, 0.14], c1: [0.7, 0.08, 0.0] }, 6);
       burst(fire, 70, ex, ey + 1, ez, 34, { life: 0.9, s0: 1.2, s1: 0.3, a: 0.8, drag: 0.5, grav: 8, c0: [1, 0.8, 0.4], c1: [1, 0.3, 0.05] }, 14);
       burst(smoke, 200, ex, ey + 2, ez, 12, { life: 8, s0: 8, s1: 38, a: 0.95, drag: 0.35, grav: -3.5, c0: [0.04, 0.04, 0.045], c1: [0.24, 0.24, 0.25] }, 9);
-      for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, sp = rr(24, 48); smoke.emit(ex + Math.cos(a) * 3, ey, ez + Math.sin(a) * 3, Math.cos(a) * sp, rr(0, 3), Math.sin(a) * sp, { life: rr(2, 3.6), s0: 5, s1: 24, a: 0.6, drag: 2.0, grav: 0, c0: [0.5, 0.42, 0.3], c1: [0.46, 0.41, 0.34] }); }
+      for (let i = 0; i < 90; i++) { const a = Math.random() * Math.PI * 2, sp = rr(24, 48); smoke.emit(ex + Math.cos(a) * 3, ey, ez + Math.sin(a) * 3, Math.cos(a) * sp, rr(0, 3), Math.sin(a) * sp, { life: rr(2, 3.6), s0: 5, s1: 24, a: 0.6, drag: 2.0, grav: 0, c0: [0.24, 0.19, 0.13], c1: [0.3, 0.26, 0.2] }); }
       spawnDebris(36, ex, ey, ez, 0, 0, 32, 30);
       audio.explosion && audio.explosion(1.5, 0); audio.thud && audio.thud(1.4); S.nextRoar = 1e9;
       if (S.wreck) { S.wreck.userData.hide = false; S.wreck.visible = true; }
