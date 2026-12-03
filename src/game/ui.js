@@ -410,7 +410,7 @@ export class UI {
     for (let i = 0; i < 8; i++) { const q = (i + 0.5) * n / 8, L = String.fromCharCode(65 + i); c.strokeText(L, q, 18); c.fillText(L, q, 18); c.strokeText(String(i + 1), 16, q); c.fillText(String(i + 1), 16, q); }
     // scale bar
     { const bw = 200 * k, bx = 34, by = n - 38; c.fillStyle = 'rgba(0,0,0,.55)'; c.fillRect(bx - 10, by - 24, bw + 20, 46); c.strokeStyle = '#fff'; c.lineWidth = 3; c.beginPath(); c.moveTo(bx, by - 6); c.lineTo(bx, by + 6); c.moveTo(bx, by); c.lineTo(bx + bw, by); c.moveTo(bx + bw, by - 6); c.lineTo(bx + bw, by + 6); c.stroke(); c.fillStyle = '#fff'; c.font = '600 20px system-ui'; c.textAlign = 'center'; c.fillText('200 m', bx + bw / 2, by - 13); }
-    world.lakes.forEach((l, i) => { if ((l.dino ? 1 : 0) !== this.dim || l.dino) return; const x = HX(l.x), y = HZ(l.z); c.font = 'italic 600 21px Georgia'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#0a2a3acc'; c.strokeText(LAKE_NAMES[i % 3], x, y); c.fillStyle = '#d7f0ff'; c.fillText(LAKE_NAMES[i % 3], x, y); });
+    world.lakes.forEach((l, i) => { if ((l.dino ? 1 : 0) !== this.dim || l.dino) return; const x = HX(l.x), y = HZ(l.z); c.font = 'italic 600 21px Georgia'; c.textAlign = 'center'; c.lineWidth = 4; c.strokeStyle = '#0a2a3acc'; c.strokeText(LAKE_NAMES[i % 3], x, y + 46); c.fillStyle = '#d7f0ff'; c.fillText(LAKE_NAMES[i % 3], x, y + 46); });
     // markers: badges first (low priority underneath), then non-overlapping labels in priority order
     const items = this.markers(true).filter((m) => m.k !== 'campfire').map((m) => ({ m, x: HX(m.p.x), y: HZ(m.p.z), pri: m.tracked ? 0 : m.quest ? 1 : m.site ? 2 : m.unk ? 5 : m.veh ? 6 : 3 }));
     this._hits = items.filter((q) => q.m.quest).map((q) => ({ x: q.x, y: q.y, key: q.m.key }));

@@ -681,17 +681,19 @@ function buildRoads(hm, legs, avoid) {
     for (let i = 1; i < pts.length; i++) { let [px, pz] = sm[sm.length - 1]; const [qx, qz] = pts[i]; let d = Math.hypot(qx - px, qz - pz); while (d >= 2) { px += (qx - px) / d * 2; pz += (qz - pz) / d * 2; sm.push([px, pz]); d = Math.hypot(qx - px, qz - pz); } }
     let hs = sm.map(([x, z]) => sampleH(x, z));
     const pin = sm.map(([x, z], i) => i === 0 || i === sm.length - 1 || plateau(x, z));   // the track meets each site at the site's own level
+    // where this leg joins or shares a track that is already cut, it takes that track's level: no step at a junction
+    for (let i = 0; i < sm.length; i++) { const id = Math.round((sm[i][1] + HALF) / CELL) * W + Math.round((sm[i][0] + HALF) / CELL); if (rw[id] > 0.55) { hs[i] = rh[id]; pin[i] = true; } }
     for (let it = 0; it < 6; it++) { const o = hs.slice(); for (let i = 0; i < hs.length; i++) { let t = 0, n = 0; for (let d = -12; d <= 12; d++) { const q = i + d; if (q >= 0 && q < hs.length) { t += o[q]; n++; } } if (!pin[i]) hs[i] = t / n; } }
     for (let i = 0; i < sm.length; i++) {
       const [x, z] = sm[i], flat = plateau(x, z), ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL);
       const kf = avoid ? smoothstep(58, 92, Math.hypot(x - avoid.x, z - avoid.z)) : 1; if (kf <= 0) continue;      // the track gives out before the crash site: nothing is cut or worn through the wreck
-      for (let dj = -7; dj <= 7; dj++) for (let di = -7; di <= 7; di++) {
+      for (let dj = -9; dj <= 9; dj++) for (let di = -9; di <= 9; di++) {
         const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= W || jj >= W) continue;
-        const d = Math.hypot(ii * CELL - HALF - x, jj * CELL - HALF - z), w = (1 - smoothstep(5.6, 13, d)) * kf, id = jj * W + ii;      // a level bench wider than the paving, so no bank leans over the road
+        const d = Math.hypot(ii * CELL - HALF - x, jj * CELL - HALF - z), w = (1 - smoothstep(5.6, 17, d)) * kf, id = jj * W + ii;      // a level bench wider than the paving, so no bank leans over the road
         if (w > rw[id]) { rw[id] = w; rh[id] = flat ? hm[id] : hs[i]; }
       }
     }
-    world.roads.push(sm.filter((_, i) => i % 3 === 0 || i === sm.length - 1));
+    world.roads.push(sm.filter((q, i) => (i % 3 === 0 || i === sm.length - 1) && !(avoid && Math.hypot(q[0] - avoid.x, q[1] - avoid.z) < 62)));
   }
   world.roadMask = new Uint8Array(W * W);
   for (let k = 0; k < W * W; k++) if (rw[k] > 0) { if (hm[k] > 0.8) hm[k] += (rh[k] - hm[k]) * rw[k]; world.roadMask[k] = rw[k] * 255; }

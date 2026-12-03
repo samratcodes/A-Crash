@@ -27,7 +27,7 @@ function asphaltTex() {
 
 export function makeRoads(scene, world, groundH, keepOut = []) {
   let LIFT = 0.07, runs = 0; const HW = 3.3, SHO = 0.76, ACROSS = [-1 - 30 / 130, -1, -0.5, 0, 0.5, 1, 1 + 30 / 130], TILE = 24;      // HW: half the carriageway; the shoulders add 0.76 m a side
-  const mat = new THREE.MeshStandardMaterial({ map: asphaltTex(), roughness: 0.94, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, transparent: true, depthWrite: false });
+  const mat = new THREE.MeshStandardMaterial({ map: asphaltTex(), roughness: 0.94, metalness: 0, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, transparent: true, depthWrite: false, vertexColors: true });
   const group = new THREE.Group(); scene.add(group); const chunks = [];
   const seen = new Map(), key = (x, z) => Math.round(x / 4) + ',' + Math.round(z / 4);
   const taken = (x, z) => { const i = Math.round(x / 4), j = Math.round(z / 4); for (let a = -1; a <= 1; a++) for (let b = -1; b <= 1; b++) { const l = seen.get((i + a) + ',' + (j + b)); if (l) for (const q of l) if (Math.hypot(q[0] - x, q[1] - z) < 3.4) return true; } return false; };
@@ -59,30 +59,32 @@ export function makeRoads(scene, world, groundH, keepOut = []) {
       return grade > 0.19 || turn > 0.21 || Math.max(gl, gr) > q.h + 0.9 || Math.min(gl, gr) < q.h - 2.2 || q.h < 0.8;
     });
     const mark = bad.slice(); for (let i = 0; i < bad.length; i++) if (bad[i]) for (let d = -3; d <= 3; d++) if (i + d >= 0 && i + d < bad.length) mark[i + d] = true;
-    const spans = []; for (let i = 0; i < mark.length;) { if (mark[i]) { i++; continue; } let j = i; while (j < mark.length && !mark[j]) j++; if (j - i >= 14) spans.push([i, j]); i = j; }
+    const spans = []; for (let i = 0; i < mark.length;) { if (mark[i]) { i++; continue; } let j = i; while (j < mark.length && !mark[j]) j++; if (j - i >= 20) spans.push([i, j]); i = j; }
     for (const [s0, s1] of spans) for (let c0 = s0; c0 < s1 - 1; c0 += 12) {
       const seg = sec.slice(c0, Math.min(s1, c0 + 13)); if (seg.length < 2) break;
-      const pos = [], uv = [], idx = []; let cx = 0, cz = 0;
+      const pos = [], uv = [], idx = [], colr = []; let cx = 0, cz = 0;
       seg.forEach((q, i) => {
         for (const t of ACROSS) {
           const w = t < 0 ? q.wR : q.wL, vx = q.x + q.nx * w * t, vz = q.z + q.nz * w * t, g = groundH(vx, vz);
           const y = Math.abs(t) > 1.01 ? Math.min(Math.max(g, q.h - 0.3), q.h + 0.35) - 0.02 : Math.abs(t) > 0.75 ? Math.min(Math.max(g, q.h - 0.1), q.h + 0.18) : Math.max(q.h, Math.min(g, q.h + 0.12));
+          const al = Math.min(1, (c0 + i - s0) / 3, (s1 - 1 - (c0 + i)) / 3); colr.push(1, 1, 1, Math.max(0, al));      // the paving thins out over its last few metres
           pos.push(vx, y + LIFT, vz); uv.push((t / (1 + 30 / 130)) * 0.5 + 0.5, (c0 + i) * 3 / TILE);
         }
         cx += q.x; cz += q.z;
       });
       const n = ACROSS.length;
       for (let i = 0; i < seg.length - 1; i++) for (let j = 0; j < n - 1; j++) { const a = i * n + j, b = a + 1, c = a + n, d = c + 1; idx.push(a, b, c, b, d, c); }
-      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setIndex(idx); geo.computeVertexNormals();
+      const geo = new THREE.BufferGeometry(); geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); geo.setAttribute('color', new THREE.Float32BufferAttribute(colr, 4)); geo.setIndex(idx); geo.computeVertexNormals();
       const m = new THREE.Mesh(geo, mat); m.receiveShadow = true; m.matrixAutoUpdate = false; group.add(m); chunks.push({ m, x: cx / seg.length, z: cz / seg.length });
     }
   };
+  const ends = []; for (const road of world.roads || []) if (road.length) ends.push(road[0], road[road.length - 1]);
   for (const road of world.roads || []) {
     let run = [];
     for (let i = 0; i < road.length; i++) {
       const [x, z] = road[i], h = groundH(x, z), E0 = road[0], E1 = road[road.length - 1];
       const nearWreck = keepOut.some((k) => k && Math.hypot(x - k.x, z - k.z) < (k.r || 60));      // no paving through the crash site
-      const dup = nearWreck || taken(x, z) || h < 0.6 || Math.hypot(x - E0[0], z - E0[1]) < 15 || Math.hypot(x - E1[0], z - E1[1]) < 15;   // each place keeps a dirt forecourt
+      const dup = nearWreck || taken(x, z) || h < 0.6 || ends.some((e) => Math.hypot(x - e[0], z - e[1]) < 16);   // each place keeps a dirt forecourt
       if (!dup) { if (!run.length && i > 0) run.push(road[i - 1]); run.push(road[i]); }
       else if (run.length) { run.push(road[i]); emit(run); run = []; }
     }
