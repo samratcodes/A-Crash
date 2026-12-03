@@ -93,7 +93,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       }
       if (pick) camB.copy(pick); }
     { const want = [[-700, 150], [-450, 70], [-250, 25], [-140, 8]]; let best = -1, pick = null;
-      search2: for (const h of [4.5, 9, 16, 26, 40]) for (const sd of [sideA, -sideA]) for (const dd of [170, 120, 230]) { const c = P(-400).addScaledVector(N, dd * sd), g = groundH(c.x, c.z); c.y = Math.max(g, 0) + h; const n = sees(c, want); if (n > best) { best = n; pick = c; if (n === want.length) break search2; } }
+      search2: for (const h of [9, 16, 4.5, 26, 40]) for (const sd of [sideA, -sideA]) for (const dd of [170, 120, 230]) { const c = P(-400).addScaledVector(N, dd * sd), g = groundH(c.x, c.z); c.y = Math.max(g, 0) + h; const n = sees(c, want); if (n > best) { best = n; pick = c; if (n === want.length) break search2; } }
       if (pick) camA.copy(pick); }
     const plane = buildPlane(); scene.add(plane.root);
     const smoke = new Cloud(scene, 1500, false), fire = new Cloud(scene, 900, true);

@@ -613,6 +613,13 @@ function temple() {
   for (let i = 0; i < 8; i++) { const a = i / 8 * 6.283; V.add(box(0.5, 0.3, 0.4, stoneD, Math.cos(a) * 1.1, 0.15, Math.sin(a) * 1.1)); } V.add(box(1.4, 0.12, 0.2, dark, 0, 0.1, 0)); V.add(box(0.2, 0.12, 1.2, dark, 0.1, 0.12, 0));
   { const cart = new THREE.Group(); cart.add(box(2.4, 0.16, 1.3, wood, 0, 0.7, 0)); cart.add(box(2.4, 0.5, 0.1, wood, 0, 1.0, 0.6)); const wh = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.07, 6, 16), wood); wh.position.set(0.6, 0.55, -0.72); cart.add(wh); cart.rotation.z = 0.38; cart.position.set(5, 0.2, 3); V.add(cart); }
   for (let i = 0; i < 10; i++) V.add(box(0.4 + R(), 0.3 + R() * 0.4, 0.4 + R(), moss, (R() - 0.5) * 40, 0.2, (R() - 0.5) * 40));
+  // what the years left: a dry well, fallen columns, broken jars, grass grown through the doorways, crows on the walls
+  { const well = new THREE.Group(); const rim = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, 0.9, 14, 1, true), stone); rim.position.y = 0.45; well.add(rim); for (const sx of [-1, 1]) well.add(box(0.14, 2.2, 0.14, wood, sx * 1.0, 1.1, 0)); const bm = box(2.4, 0.14, 0.14, wood, 0, 2.2, 0); bm.rotation.z = 0.12; well.add(bm); well.position.set(-4, 0, 5); V.add(well); }
+  for (let i = 0; i < 4; i++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.5, 4 + R() * 3, 10), stone); c.rotation.set(0, R() * 3, Math.PI / 2 - 0.08); c.position.set(-10 + i * 6 + R() * 3, 0.45, -3 + R() * 10); V.add(c); }
+  for (let i = 0; i < 9; i++) { const j = new THREE.Mesh(new THREE.SphereGeometry(0.3 + R() * 0.2, 10, 8, 0, 6.283, 0.6, 2.2), M(0x9a5a34, 0.9, 0, { side: THREE.DoubleSide })); j.position.set((R() - 0.5) * 26, 0.25, (R() - 0.5) * 22); j.rotation.set(R() * 1.5, R() * 3, R() * 1.5); V.add(j); }
+  { const tg = [], tm = M(0x74813f, 1); for (let i = 0; i < 700; i++) { const g = new THREE.ConeGeometry(0.035, 0.3 + R() * 0.45, 3); g.translate((R() - 0.5) * 60, 0.2, (R() - 0.5) * 50); tg.push(g); } V.add(new THREE.Mesh(mergeGeo(tg), tm)); }
+  const crows = []; for (let i = 0; i < 4; i++) { const c = new THREE.Group(); c.add(box(0.34, 0.16, 0.14, dark, 0, 0.1, 0)); c.add(box(0.12, 0.12, 0.1, dark, 0.2, 0.22, 0)); const a = i / 7 * 6.283 + 0.3 + i * 1.8, r = 13 + ((i * 2) % 3) * 5; c.position.set(Math.cos(a) * r, 2.6 + (i % 2) * 0.6, Math.sin(a) * r); V.add(c); crows.push(c); }
+  const vSun = sprite(glow, 0xffe2b0, 90, 400 + 60, 16, -170, 0.95); scene.add(vSun);
   shade(V); for (let i = 0; i < 26; i++) { const a = R() * 6.283, r = 30 + R() * 90; tree(400 + Math.cos(a) * r, Math.sin(a) * r, 9 + R() * 8); }
   const dust = []; for (let i = 0; i < 10; i++) { const sp = sprite(puff, 0xd8c6b4, 7 + R() * 6, 400 + (R() - 0.5) * 50, 0.8 + R() * 2, (R() - 0.5) * 40, 0.12, false); scene.add(sp); dust.push(sp); }
   // ---- C: the five shards (x = 800), shown against the dark
@@ -637,7 +644,8 @@ function temple() {
   const fires = []; for (const sx of [-1, 1]) { const f = sprite(glow, 0xff9a3a, 3.2, sx * 5.4, TOP + 3.5, 11, 0.95); T.add(f); fires.push(f); const fl = new THREE.PointLight(0xff9a48, 30, 22, 1.8); fl.position.set(sx * 5.4, TOP + 3.6, 11.3); T.add(fl); fires.push(fl); }
   const sunDisc = sprite(glow, 0xfff0c8, 150, 0, 34, -160, 1); scene.add(sunDisc);
   const shafts = []; for (let i = 0; i < 9; i++) { const sh = new THREE.Mesh(new THREE.PlaneGeometry(3 + R() * 5, 150), new THREE.MeshBasicMaterial({ color: 0xffe9b8, transparent: true, opacity: 0.07, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); sh.position.set(0, 34, -60); sh.rotation.z = (i - 4) * 0.2; sh.userData.r = sh.rotation.z; scene.add(sh); shafts.push(sh); }
-  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + 0.2, r = 620 + R() * 240, h = 150 + R() * 210; if (Math.abs(a - 4.25) < 0.35) continue; const mt = new THREE.Mesh(new THREE.ConeGeometry(h * 1.15, h, 7), M(i % 2 ? 0x5a5266 : 0x6b6072, 1)); mt.position.set(Math.cos(a) * r, h / 2 - 6, Math.sin(a) * r); mt.rotation.y = R() * 3; scene.add(mt); }
+  const Mts = new THREE.Group(); scene.add(Mts);
+  for (let i = 0; i < 16; i++) { const a = i / 16 * 6.283 + 0.2, r = 620 + R() * 240, h = 150 + R() * 210; if (Math.abs(a - 4.25) < 0.35) continue; const mt = new THREE.Mesh(new THREE.ConeGeometry(h * 1.15, h, 7), M(i % 2 ? 0x5a5266 : 0x6b6072, 1)); mt.position.set(Math.cos(a) * r, h / 2 - 6, Math.sin(a) * r); mt.rotation.y = R() * 3; Mts.add(mt); }
   const tMist = []; for (let i = 0; i < 16; i++) { const sp = sprite(puff, 0xf2e3d2, 26 + R() * 26, (R() - 0.5) * 120, 1 + R() * 4, 6 + (R() - 0.5) * 70, 0.16, false); scene.add(sp); tMist.push(sp); }
   const flock = []; for (let i = 0; i < 9; i++) { const b = new THREE.Group(); for (const sgn of [-1, 1]) b.add(box(0.9, 0.03, 0.3, dark, sgn * 0.45, 0, 0)); b.position.set(-40 + i * 4 + R() * 3, 26 + R() * 8, -10 - R() * 20); scene.add(b); flock.push(b); }
   // shock ring and sky beam for the moment the seal breaks
@@ -680,7 +688,8 @@ function temple() {
       shafts.forEach((sh, i) => { sh.rotation.z = sh.userData.r + Math.sin(t * 0.15 + i) * 0.04; sh.material.opacity = 0.05 + 0.03 * Math.sin(t * 0.4 + i * 1.7); });
       flock.forEach((b, i) => { b.position.x += 0.05; if (b.position.x > 60) b.position.x = -60; b.children.forEach((w, j) => { w.rotation.z = (j ? -1 : 1) * Math.sin(t * 6 + i) * 0.6; }); });
       E.visible = inLight; T.visible = !inLight; sunDisc.visible = !inLight && line !== 3 && line !== 6; for (const sh of shafts) sh.visible = sunDisc.visible; for (const m of tMist) m.visible = !inLight && line !== 3 && line !== 6 && line !== 1;
-      backGlow.visible = line >= 6; Dz.visible = line >= 6; V.visible = line === 1; C.visible = line === 3;
+      backGlow.visible = line >= 6; Dz.visible = line >= 6; V.visible = line === 1; C.visible = line === 3; Mts.visible = !inLight && line !== 1 && line !== 6; vSun.visible = line === 1;
+      crows.forEach((c, i) => { c.rotation.y = Math.sin(t * 0.7 + i * 2) * 0.6; c.position.y += Math.sin(t * 6 + i) * 0.0008; });
       let fogN = 60, fogF = 900, fogC = SKY.fog; sun.target.position.set(0, 0, 0); sun.position.set(-60, 55, 80);
       const opened = line >= 5 ? ease((line > 5 ? 9 : lt - 0.6) / 2.6) : 0;
       slab.visible = opened < 1; slab.scale.set(1 - opened * 0.999, 1, 1 - opened * 0.999); sig.visible = sigGlow.visible = lock.visible = opened < 0.15;
@@ -703,7 +712,7 @@ function temple() {
         else { cam.position.set(-1200 + lerp(-1.4, 0.6, k), 300 + lerp(1.0, 1.5, k), lerp(first ? 20 : 12.5, first ? 15 : 10.5, k)); look.set(-1200, 300 + lerp(4.2, 4.9, k), 0); }
         fogN = 200; fogF = 2000; fogC = 0xfbe8b8;
       }
-      else if (line === 1) { const k = ease(lt / 11); cam.fov = 46; cam.position.set(400 + lerp(-24, -6, k), lerp(2.0, 1.7, k), lerp(20, 9, k)); look.set(400 + lerp(2, 8, k), 1.4, lerp(-2, -6, k)); sun.target.position.set(400, 0, 0); sun.position.set(340, 55, 80); }   // nobody home
+      else if (line === 1) { const k = ease(lt / 11); cam.fov = 46; cam.position.set(400 + lerp(-22, -8, k), lerp(2.3, 1.7, k), lerp(22, 12, k)); look.set(400 + lerp(4, 10, k), 1.8, lerp(-6, -10, k)); fogN = 25; fogF = 260; fogC = 0xe3bfa6; sun.target.position.set(400, 0, 0); sun.position.set(340, 55, 80); }   // nobody home
       else if (line === 2) { const k = ease(lt / 9); cam.fov = lerp(40, 28, k); cam.position.set(lerp(-14, 0.6, k), lerp(4, GY + 0.1, k), lerp(52, 15.5, k)); look.set(0, lerp(9, GY, k), 8); }                    // up the colonnade to the seal
       else if (line === 3) {                                                                                                                                                                                  // five shards, named one by one
         const k = ease(lt / 12); cam.fov = 34; cam.position.set(800 + lerp(-2.2, 2.2, k), 40.2, lerp(11, 9.4, k)); look.set(800 + lerp(-0.8, 0.8, k), 40, 0); fogN = 30; fogF = 80; fogC = 0x08090a;
