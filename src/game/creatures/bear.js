@@ -82,7 +82,8 @@ export default {
   // Every option (facing, size, animation names ...) is explained in  src/game/creatures/README.md ; preview a file at  /lab
   model: {
     file: 'bear.glb',
-    size: 4,
+    size: 3.4,
+    brightness: 1.5, fill: 4.5,        // the Kodiak's coat texture is very dark: lift it, and let the sky light its shaded side
     anim: { attack: 'Roar', alert: 'Roar' },
   },
 };

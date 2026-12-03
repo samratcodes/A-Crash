@@ -156,9 +156,14 @@ function furLook(m, cfg) {
   if (m.color && cfg.brightness && cfg.brightness !== 1) m.color.multiplyScalar(cfg.brightness);
   if ('metalness' in m) m.metalness = 0; if ('roughness' in m) m.roughness = Math.max(m.roughness, 0.82);
   if (m.map) { m.map.anisotropy = 8; m.map.needsUpdate = true; }
-  const k = cfg.fur; if (!(k > 0) || !m.isMeshStandardMaterial) return;
-  m.onBeforeCompile = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float fz = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 2.4); outgoingLight += outgoingLight * fz * ${k.toFixed(3)}; }\n#include <opaque_fragment>`); };
-  m.customProgramCacheKey = () => 'fur' + k.toFixed(3); m.needsUpdate = true;
+  // sky light on the coat: dark fur textures went solid black on the side away from the sun, so the scene's ambient light counts for
+  // more on animals (cfg.fill, default 2.6). It scales with the sky, so nothing glows at night.
+  const k = cfg.fur > 0 ? cfg.fur : 0, fill = cfg.fill > 0 ? cfg.fill : 2.6; if (!m.isMeshStandardMaterial) return;
+  m.onBeforeCompile = (sh) => {
+    sh.fragmentShader = sh.fragmentShader.replace('#include <lights_fragment_end>', `#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= ${fill.toFixed(2)};`);
+    if (k > 0) sh.fragmentShader = sh.fragmentShader.replace('#include <opaque_fragment>', `{ float fz = pow(1.0 - saturate(dot(normalize(normal), normalize(vViewPosition))), 2.4); outgoingLight += outgoingLight * fz * ${k.toFixed(3)}; }\n#include <opaque_fragment>`);
+  };
+  m.customProgramCacheKey = () => 'fur' + k.toFixed(3) + '_' + fill.toFixed(2); m.needsUpdate = true;
 }
 
 // which part of the animal a bone belongs to (by its name), and how thick that part is as a share of the animal's height
