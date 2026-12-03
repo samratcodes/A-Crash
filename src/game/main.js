@@ -270,6 +270,7 @@ async function boot() {
   weapons.onShot = () => { if (dimension.dim) dinos.gunshot(player.pos.x, player.pos.z); };
   const pickups = makePickups(scene, { weapons, audio, toast: (m, ms) => ui.toast(m, ms), structures, sites, ruins }); game.pickups = pickups;
   const shop = makeShop(game, { weapons, ui, audio, $ }); game.shop = shop;
+  game.mainIsland = MAIN;
   const homestead = makeHomestead(scene, { world, groundH, player, animals, weapons, shop, ui, audio, structures, game, $ }); game.homestead = homestead;
   game.sleep = () => { sky.setHours(7); };
   const LOOT = { wolf: [1, 1], tiger: [2, 1], bear: [3, 1], elephant: [4, 1], cow: [3, 1], horse: [2, 1], raptor: [2, 1], trike: [4, 1], steg: [4, 1], trex: [6, 2] };

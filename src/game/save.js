@@ -36,7 +36,7 @@ export function makeSaver(game, { weapons, pickups, sky, player, health, ui, dim
     if (!seat) lastFoot = foot;
     const items = pickups.items.filter((i) => !i.dropped);
     return {
-      v: 1, t: Date.now(), mode: out.mode,
+      v: 1, wv: 2, t: Date.now(), mode: out.mode,
       pos: { x: foot.x, y: foot.y, z: foot.z }, yaw: player.yaw, dim: dimension.dim || 0, hp: health.hp,
       hours: sky.hours, weather: sky.weatherTarget, paused: !!sky.paused,
       w: weapons.snapshot(),
@@ -59,7 +59,9 @@ export function makeSaver(game, { weapons, pickups, sky, player, health, ui, dim
       if (typeof d.hours === 'number') sky.setHours(d.hours);
       if (typeof d.weather === 'number') { sky.setWeather(d.weather); sky.wxT = 80; }
       if (d.paused) sky.paused = true;
-      if (d.pos) game.tele(d.pos.x, d.pos.z, d.dim || 0, 0), player.yaw = d.yaw || 0, player.pitch = 0;
+      // saves from before the island grew hold a position on the old coastline: wake at the camp instead of in the sea
+      const old = d.wv !== 2 && !(d.dim || 0), sp = game.world && game.world.pois.spawn;
+      if (d.pos) { if (old && sp) game.tele(sp.x, sp.z, 0, 0); else game.tele(d.pos.x, d.pos.z, d.dim || 0, 0); player.yaw = d.yaw || 0; player.pitch = 0; }
       health.inv = 2;
       return true;
     } catch (e) { console.warn('save apply', e); return false; }

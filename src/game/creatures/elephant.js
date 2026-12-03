@@ -77,7 +77,7 @@ export default {
   spawn(S) {
     const P = S.poi;
     S.wild('elephant', 3, P.temple.x, P.temple.z, 150, 330, true);
-    S.wild('elephant', 2, S.anywhere[0], S.anywhere[1], 120, 400, true);
+    S.wild('elephant', 3, S.anywhere[0], S.anywhere[1], 150, 480, true);
     S.wild('elephant', 2, P.cave.x, P.cave.z, 180, 380, true);
   },
 

@@ -127,6 +127,22 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
   { const ix = []; for (let r = 0; r < 2; r++) for (let i = 0; i < RN - 1; i++) { const a = r * RN * 2 + i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } ropeGeo.setIndex(ix); }
   const ropeLine = new THREE.Mesh(ropeGeo, new THREE.MeshBasicMaterial({ color: 0x8f7748, side: THREE.DoubleSide })); ropeLine.frustumCulled = false; ropeLine.visible = false; scene.add(ropeLine);
 
+  // ---- abandoned camps out in the wild country: a tent, a cold fire, a flag you can see from far off, and a strongbox worth opening
+  const camps = []; if (!H.camps) H.camps = [];
+  {
+    const C0 = game.mainIsland || { x: hs.x, z: hs.z, R: 300 }, far = (x, z) => { for (const k in world.pois) { const q = world.pois[k]; if (Math.hypot(q.x - x, q.z - z) < 90) return false; } for (const c of camps) if (Math.hypot(c.x - x, c.z - z) < 150) return false; return Math.hypot(hs.x - x, hs.z - z) > 150; };
+    for (let k = 0; k < 400 && camps.length < 5; k++) {
+      const an = k * 2.399963, r = C0.R * (0.3 + 0.6 * ((k * 0.618) % 1)), x = C0.x + Math.cos(an) * r, z = C0.z + Math.sin(an) * r, h = groundH(x, z);
+      if (h < 5 || h > 70 || !far(x, z)) continue; let rough = 0; for (let q = 0; q < 6; q++) rough = Math.max(rough, Math.abs(groundH(x + Math.cos(q) * 5, z + Math.sin(q) * 5) - h)); if (rough > 1.9) continue;
+      const g = new THREE.Group(); g.position.set(x, h, z); g.rotation.y = an; root.add(g);
+      for (const s of [-1, 1]) { const t = bx(g, 2.6, 0.04, 1.9, canvas, 0, 0.78, s * 0.62); t.rotation.x = s * 0.92; } cy(g, 0.03, 0.03, 2.7, woodD, 0, 1.2, 0, 0, 1.5708); for (const e of [-1.3, 1.3]) cy(g, 0.03, 0.04, 1.3, woodD, e, 0.62, 0);
+      for (let i = 0; i < 7; i++) { const a = i / 7 * 6.283; bx(g, 0.24, 0.16, 0.18, stone, 2.6 + Math.cos(a) * 0.5, 0.08, Math.sin(a) * 0.5, -a); } cy(g, 0.05, 0.06, 0.7, black, 2.6, 0.08, 0, 1.5708, 0.6, 6);
+      cy(g, 0.04, 0.05, 6.5, woodD, -2.2, 3.25, 1.2); bx(g, 0.9, 0.55, 0.02, red, -1.74, 6.1, 1.2);
+      const box = bx(g, 0.8, 0.5, 0.55, steelD, 0.9, 0.25, -1.9, 0.3), lid = bx(g, 0.84, 0.08, 0.59, steel, 0.9, 0.54, -1.9, 0.3); void box;
+      const i = camps.length;
+      camps.push({ x, z, g, lid, i }); if (H.camps[i]) lid.rotation.z = -1.1;
+    }
+  }
   const PAY = { cow: 30, horse: 45 };
   let cur = null, lead = null, chopCd = 0, swing = 0, mine = false;
   const say = (m, ms = 2400) => ui.toast(m, ms);
@@ -147,7 +163,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
 
   // after a load: the house stands as far as it was built, and the animals that were brought in are back in the shed
   const sync = () => {
-    showHouse(); if (coil) coil.visible = !H.rope;
+    showHouse(); if (coil) coil.visible = !H.rope; for (const c of camps) c.lid.rotation.z = H.camps && H.camps[c.i] ? -1.1 : 0;
     for (const kind of ['cow', 'horse']) {
       const want = kind === 'cow' ? H.cows : H.horses; let have = animals.list.filter((a) => a.kind === kind && a.paid).length;
       for (const a of animals.list) { if (have >= want) break; if (a.kind !== kind || a.paid || a.dead) continue; const an = have * 2.3, r = 1.2 + (have % 3); a.x = pen.x + Math.cos(an) * r; a.z = pen.z + Math.sin(an) * r; a.circ.x = a.x; a.circ.z = a.z; a.y = groundH(a.x, a.z); a.paid = true; a.penned = true; a.led = false; a.home = { x: pen.x, z: pen.z, r: 2.4 }; a.state = 'graze'; have++; }
@@ -166,6 +182,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
     else if (t.kind === 'rope') { H.rope = 1; coil.visible = false; if (audio.pickup) audio.pickup(); say('You took the rope. Rope a cow or a horse with E and lead it back to the shed.', 4200); weapons.markDirty && weapons.markDirty(); }
     else if (t.kind === 'bed') { const h = game.health; if (h) h.hp = h.max; if (game.sleep) game.sleep(); say('You slept until morning. Rested.', 3200); }
     else if (t.kind === 'dismount') dismount();
+    else if (t.kind === 'camp') { const c = t.c; H.camps[c.i] = 1; c.lid.rotation.z = -1.1; shop.add(40 + c.i * 10, 'strongbox'); shop.gain('wood', 4, true); shop.gain('food', 2, true); if (audio.pickup) audio.pickup(); say('An old strongbox: coins, firewood and two tins of food.', 3600); weapons.markDirty && weapons.markDirty(); }
     else if (t.kind === 'animal') {
       const a = t.a;
       if (!H.rope) { say('You need a rope. There is one on the gate post of the cattle shed.', 3200); return; }
@@ -177,11 +194,11 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
   }, true);
 
   const out = {
-    pos: hs, sync,
+    pos: hs, sync, camps,
     /** the station the player is standing at, if any */
     near() { let b = null, bd = 1e9; for (const s of stations) { if (s.id === 'chop') continue; const d = Math.hypot(s.x - player.pos.x, s.z - player.pos.z); if (d < s.r + 0.8 && d < bd) { bd = d; b = s.id; } } return b; },
     update(dt, t) {
-      chopCd -= dt; const px = player.pos.x, pz = player.pos.z, far = Math.hypot(px - hs.x, pz - hs.z) > 260; root.visible = !far;
+      chopCd -= dt; const px = player.pos.x, pz = player.pos.z, far = Math.hypot(px - hs.x, pz - hs.z) > 260;
       if (fire) { fire.scale.set(1 + 0.12 * Math.sin(t * 17), 1 + 0.22 * Math.sin(t * 11.3 + 1), 1 + 0.12 * Math.sin(t * 13)); fire.rotation.y = t * 3; }
       if (axe) { swing = Math.max(0, swing - dt * 3.2); axe.rotation.z = -0.5 - Math.sin(swing * Math.PI) * 1.3; }
       // riding: the horse goes where you go
@@ -209,6 +226,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           if (!H.rope) { const d = Math.hypot(post.x - px, post.z - pz); if (d < 2.2 && d < bd) { bd = d; cur = { kind: 'rope' }; label = 'Take the rope'; } }
           if (H.house >= 4) { const d = Math.hypot(bed.x - px, bed.z - pz); if (d < 1.8 && d < bd) { bd = d; cur = { kind: 'bed' }; label = 'Sleep until morning'; } }
         }
+        if (!m && !cur) for (const c of camps) { if (H.camps[c.i]) continue; if (Math.hypot(c.x - px, c.z - pz) < 4.2) { cur = { kind: 'camp', c }; label = 'Open the strongbox'; } }
         if (!m) {
           let bd = cur ? 0 : 3.1, ba = null;
           for (const a of animals.list) { if (a.cfg.kind !== 'tame' || a.dead || a.dormant) continue; const d = a.dist != null ? a.dist : Math.hypot(a.x - px, a.z - pz); if (d < bd && (a.kind === 'horse' || !a.penned)) { bd = d; ba = a; } }

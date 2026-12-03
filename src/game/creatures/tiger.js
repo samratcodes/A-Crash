@@ -86,7 +86,7 @@ export default {
     const P = S.poi;
     S.wild('tiger', 1, P.temple.x, P.temple.z, 65, 150);
     S.wild('tiger', 1, P.cave.x, P.cave.z, 70, 160);
-    S.wild('tiger', 1, S.anywhere[0], S.anywhere[1], 120, 400);
+    S.wild('tiger', 2, S.anywhere[0], S.anywhere[1], 150, 480);
   },
 
   // ---- 4. YOUR OWN 3D MODEL (optional) ------------------------------------------------------------------------

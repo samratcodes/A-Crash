@@ -69,7 +69,7 @@ export default {
     const P = S.poi;
     S.wild('bear', 1, P.cave.x, P.cave.z, 60, 140);
     S.wild('bear', 1, P.jungle.x, P.jungle.z, 40, 150);
-    S.wild('bear', 1, S.anywhere[0], S.anywhere[1], 120, 400);
+    S.wild('bear', 2, S.anywhere[0], S.anywhere[1], 150, 480);
   },
 
   // ---- 4. YOUR OWN 3D MODEL (optional) ------------------------------------------------------------------------
