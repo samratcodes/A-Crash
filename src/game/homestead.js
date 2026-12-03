@@ -150,13 +150,17 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
     a.led = false; a.penned = true; a.home = { x: pen.x, z: pen.z, r: 2.4 }; a.state = 'graze'; a.st = 4; if (lead === a) lead = null;
     if (!a.paid) { a.paid = true; if (a.kind === 'cow') H.cows++; else H.horses++; shop.add(PAY[a.kind] || 20, a.kind === 'cow' ? 'cow in the shed' : 'horse stabled'); say(a.kind === 'cow' ? 'The cow is in the shed. Milk and coin: the homestead grows.' : 'The horse is stabled. Mount it here any time.', 3600); weapons.markDirty && weapons.markDirty(); }
   };
+  // riding works like the bike, except the horse keeps its own feet: W and S set the pace (Shift to gallop), A and D turn it, it leans
+  // into the turn, and it never falls over. The view goes to third person when you mount (V switches) and swings round behind it.
+  const R = { h: 0, v: 0, third: false, yawSet: 0, hold: 0 };
   const mount = (a) => {
     if (lead === a) lead = null; a.led = false; a.ridden = true; a.wasPenned = a.penned; a.penned = false; player.mount = a; player.pos.x = a.x; player.pos.z = a.z; player.vel.set(0, 0, 0);
-    if (audio.call) audio.call('whinny', 3, 0); say('Riding. Shift to gallop, E to get down.', 3000);
+    R.h = a.h; R.v = 0; R.third = !!player.third; player.third = true; R.yawSet = player.yaw; R.hold = 0; player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: 0 };
+    if (audio.call) audio.call('whinny', 3, 0); say('Riding: W S pace, A D steer, Shift gallop, V view, E get down.', 5200);
   };
   const dismount = () => {
-    const a = player.mount; if (!a) return; player.mount = null; a.ridden = false; a.speed = 0;
-    const sx = Math.cos(player.yaw), sz = -Math.sin(player.yaw); player.pos.x = a.x - sx * 1.5; player.pos.z = a.z - sz * 1.5; player.vel.set(0, 0, 0);
+    const a = player.mount; if (!a) return; player.mount = null; player.ride = null; a.ridden = false; a.speed = 0; a.lean = 0; player.third = R.third;
+    const sx = -Math.sin(a.h), sz = Math.cos(a.h); player.pos.x = a.x + sx * 1.5; player.pos.z = a.z + sz * 1.5; player.vel.set(0, 0, 0);
     if (inPen(a.x, a.z)) penIt(a); else { a.home = { x: a.x, z: a.z, r: 10 }; a.state = 'idle'; a.st = 6; }
   };
   animals.onRopeLost = (a) => { if (lead === a) lead = null; say('The rope pulled out of your hand.', 2200); };
@@ -206,7 +210,18 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
       const m = player.mount;
       if (m) {
         if (m.dead || player.mode === 'swim' || game.dead) dismount();
-        else { const sp = Math.hypot(player.vel.x, player.vel.z); m.x = px; m.z = pz; m.circ.x = px; m.circ.z = pz; m.speed = sp; const want = sp > 0.5 ? Math.atan2(player.vel.z, player.vel.x) : Math.atan2(-Math.cos(player.yaw), -Math.sin(player.yaw)); let dh = want - m.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); m.h += dh * Math.min(1, dt * (sp > 0.5 ? 6 : 2.5)); m.hpT = 0.08; }
+        else {
+          const K = player.keys, on = (c) => K && K.has(c), thr = (on('KeyW') || on('ArrowUp') ? 1 : 0) - (on('KeyS') || on('ArrowDown') ? 1 : 0), st = (on('KeyD') ? 1 : 0) - (on('KeyA') ? 1 : 0), top = on('ShiftLeft') || on('ShiftRight') ? 13.5 : 7.2;
+          if (thr > 0) R.v = R.v < top ? Math.min(top, R.v + (R.v < 0 ? 12 : 5.5) * dt) : Math.max(top, R.v - 4 * dt); else if (thr < 0) R.v = Math.max(-2.4, R.v - (R.v > 0 ? 11 : 3) * dt); else R.v -= Math.sign(R.v) * Math.min(Math.abs(R.v), 2.4 * dt);
+          const real = Math.hypot(player.vel.x, player.vel.z); if (real < Math.abs(R.v) - 2.5) R.v = Math.sign(R.v) * (real + 2.5);            // a wall or a cliff stops the horse, not just the rider
+          const pace = Math.min(1, Math.abs(R.v) / 13.5), rate = Math.abs(R.v) > 0.4 ? 2.3 - 1.15 * pace : 0.9; R.h += st * rate * dt * (R.v < -0.2 ? -1 : 1);
+          player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: R.v };
+          m.x = px; m.z = pz; m.circ.x = px; m.circ.z = pz; m.speed = real; m.h = R.h; m.hpT = 0.08; m.lean = -st * pace * 0.24;
+          // the view comes round behind the horse unless you are looking about with the mouse
+          if (Math.abs(player.yaw - R.yawSet) > 0.004) R.hold = 1.6; R.hold -= dt;
+          if (R.hold <= 0 && Math.abs(R.v) > 1) { const want = Math.atan2(-Math.cos(R.h), -Math.sin(R.h)); let dy = want - player.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); player.yaw += dy * Math.min(1, dt * 2.6); }
+          R.yawSet = player.yaw;
+        }
       }
       // leading: pen the animal once it is inside the rails; draw the rope
       if (lead && (lead.dead || !lead.led)) lead = null;

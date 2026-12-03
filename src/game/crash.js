@@ -115,6 +115,13 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     S.look.copy(P(S0)); S.look.y = gC + 190;
     S.gOf = gOf; S.P = P; S.V0 = V0; S.S0 = S0; S.STD = STD; S.ACC = ACC; S.T_TD = T_TD; S.T_SL = T_SL; S.T_STOP = T_STOP; S.T_CUT = T_CUT; S.T_EXP = T_EXP; S.T_FADE = T_FADE; S.T_END = T_END; S.gC = gC;
     buildPath();
+    { const step = 2.5, n = Math.floor((0 - STD) / step), pos = [], idx = [], HWd = 3.2;
+      for (let i = 0; i <= n; i++) { const q = STD + i * step, c = P(q), wob = Math.sin(i * 0.7) * 0.5; for (const sd of [-1, 1]) { const x = c.x + N.x * (HWd + wob) * sd, z = c.z + N.z * (HWd + wob) * sd; pos.push(x, groundH(x, z) + 0.09, z); } }
+      for (let i = 0; i < n; i++) { const a2 = i * 2; idx.push(a2, a2 + 1, a2 + 2, a2 + 1, a2 + 3, a2 + 2); }
+      const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); g.setDrawRange(0, 0);
+      const old = scene.getObjectByName('crashScar'); if (old) scene.remove(old);
+      const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x241a11, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, side: THREE.DoubleSide })); m.name = 'crashScar'; m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
+      S.scar = { mesh: m, n, step }; }
     audio.alarm && audio.alarm();
   };
 
@@ -171,11 +178,14 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     const { s, v } = planeState(t), pos = S.P(s), y = heightAt(s), ahead = planeState(t + 0.18), yA = heightAt(ahead.s), pitchUp = Math.atan2(yA - y, Math.max(1, ahead.s - s));
     const afterTD = t > S.T_TD, uSl = Math.max(0, t - S.T_TD);
     // ---- the aircraft
-    plane.root.position.set(pos.x, y, pos.z);
-    plane.root.rotation.order = 'YXZ'; plane.root.rotation.y = Math.atan2(D.x, D.z);
+    // it does not settle politely: it hits, bounces once, comes down harder, drops a wing into the dirt and slews round as it slides
+    const bounce = afterTD ? 1.9 * Math.exp(-uSl * 1.25) * Math.abs(Math.sin(uSl * 2.9)) : 0, slew = afterTD ? 0.3 * sstep(0.7, S.T_SL, uSl) * (S.slewDir || (S.slewDir = Math.random() < 0.5 ? -1 : 1)) : 0;
+    plane.root.position.set(pos.x, y + bounce, pos.z);
+    plane.root.rotation.order = 'YXZ'; plane.root.rotation.y = Math.atan2(D.x, D.z) + slew;
+    if (afterTD && bounce < 0.12 && uSl > 0.9 && !S.hit2) { S.hit2 = true; S.shake = Math.max(S.shake, 0.75); audio.thud && audio.thud(1.5); audio.crash && audio.crash(1.3); spawnDebris(14, pos.x, y, pos.z, D.x * v * 0.55, D.z * v * 0.55, 10, 9); }
     const flare = 0.11 * sstep(S.STD - 60, S.STD - 4, s) * (afterTD ? Math.max(0, 1 - uSl * 1.3) : 1);
     plane.root.rotation.x = -(pitchUp * (afterTD ? 0 : 1) + flare) + (afterTD ? 0.015 * Math.sin(uSl * 9) : 0.045 + 0.03 * Math.sin(t * 1.1));
-    const bankA = lerp(0.04, 0.3, sstep(0, 8, t)) * (1 - sstep(S.STD - 150, S.STD - 8, s)) + 0.015 * Math.sin(t * 2.3) + (afterTD ? 0.09 * Math.sin(uSl * 6) * Math.max(0, 1 - uSl / S.T_SL) : 0);
+    const bankA = lerp(0.04, 0.3, sstep(0, 8, t)) * (1 - sstep(S.STD - 150, S.STD - 8, s)) + 0.015 * Math.sin(t * 2.3) + (afterTD ? 0.09 * Math.sin(uSl * 6) * Math.max(0, 1 - uSl / S.T_SL) + 0.16 * sstep(0.8, 1.8, uSl) * (S.slewDir || 1) : 0);
     plane.bank.rotation.z = bankA;
     for (const p of plane.props) { p.ph += dt * p.rate * (afterTD ? Math.max(0.08, 1 - uSl * 0.8) : 1); p.g.rotation.z = p.ph; }
     if (s >= 0 && !S.exploded && t > S.T_STOP) plane.root.position.set(C.x, y, C.z);
@@ -203,8 +213,10 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       for (let i = 0; i < nd; i++) {
         const sd = rr(-10, 10), lat = rr(-5, 5), gy = groundH(pos.x + D.x * sd + N.x * lat, pos.z + D.z * sd + N.z * lat);
         const side = Math.sign(lat) || 1;
-        smoke.emit(pos.x + D.x * sd + N.x * lat, gy + 0.4, pos.z + D.z * sd + N.z * lat, N.x * side * rr(2, 9) - D.x * v * 0.12, rr(2, 8), N.z * side * rr(2, 9) - D.z * v * 0.12, { life: rr(2.4, 4.2), s0: 3, s1: 16, a: 0.6, drag: 0.7, grav: 1.2, c0: [0.5, 0.42, 0.3], c1: [0.44, 0.4, 0.34] });
+        smoke.emit(pos.x + D.x * sd + N.x * lat, gy + 0.4, pos.z + D.z * sd + N.z * lat, N.x * side * rr(2, 9) - D.x * v * 0.12, rr(2, 8), N.z * side * rr(2, 9) - D.z * v * 0.12, { life: rr(2.4, 4.2), s0: 3, s1: 15, a: 0.5, drag: 0.7, grav: 1.2, c0: [0.27, 0.21, 0.14], c1: [0.33, 0.29, 0.24] });
       }
+      // the furrow it ploughs: turned earth laid down behind the belly as it goes
+      if (S.scar) { const n = Math.min(S.scar.n, Math.max(0, Math.floor((s - S.STD) / S.scar.step))); S.scar.mesh.geometry.setDrawRange(0, n * 6); }
       const ns = Math.floor(200 * (v / S.V0) * dt + Math.random());
       for (let i = 0; i < ns; i++) { const sd = rr(-8, 11), lat = rr(-3, 3); fire.emit(pos.x + D.x * sd + N.x * lat, y - 1.4, pos.z + D.z * sd + N.z * lat, -D.x * v * 0.2 + rr(-5, 5), rr(2, 9), -D.z * v * 0.2 + rr(-5, 5), { life: rr(0.3, 0.8), s0: 0.4, s1: 0.1, a: 0.9, drag: 0.3, grav: 9, c0: [1, 0.8, 0.4], c1: [1, 0.3, 0.05] }); }
       if (t > S.nextScr) { audio.scrape && audio.scrape(clamp(v / 60, 0.2, 1.3), 0); S.nextScr = t + 0.28; }
@@ -234,6 +246,8 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     }
     if (S.exploded) {
       const te = t - S.T_EXP, lvl = Math.max(0, 1 - te / 7);
+      // the wing tanks go one after the other
+      for (const [k, at, off] of [[1, 0.7, 9], [2, 1.5, -8]]) if (te > at && !(S.sec & k)) { S.sec |= k; const sx = C.x + N.x * off + D.x * rr(-4, 4), sz = C.z + N.z * off + D.z * rr(-4, 4); burst(fire, 70, sx, S.gC + 2, sz, 13, { life: 1.3, s0: 4, s1: 13, a: 0.34, drag: 1.2, c0: [1, 0.6, 0.18], c1: [0.7, 0.08, 0.0] }, 5); burst(smoke, 60, sx, S.gC + 3, sz, 8, { life: 7, s0: 6, s1: 26, a: 0.9, drag: 0.4, grav: -3, c0: [0.04, 0.04, 0.045], c1: [0.22, 0.22, 0.23] }, 7); spawnDebris(10, sx, S.gC + 1, sz, 0, 0, 20, 18); S.shake = Math.max(S.shake, 0.7); S.flash = Math.max(S.flash || 0, 0.4); audio.explosion && audio.explosion(0.9, off > 0 ? 0.5 : -0.5); }
       S.lightBoom.intensity = (600 * Math.pow(Math.max(0, 1 - te / 3.5), 1.5) + 70 * lvl) * (0.85 + 0.15 * Math.sin(te * 37));
       const nf = Math.floor((70 * lvl + 10) * dt + Math.random()), ns2 = Math.floor(40 * dt + Math.random());
       for (let i = 0; i < nf; i++) fire.emit(C.x + rr(-9, 9), S.gC + rr(0.5, 2.5), C.z + rr(-9, 9), rr(-1, 1), rr(2, 6), rr(-1, 1), { life: rr(0.5, 1.2), s0: rr(3, 5), s1: 0.8, a: 0.3, drag: 0.4, c0: [1, 0.5, 0.14], c1: [0.7, 0.08, 0.0] });
@@ -286,7 +300,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
 
   function finish() {
     if (S && S.radio) { S.radio(); S.radio = null; }
-    if (!S || S.finished) return; S.finished = true;
+    if (!S || S.finished) return; S.finished = true; if (S.scar) S.scar.mesh.geometry.setDrawRange(0, S.scar.n * 6);
     window.removeEventListener('keydown', S.skip, true); window.removeEventListener('mousedown', S.skip, true);
     const f = $('fade'); if (f) f.classList.add('on');
     const fl = $('flash'); if (fl) fl.style.opacity = '0';

@@ -66,6 +66,7 @@ export function buildModels() {
 const BEAM_VS = 'varying float vT; void main(){ vT = uv.y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const BEAM_FS = 'uniform vec3 uC; uniform float uT; varying float vT; void main(){ float a = pow(1.0 - vT, 1.6) * 0.2 * (0.8 + 0.2 * sin(uT * 2.0)); gl_FragColor = vec4(uC * a * 2.0, a);\n #include <tonemapping_fragment>\n #include <colorspace_fragment>\n}';
 
+let armed = false, arm0 = null;
 /** ctx: {weapons, audio, toast, structures, sites} ; returns {items, update(t, dt, player)} */
 export function makePickups(scene, ctx) {
   const { weapons, audio, toast, structures, sites, ruins } = ctx;
@@ -156,6 +157,9 @@ export function makePickups(scene, ctx) {
     nearby(x, z, y, r = 4) { return items.filter((it) => !it.taken && Math.hypot(it.x - x, it.z - z) < r && Math.abs(it.y - y) < 4); },
     update(t, dt, pl) {
       tNow = t;
+      // nothing is picked up until you have actually moved: the story parks you at the camp for an instant before the film, and that
+      // used to put the camp's pistol in your hand before the plane had even crashed
+      if (!armed) { if (!arm0) arm0 = [pl.pos.x, pl.pos.z, t]; if (Math.hypot(pl.pos.x - arm0[0], pl.pos.z - arm0[1]) < 1.2 && t - arm0[2] < 600) return; armed = true; }
       for (const it of items) {
         if (it.taken) continue;
         const dx = it.x - pl.x, dz = it.z - pl.z, d2 = dx * dx + dz * dz, vis = d2 < 320 * 320;

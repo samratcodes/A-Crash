@@ -211,11 +211,12 @@ export function makeStory(game, ctx) {
   gate.lit = st.stage >= ST.LIGHT;           // the portal sleeps until the altar is full
   gate.n = st.put.filter(Boolean).length;
   let templeNear = false, templeBusy = false, templePrep = false, templeMine = false;
+  if (sites.temple && sites.temple.door) sites.temple.door.set(!(game.mode === 'story' && !st.templeSeen), true);
   S.doorNear = () => templeNear && !templeBusy && !st.templeSeen; S.tryDoor = () => templeDoor();
   const templeDoor = () => {
     if (!templeNear || templeBusy || st.templeSeen) return; templeBusy = true; templeNear = false;
     const after = () => {
-      templeBusy = false; st.templeSeen = true; giveJournal('temple'); audio.page(); save && save();
+      templeBusy = false; st.templeSeen = true; if (sites.temple && sites.temple.door) sites.temple.door.set(true); giveJournal('temple'); audio.page(); save && save();
       if (!game.weapons.S.have.launcher) { game.weapons.give('launcher', true); game.weapons.give('ammoG', true); game.weapons.give('ammoG', true); }
       sayNow('The door will not move until the altar holds all five shards. The first is at the cabin.', 5200, 'nar');
       say('Several goals will show on the map. Press Y to choose which one the marker follows.', 4600, 'tip');
@@ -577,7 +578,8 @@ export function makeStory(game, ctx) {
     if (dim === 0 && st.stage >= ST.TEMPLE && !st.templeSeen && pl.alive && !templeBusy) {
       const dx = gate.x - px, dz = gate.z - pz, d2 = dx * dx + dz * dz;
       if (d2 < 90 * 90 && !templePrep && game.cuts && game.cuts.prep) { templePrep = true; game.cuts.prep(['temple']); }
-      templeNear = d2 < 8 * 8 && Math.abs(py - (gate.y - 1.2)) < 6;
+      // standing on the top step, in front of the shut door
+      const dr = sites.temple && sites.temple.door; if (dr) { const ox = px - dr.x, oz = pz - dr.z, u = ox * dr.nx + oz * dr.nz, v = -ox * dr.nz + oz * dr.nx; templeNear = u > 0.1 && u < 3.4 && Math.abs(v) < 2.1 && Math.abs(py - 1.7 - dr.y) < 2.2; }
     }
     // (the E prompt itself is drawn by homestead.js, which owns the prompt line: see doorNear / tryDoor)
     if (false) {

@@ -244,7 +244,18 @@ export function buildSites(scene, ctx) {
       const SOCK = [0xffa53a, 0x5ad0ff, 0x9a86ff, 0x6dff8e, 0xff6ad0];
       tickers.push((t) => { seal.visible = !gate.lit; if (seal.visible) { seal.userData.sig.material.color.setScalar(1).multiply(new THREE.Color(0xff3a22)).multiplyScalar(0.6 + 0.4 * Math.sin(t * 2.2)); seal.userData.sock.forEach((m, i) => m.material.color.setHex(i < (gate.n || 0) ? SOCK[i] : 0x241c1a)); } });
       tickers.push((t) => { pt.disc.visible = pt.sparks.visible = gate.lit; pt.update(t, ctxNight.v); pl.intensity = gate.lit ? 12 + 4 * Math.sin(t * 3.1) * Math.sin(t * 1.3) + 6 * ctxNight.v : 0.8; });
-      out.temple = { gate, at: (lx, ly, lz) => { const [x, z] = Wd(lx, lz); return { x, y: h0 + T + ly, z }; }, top: h0 + T, stairFoot: () => { const [x, z] = Wd(27, 0); return { x, z, y: groundH(x, z) }; } };
+      // the shrine's own door, at the top of the stairs: two stone leaves banded in gold. Shut until it has been pushed and has
+      // answered (story.js); then the leaves swing inward and stay open.
+      const door = (() => {
+        const leaves = [-1, 1].map((sz) => { const pv = new THREE.Group(); pv.position.set(4.05, T, sz * 1.3); const m = new THREE.Mesh(new THREE.BoxGeometry(0.36, 3.3, 1.3), mats.stone); m.position.set(0, 1.65, -sz * 0.65); m.castShadow = m.receiveShadow = true; pv.add(m);
+          for (const y of [0.5, 1.65, 2.8]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 1.22), mats.gold); b.position.set(0, y, -sz * 0.65); pv.add(b); }
+          const sun = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.44, 24, 1, false, sz > 0 ? Math.PI : 0, Math.PI), mats.gold); sun.rotation.z = Math.PI / 2; sun.position.set(0, 1.65, -sz * 1.3); pv.add(sun); g.add(pv); return pv; });
+        const [dx, dz] = Wd(4.05, 0), box0 = { x: dx, z: dz, hx: 0.32, hz: 1.3, c, s, br: 1.4, top: h0 + T + 3.3 }; let open = 1, want = 1, has = false;
+        tickers.push(() => { open += (want - open) * 0.025; leaves.forEach((pv, i) => { pv.rotation.y = (i ? 1 : -1) * open * 1.5; }); });
+        return { x: dx, z: dz, y: h0 + T, nx: c, nz: s, isOpen: () => want > 0.5,
+          set(o, instant) { want = o ? 1 : 0; if (instant) open = want; if (!o && !has) { S.colBoxes.push(box0); has = true; } else if (o && has) { const i = S.colBoxes.indexOf(box0); if (i >= 0) S.colBoxes.splice(i, 1); has = false; } } };
+      })();
+      out.temple = { gate, door, at: (lx, ly, lz) => { const [x, z] = Wd(lx, lz); return { x, y: h0 + T + ly, z }; }, top: h0 + T, stairFoot: () => { const [x, z] = Wd(27, 0); return { x, z, y: groundH(x, z) }; } };
     }
     for (const sz of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.18), mats.dark); b.position.set(-3.55, T + 2.1, sz * 2.7); g.add(b); makeTorch(g, -3.5, T + 2.28, sz * 2.7, 1.0); }
     const sL = pool.add(0xffb060, 16, 1.6, g, -1.6, T + 2.8, 0); sL.intensity = 9;

@@ -262,7 +262,9 @@ export class Player {
         this.eye = lerp(EYE, EYE_CROUCH, this.mount ? 0 : this.crouch) + (this.mount ? 0.92 : 0);
         // slope effort (the same idea as the vehicles' climb physics): uphill is slower the steeper it gets, downhill a little faster,
         // and ground steeper than ~55 degrees cannot be stood on - you slide back down it
-        const stM = this.mount ? st * 0.25 : st, dx0 = fx * fw + rx * stM, dz0 = fz * fw + rz * stM, dl0 = Math.hypot(dx0, dz0);
+        // on horseback the horse's own heading and pace drive you (homestead.js sets this.ride): you steer it, you do not strafe it
+        const rd = this.mount && this.ride ? this.ride : null, sg = rd ? Math.sign(rd.speed) : 0;
+        const stM = this.mount ? st * 0.25 : st, dx0 = rd ? rd.dx * sg : fx * fw + rx * stM, dz0 = rd ? rd.dz * sg : fz * fw + rz * stM, dl0 = Math.hypot(dx0, dz0);
         let slopeT = 1;
         if (this.grounded && this.structures.floorHeight(pos.x, pos.z, pos.y - this.eye) < groundH(pos.x, pos.z) + 0.05) {
           const e = 0.7, gx = (groundH(pos.x + e, pos.z) - groundH(pos.x - e, pos.z)) / (2 * e), gz = (groundH(pos.x, pos.z + e) - groundH(pos.x, pos.z - e)) / (2 * e), gm = Math.hypot(gx, gz);
@@ -271,9 +273,9 @@ export class Player {
           if (gm > 1.45) { const k = clamp((gm - 1.45) / 0.5, 0, 1) * 7 * dt; this.vel.x -= gx / gm * k; this.vel.z -= gz / gm * k; }
         } else this.slopeDeg = 0;
         this.slopeMul += (slopeT - this.slopeMul) * (1 - Math.exp(-dt * 6));
-        const sp = (this.mount ? (wantRun ? 12.5 : fw < 0 ? 2.2 : 5.0) : crouching ? 1.9 : wantRun ? 6.6 : 3.7) * wade * (this.mount ? 0.5 + 0.5 * this.slopeMul : this.slopeMul);
+        const sp = (rd ? Math.abs(rd.speed) : this.mount ? (wantRun ? 12.5 : fw < 0 ? 2.2 : 5.0) : crouching ? 1.9 : wantRun ? 6.6 : 3.7) * wade * (this.mount ? 0.5 + 0.5 * this.slopeMul : this.slopeMul);
         const tx = dx0 * sp, tz = dz0 * sp;
-        const a = (1 - Math.exp(-dt * (this.mount ? 2.4 : this.grounded ? 11 : 1.6))) * (this.stun > 0 ? 0.18 : 1);
+        const a = (1 - Math.exp(-dt * (rd ? 7 : this.mount ? 2.4 : this.grounded ? 11 : 1.6))) * (this.stun > 0 ? 0.18 : 1);
         this.vel.x += (tx - this.vel.x) * a; this.vel.z += (tz - this.vel.z) * a;
         if (this.grounded && (wantJump) && !crouching) { this.vel.y = 5.4 * (this.depth > 0.4 ? 0.8 : 1); this.grounded = false; }
         this.vel.y -= 17 * dt;
