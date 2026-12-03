@@ -648,3 +648,7 @@ body.driving #tips{opacity:0!important}
 #missions .ok b,#missions .ok small{opacity:.5;text-decoration:line-through}#missions .ok i{color:#7fd08a}
 #missions em{display:block;margin-top:4px;font-style:normal;font-size:10.5px;color:#8d9186}#missions .all{margin:2px 0;color:#7fd08a}
 body.cine #missions{display:none}
+
+#horsebar{position:fixed;left:50%;bottom:118px;transform:translateX(-50%);z-index:20;pointer-events:none;display:flex;align-items:center;gap:8px;font:700 10px system-ui,sans-serif;letter-spacing:.16em;color:#e9e6dc;text-shadow:0 1px 2px #000}
+#horsebar i{display:block;width:150px;height:5px;background:rgba(0,0,0,.5);border-radius:3px;overflow:hidden}#horsebar u{display:block;height:100%;background:#e2b23c;transition:width .2s}
+#horsebar.low u{background:#d0533a}body.cine #horsebar{display:none}

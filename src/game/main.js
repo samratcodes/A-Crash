@@ -675,7 +675,7 @@ async function boot() {
       else for (let k = 0; k < fields.length; k++) { const f = fields[(fieldI + k) % fields.length]; if (f.needs(pos.x, pos.z, cone)) { f.update(pos.x, pos.z, false, cone); fieldI = (fieldI + k + 1) % fields.length; break; } }
     }
     water.update(camera, sky);
-    const indoors = indoorsNow() || caveAmt > 0.6;
+    const indoors = indoorsNow() || caveAmt > 0.6 || (homestead.indoors && homestead.indoors());
     envV.night = night; envV.day = day; envV.wet = wet;
     fauna.update(t, sdt, camera, { day, night, weather: wth, indoors, speed: player.speed });
     {

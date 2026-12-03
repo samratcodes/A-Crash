@@ -76,6 +76,7 @@ export function makeAnimals(scene, ctx) {
     a.y += ((hF + hB + hL + hR) / 4 - a.y) * k;
     const animatedModel = a.model && a.model.animated;     // an imported model with its own animation clips: no procedural bounce
     const m = a.mesh; m.position.set(a.x, a.y - 0.02 + (animatedModel ? 0 : Math.sin(a.ph * TAU * 2) * 0.012 * a.amp), a.z);
+    if (a.ridden && a.lift > 0) m.position.y += a.lift;                 // off the ground with its rider when it jumps
     const ownAtk = animatedModel && a.model.actions.attack;       // a model with its own attack animation does not also get tipped up by code
     const rp = ownAtk ? 0 : a.kind === 'bear' ? 0.75 : a.kind === 'tiger' || a.kind === 'wolf' ? 0.25 : 0.15; if (!ownAtk) m.position.y += (a.kind === 'bear' ? 0.55 : 0.2) * a.rear;
     if (a.fall > 0) m.position.y += a.height * 0.28 * a.fall;
@@ -199,7 +200,8 @@ export function makeAnimals(scene, ctx) {
           // on the rope: it walks after you, hurries when the rope goes tight, and stands when you stand
           a.graze += (0 - a.graze) * Math.min(1, dt * 3); a.hyT = clamp(Math.atan2(Math.sin(toward - a.h), Math.cos(toward - a.h)), -0.6, 0.6); a.hpT = 0.05; a.state = 'idle'; a.st = 3;
           if (d > 3.6) steer(a, dt, toward, Math.min(Math.max(cfg.run, 4.4), Math.max(cfg.walk, (tgt.speed || 0) * 1.04 + (d > 6.5 ? 2.2 : 0.3)))); else a.speed *= Math.pow(0.01, dt);
-          if (d > 26 || a.stuck > 4) { a.led = false; a.stuck = 0; if (out.onRopeLost) out.onRopeLost(a); }
+          if (a.whistle) { if (d > 6) steer(a, dt, toward, Math.max(cfg.run, 9)); if (d < 4.5) { a.led = false; a.whistle = false; a.home = { x: a.x, z: a.z, r: 8 }; } }
+          else if (d > 26 || a.stuck > 4) { a.led = false; a.stuck = 0; if (out.onRopeLost) out.onRopeLost(a); }
         } else if (a.state === 'idle' || a.state === 'graze') {
           a.speed *= Math.pow(0.02, dt); a.graze += ((a.state === 'graze' ? 1 : 0) - a.graze) * Math.min(1, dt * 3);
           a.hpT = a.state === 'graze' ? (cfg.grazeP ?? -1.0) : 0;

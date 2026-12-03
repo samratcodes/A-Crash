@@ -73,36 +73,72 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
     sign(g, 'FIREWOOD', -1.0, 0.6);
   });
 
-  // ---- the house: four stages on a 7 x 6 m plot. Door in the wall that faces the yard.
-  const HX = -6, HZ = 8, HW = 3.5, HD = 3.0;
+  // ---- the house: four stages on a 10 x 8 m plot. A log cabin with a porch, two windows a side, a stone chimney, and inside a bed,
+  // a table, a stove that glows and a lamp, so it is a place you can actually stand in. Door in the wall that faces the yard.
+  const HX = -7, HZ = 9, HW = 5, HD = 4, WH = 2.8;
   const hg = new THREE.Group(); { const [x, z] = toW(HX, HZ); hg.position.set(x, groundH(x, z), z); hg.rotation.y = -hs.yaw; root.add(hg); }
   const stage = [0, 1, 2, 3, 4].map(() => { const g = new THREE.Group(); hg.add(g); return g; });
+  const glass = new THREE.MeshStandardMaterial({ color: 0x9fb7c4, roughness: 0.1, metalness: 0.2, transparent: true, opacity: 0.35, emissive: 0xffc878, emissiveIntensity: 0 });
+  const stoveGlow = new THREE.MeshBasicMaterial({ color: 0xff7a2a }), lampM = new THREE.MeshBasicMaterial({ color: 0xffd58a });
+  let houseLight = null, stoveLight = null, smokeP = [];
   {
     const g0 = stage[0]; for (const [x, z] of [[-HW, -HD], [HW, -HD], [-HW, HD], [HW, HD]]) cy(g0, 0.04, 0.04, 0.9, woodL, x, 0.45, z);
     bx(g0, HW * 2, 0.015, 0.015, rope, 0, 0.75, -HD); bx(g0, HW * 2, 0.015, 0.015, rope, 0, 0.75, HD); bx(g0, 0.015, 0.015, HD * 2, rope, -HW, 0.75, 0); bx(g0, 0.015, 0.015, HD * 2, rope, HW, 0.75, 0);
-    const g1 = stage[1]; bx(g1, HW * 2 + 0.3, 0.2, HD * 2 + 0.3, stone, 0, 0.0, 0); for (let i = 0; i < 12; i++) bx(g1, 0.56, 0.04, HD * 2, i % 2 ? wood : woodL, -HW + 0.3 + i * 0.585, 0.12, 0);
-    const g2 = stage[2], WH = 2.6, logs = (len, x, z, ry, y0 = 0.14, y1 = WH) => { for (let y = y0 + 0.13; y < y1; y += 0.26) { const o = cy(g2, 0.13, 0.13, len, (Math.round(y * 10) % 2) ? wood : woodD, x, y, z, 1.5708, 0, 8); o.rotation.set(ry ? 0 : 1.5708, 0, ry ? 1.5708 : 0); } };
-    logs(HW * 2 + 0.3, 0, -HD, 1.5708); logs(HW * 2 + 0.3, 0, HD, 1.5708); logs(HD * 2 + 0.3, -HW, 0, 0);                    // back and sides
-    logs(HD - 0.6, HW, -HD / 2 - 0.3, 0); logs(HD - 0.6, HW, HD / 2 + 0.3, 0); logs(1.3, HW, 0, 0, 2.05);                    // front, with the doorway
-    const g3 = stage[3], RL = HW * 2 + 1.0, rise = 1.5, half = HD + 0.5, sl = Math.hypot(half, rise), an = Math.atan2(rise, half);
-    for (const s of [-1, 1]) { const r = bx(g3, RL, 0.09, sl, M(0x5a3b28, 0.9), 0, WH + rise / 2, s * half / 2); r.rotation.set(s * an, 0, 0); for (const e of [-1, 1]) { const b = bx(g3, 0.14, 0.14, sl, woodD, e * (HW + 0.1), WH + rise / 2 - 0.08, s * half / 2); b.rotation.set(s * an, 0, 0); } }
-    for (const e of [-1, 1]) for (let k = 0; k < 5; k++) { const w = (HD * 2) * (1 - (k + 0.5) / 5.4); bx(g3, 0.2, 0.3, w, k % 2 ? wood : woodD, e * HW, WH + 0.15 + k * 0.29, 0); }
-    bx(g3, RL, 0.12, 0.16, woodD, 0, WH + rise + 0.02, 0);
-    const g4 = stage[4]; bx(g4, 2.0, 0.3, 1.0, woodD, -HW + 1.3, 0.3, -HD + 0.8); bx(g4, 1.9, 0.14, 0.92, M(0x7c2f2a, 0.95), -HW + 1.3, 0.5, -HD + 0.8); bx(g4, 0.4, 0.12, 0.7, white, -HW + 0.55, 0.62, -HD + 0.8);
-    bx(g4, 0.7, 0.8, 0.6, black, -HW + 0.7, 0.54, HD - 0.7); cy(g4, 0.09, 0.09, 3.4, black, -HW + 0.7, 2.6, HD - 0.7); bx(g4, 0.9, 0.06, 0.6, wood, 1.2, 0.8, HD - 0.6); for (const x of [0.85, 1.55]) bx(g4, 0.06, 0.66, 0.5, woodD, x, 0.47, HD - 0.6);
-    const d = bx(g4, 0.07, 1.95, 1.0, woodL, HW + 0.3, 1.1, 0.75, 1.1); void d; const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.08, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd58a })); lamp.position.set(HW + 0.25, 2.2, -0.8); g4.add(lamp);
+    for (let i = 0; i < 5; i++) cy(g0, 0.12, 0.12, 3.2, i % 2 ? wood : woodD, 2 + (i % 3) * 0.26, 0.12 + Math.floor(i / 3) * 0.22, HD + 1.2, 1.5708, 0, 8).rotation.z = 1.5708;
+    // 1: stone footing and a plank floor
+    const g1 = stage[1]; bx(g1, HW * 2 + 0.5, 0.22, HD * 2 + 0.5, stone, 0, 0.0, 0); for (let i = 0; i < 17; i++) bx(g1, 0.57, 0.05, HD * 2 - 0.1, i % 2 ? wood : woodL, -HW + 0.34 + i * 0.585, 0.13, 0);
+    bx(g1, 2.6, 0.2, 1.7, stone, HW + 1.1, -0.01, 0); for (let i = 0; i < 4; i++) bx(g1, 0.6, 0.05, 1.6, i % 2 ? woodL : wood, HW + 0.36 + i * 0.62, 0.12, 0);         // the porch
+    // 2: log walls. Each window is a real opening with a frame and glass.
+    const g2 = stage[2];
+    const logs = (len, x, z, alongX, y0, y1) => { for (let y = y0 + 0.13; y < y1 + 0.001; y += 0.26) { const o = cy(g2, 0.13, 0.13, len, (Math.round(y * 100 / 26) % 2) ? wood : woodD, x, y, z, 0, 0, 8); o.rotation.set(alongX ? 0 : 1.5708, 0, alongX ? 1.5708 : 0); } };
+    const WY0 = 1.18, WY1 = 2.22;                                     // window sill and head
+    for (const z of [-HD, HD]) {                                      // long walls: two windows each
+      logs(HW * 2 + 0.3, 0, z, true, 0.14, WY0); logs(HW * 2 + 0.3, 0, z, true, WY1, WH);
+      for (const [xa, xb] of [[-HW - 0.15, -3.3], [-1.9, 1.9], [3.3, HW + 0.15]]) logs(xb - xa, (xa + xb) / 2, z, true, WY0, WY1);
+      for (const wx of [-2.6, 2.6]) { const sgn = Math.sign(z); bx(g2, 1.5, 0.08, 0.34, woodL, wx, WY0, z); bx(g2, 1.5, 0.08, 0.34, woodL, wx, WY1, z); for (const e of [-0.72, 0.72]) bx(g2, 0.08, WY1 - WY0, 0.34, woodL, wx + e, (WY0 + WY1) / 2, z); bx(g2, 0.05, WY1 - WY0, 0.1, woodL, wx, (WY0 + WY1) / 2, z); bx(g2, 1.4, WY1 - WY0, 0.03, glass, wx, (WY0 + WY1) / 2, z); bx(g2, 0.22, WY1 - WY0 + 0.1, 0.06, M(0x3f5a3a, 0.9), wx - 0.86, (WY0 + WY1) / 2, z + sgn * 0.17); bx(g2, 0.22, WY1 - WY0 + 0.1, 0.06, M(0x3f5a3a, 0.9), wx + 0.86, (WY0 + WY1) / 2, z + sgn * 0.17); }
+    }
+    logs(HD * 2 + 0.3, -HW, 0, false, 0.14, WH);                      // back wall
+    logs(HD - 0.75, HW, -HD / 2 - 0.375, false, 0.14, WH); logs(HD - 0.75, HW, HD / 2 + 0.375, false, 0.14, WH); logs(1.5, HW, 0, false, 2.2, WH);    // front, with the doorway
+    for (const e of [-0.78, 0.78]) bx(g2, 0.3, 2.2, 0.1, woodL, HW, 1.1 + 0.14, e); bx(g2, 0.3, 0.1, 1.66, woodL, HW, 2.25, 0);
+    // 3: the roof, gable ends, porch roof and a stone chimney
+    const g3 = stage[3], RL = HW * 2 + 1.2, rise = 2.0, half = HD + 0.6, sl = Math.hypot(half, rise), an = Math.atan2(rise, half), roofM = M(0x4a3122, 0.95), shingle = M(0x5c3d2a, 0.95);
+    for (const sg of [-1, 1]) { const r = bx(g3, RL, 0.1, sl, roofM, 0, WH + rise / 2, sg * half / 2); r.rotation.set(sg * an, 0, 0); for (let k = 0; k < 7; k++) { const st = bx(g3, RL + 0.04, 0.035, 0.06, shingle, 0, WH + rise - 0.06 - (k + 0.5) * rise / 7, sg * (k + 0.5) * half / 7); st.rotation.set(sg * an, 0, 0); } for (const e of [-1, 1]) { const b = bx(g3, 0.16, 0.16, sl, woodD, e * (HW + 0.25), WH + rise / 2 - 0.09, sg * half / 2); b.rotation.set(sg * an, 0, 0); } }
+    for (const e of [-1, 1]) for (let k = 0; k < 7; k++) { const w = (HD * 2) * (1 - (k + 0.5) / 7.3); bx(g3, 0.22, 0.3, w, k % 2 ? wood : woodD, e * HW, WH + 0.15 + k * 0.285, 0); }
+    bx(g3, RL, 0.14, 0.2, woodD, 0, WH + rise + 0.03, 0);
+    { const pr = bx(g3, 2.4, 0.08, 3.4, roofM, HW + 1.3, 2.5, 0); pr.rotation.z = -0.22; for (const z of [-1.5, 1.5]) cy(g3, 0.07, 0.08, 2.3, woodD, HW + 2.2, 1.15, z); }
+    bx(g3, 1.1, WH + rise + 1.3, 1.1, stone, -HW + 0.2, (WH + rise + 1.3) / 2, HD - 1.4); bx(g3, 1.3, 0.2, 1.3, stoneD(), -HW + 0.2, WH + rise + 1.35, HD - 1.4);
+    for (let i = 0; i < 5; i++) { const sp = new THREE.Sprite(new THREE.SpriteMaterial({ color: 0x8d8f92, transparent: true, opacity: 0, depthWrite: false })); sp.position.set(-HW + 0.2, WH + rise + 1.6 + i * 0.9, HD - 1.4); sp.scale.setScalar(0.8 + i * 0.35); sp.userData.i = i; g3.add(sp); smokeP.push(sp); }
+    // 4: furnished. Bed, table and stools, the stove at the chimney, a shelf, a rug, a chest, the door, a lamp from the ridge.
+    const g4 = stage[4], bedX = -HW + 1.5, bedZ = -HD + 1.0;
+    bx(g4, 2.2, 0.34, 1.15, woodD, bedX, 0.33, bedZ); bx(g4, 0.12, 0.9, 1.15, woodD, bedX - 1.1, 0.6, bedZ); bx(g4, 2.1, 0.16, 1.05, M(0x7c2f2a, 0.95), bedX, 0.56, bedZ); bx(g4, 1.2, 0.07, 1.07, M(0x394a6b, 0.95), bedX + 0.4, 0.66, bedZ); bx(g4, 0.5, 0.13, 0.75, white, bedX - 0.72, 0.68, bedZ);
+    bx(g4, 1.5, 0.08, 0.9, wood, 1.2, 0.86, -HD + 1.1); for (const [x, z] of [[0.55, -HD + 0.75], [1.85, -HD + 0.75], [0.55, -HD + 1.45], [1.85, -HD + 1.45]]) bx(g4, 0.08, 0.82, 0.08, woodD, x, 0.43, z); for (const x of [0.5, 1.9]) { cy(g4, 0.2, 0.2, 0.06, woodL, x, 0.52, -HD + 2.1, 0, 0, 10); cy(g4, 0.04, 0.05, 0.5, woodD, x, 0.27, -HD + 2.1); }
+    cy(g4, 0.07, 0.07, 0.12, M(0xb9b2a4, 0.6), 1.0, 0.96, -HD + 1.0, 0, 0, 10); cy(g4, 0.13, 0.1, 0.05, M(0xb9b2a4, 0.6), 1.45, 0.93, -HD + 1.2, 0, 0, 12);
+    bx(g4, 0.9, 0.95, 0.7, black, -HW + 0.95, 0.6, HD - 1.4); bx(g4, 0.5, 0.3, 0.03, stoveGlow, -HW + 1.42, 0.52, HD - 1.4).rotation.y = 1.5708; cy(g4, 0.1, 0.1, 1.9, black, -HW + 0.95, 2.0, HD - 1.4); bx(g4, 0.5, 0.5, 0.5, woodD, -HW + 1.0, 0.37, HD - 0.5);
+    bx(g4, 2.2, 0.06, 0.34, wood, -1.5, 1.7, HD - 0.3); for (let i = 0; i < 5; i++) cy(g4, 0.07, 0.07, 0.24, M([0x7a4b22, 0x2f5c3c, 0x8a8f96, 0x5a2a5c, 0xb89548][i], 0.4), -2.3 + i * 0.4, 1.86, HD - 0.3, 0, 0, 8);
+    bx(g4, 2.6, 0.02, 1.7, M(0x7a3b2e, 1), 0.2, 0.17, 0.6); bx(g4, 2.2, 0.021, 1.3, M(0xb08a4a, 1), 0.2, 0.172, 0.6);
+    bx(g4, 1.0, 0.55, 0.6, woodD, 3.6, 0.43, HD - 0.6); bx(g4, 1.04, 0.1, 0.64, wood, 3.6, 0.74, HD - 0.6); bx(g4, 0.1, 0.12, 0.03, M(0xc9b25a, 0.4, 0.8), 3.6, 0.6, HD - 0.92);
+    const dr = new THREE.Group(); dr.position.set(HW + 0.05, 0.14, 0.72); dr.rotation.y = 1.9; g4.add(dr); bx(dr, 0.07, 2.06, 1.42, woodL, 0, 1.03, -0.71); for (const y of [0.4, 1.03, 1.66]) bx(dr, 0.09, 0.1, 1.38, woodD, 0, y, -0.71); bx(dr, 0.12, 0.05, 0.05, M(0xc9b25a, 0.4, 0.8), 0.06, 1.0, -1.3);
+    cy(g4, 0.012, 0.012, 1.1, black, 0, WH + 0.9, 0); const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.12, 10, 8), lampM); lamp.position.set(0, WH + 0.3, 0); g4.add(lamp); const cage = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.3, 8, 1, true), new THREE.MeshStandardMaterial({ color: 0x2a2622, wireframe: true })); cage.position.copy(lamp.position); g4.add(cage);
+    const plamp = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), lampM); plamp.position.set(HW + 0.35, 2.2, -1.1); g4.add(plamp);
+    if (game.pool) { houseLight = game.pool.add(0xffc98a, 16, 1.5, hg, 0, WH + 0.2, 0); stoveLight = game.pool.add(0xff8a3c, 9, 1.7, hg, -HW + 1.6, 0.7, HD - 1.4); }
   }
+  function stoneD() { return M(0x57534c, 1); }
   const walls = []; let wallsOn = false;
   {
     const boxAt = (lx, lz, hx, hz) => { const [x, z] = toW(HX + lx, HZ + lz); return { x, z, hx, hz, c: C, s: S, br: Math.hypot(hx, hz) }; };
-    walls.push(boxAt(0, -HD, HW + 0.2, 0.2), boxAt(0, HD, HW + 0.2, 0.2), boxAt(-HW, 0, 0.2, HD), boxAt(HW, -HD / 2 - 0.3, 0.2, HD / 2 - 0.3), boxAt(HW, HD / 2 + 0.3, 0.2, HD / 2 - 0.3));
+    walls.push(boxAt(0, -HD, HW + 0.2, 0.2), boxAt(0, HD, HW + 0.2, 0.2), boxAt(-HW, 0, 0.2, HD), boxAt(HW, -HD / 2 - 0.375, 0.2, HD / 2 - 0.375), boxAt(HW, HD / 2 + 0.375, 0.2, HD / 2 - 0.375));
+    walls.push(boxAt(-HW + 1.5, -HD + 1.0, 1.15, 0.6), boxAt(1.2, -HD + 1.1, 0.8, 0.5), boxAt(-HW + 0.9, HD - 1.3, 0.6, 0.7));      // bed, table, stove
   }
   const showHouse = () => {
     const n = H.house | 0; stage[0].visible = n < 1; for (let i = 1; i <= 4; i++) stage[i].visible = n >= i;
-    if (n >= 2 && !wallsOn) { wallsOn = true; structures.colBoxes.push(...walls); } else if (n < 2 && wallsOn) { wallsOn = false; for (const w of walls) { const i = structures.colBoxes.indexOf(w); if (i >= 0) structures.colBoxes.splice(i, 1); } }
+    if (n >= 2 && !wallsOn) { wallsOn = true; structures.colBoxes.push(...walls.slice(0, 5)); } else if (n < 2 && wallsOn) { wallsOn = false; for (const w of walls) { const i = structures.colBoxes.indexOf(w); if (i >= 0) structures.colBoxes.splice(i, 1); } }
+    if (n >= 4 && !showHouse.furn) { showHouse.furn = true; structures.colBoxes.push(...walls.slice(5)); }
+    if (plotSign) plotSign.visible = n < 4;
   };
-  { const [x, z] = toW(HX + HW + 1.6, HZ); const g = new THREE.Group(); g.position.set(x, groundH(x, z), z); g.rotation.y = -hs.yaw + 1.5708; root.add(g); sign(g, 'HOUSE PLOT', 1.9, 0, 1.7); stations.push({ id: 'build', label: 'House plot', verb: 'Build the house', x, z, r: 2.6, g }); }
-  const bed = (() => { const [x, z] = toW(HX - HW + 1.5, HZ - HD + 1.2); return { x, z }; })();
+  let plotSign = null;
+  { const [x, z] = toW(HX + HW + 3.4, HZ + 2.6); const g = new THREE.Group(); g.position.set(x, groundH(x, z), z); g.rotation.y = -hs.yaw + 1.5708; root.add(g); sign(g, 'HOUSE PLOT', 0, 0, 1.7); plotSign = g; const [sx, sz] = toW(HX + HW + 1.9, HZ); stations.push({ id: 'build', label: 'House plot', verb: 'Build the house', x: sx, z: sz, r: 2.6, g, off: () => H.house >= 4 }); }
+  const bed = (() => { const [x, z] = toW(HX - HW + 1.9, HZ - HD + 1.9); return { x, z }; })();
+  const inHouse = (x, z) => { const [lx, lz] = toL(x, z); return Math.abs(lx - HX) < HW && Math.abs(lz - HZ) < HD; };
 
   // ---- cattle shed: a railed pen with a roofed shelter at the back, a trough and hay; the rope hangs on the gate post
   const PX = 9, PZ = 8, PW = 5.5, PD = 4.5, pen = (() => { const [x, z] = toW(PX, PZ); return { x, z }; })();
@@ -152,14 +188,15 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
   };
   // riding works like the bike, except the horse keeps its own feet: W and S set the pace (Shift to gallop), A and D turn it, it leans
   // into the turn, and it never falls over. The view goes to third person when you mount (V switches) and swings round behind it.
-  const R = { h: 0, v: 0, third: false, yawSet: 0, hold: 0 };
+  const R = { h: 0, v: 0, third: false, yawSet: 0, hold: 0, st: 1, blown: false, hoof: 0, dust: 0, last: null, air: false };
+  let hbar = null; try { hbar = document.createElement('div'); hbar.id = 'horsebar'; hbar.innerHTML = '<span>HORSE</span><i><u></u></i>'; hbar.style.display = 'none'; document.body.appendChild(hbar); } catch (e) { /* no DOM */ }
   const mount = (a) => {
     if (lead === a) lead = null; a.led = false; a.ridden = true; a.wasPenned = a.penned; a.penned = false; player.mount = a; player.pos.x = a.x; player.pos.z = a.z; player.vel.set(0, 0, 0);
-    R.h = a.h; R.v = 0; R.third = !!player.third; player.third = true; R.yawSet = player.yaw; R.hold = 0; player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: 0 };
-    if (audio.call) audio.call('whinny', 3, 0); say('Riding: W S pace, A D steer, Shift gallop, V view, E get down.', 5200);
+    R.h = a.h; R.v = 0; R.last = a; a.whistle = false; R.third = !!player.third; player.third = true; R.yawSet = player.yaw; R.hold = 0; player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: 0 };
+    if (audio.call) audio.call('whinny', 3, 0); say('Riding: W S pace, A D steer, Shift gallop, Space jump, V view, E get down. Z whistles it back to you.', 6400);
   };
   const dismount = () => {
-    const a = player.mount; if (!a) return; player.mount = null; player.ride = null; a.ridden = false; a.speed = 0; a.lean = 0; player.third = R.third;
+    const a = player.mount; if (!a) return; player.mount = null; player.ride = null; a.ridden = false; a.speed = 0; a.lean = 0; a.lift = 0; player.third = R.third; if (hbar) hbar.style.display = 'none';
     const sx = -Math.sin(a.h), sz = Math.cos(a.h); player.pos.x = a.x + sx * 1.5; player.pos.z = a.z + sz * 1.5; player.vel.set(0, 0, 0);
     if (inPen(a.x, a.z)) penIt(a); else { a.home = { x: a.x, z: a.z, r: 10 }; a.state = 'idle'; a.st = 6; }
   };
@@ -180,6 +217,12 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
     if (e.repeat) return;
     if (e.code === 'KeyE' && shop.isOpen) { game.resume && game.resume(); return; }
     if (e.code === 'KeyX' && player.active && !game.dead && !player.seated) { shop.eat(); return; }
+    if (e.code === 'KeyZ' && player.active && !game.dead && !player.seated && !player.mount) {
+      const h = R.last && !R.last.dead ? R.last : animals.list.find((q) => q.kind === 'horse' && q.paid && !q.dead);
+      if (!h) { say('No horse knows you yet. Rope one and ride it first.', 2600); return; }
+      const d = Math.hypot(h.x - player.pos.x, h.z - player.pos.z); if (d > 260) { say('Your horse is too far away to hear.', 2200); return; }
+      h.penned = false; h.led = true; h.whistle = true; h.stuck = 0; if (audio._tone && audio.ready) { audio._tone(1700, 2700, 0.22, 0.16, 0, 'sine'); audio._tone(2700, 2000, 0.3, 0.16, 0, 'sine', 0.26); } say(d < 12 ? 'Your horse is right here.' : 'You whistle. Your horse is coming.', 2400); return;
+    }
     if (e.code !== 'KeyE' || !player.active || game.dead || player.seated || !cur) return;
     const t = cur;
     if (t.kind === 'station') { if (t.s.id === 'chop') { if (chopCd <= 0) { chopCd = 0.85; swing = 1; if (H.wood >= 40) say('You cannot carry more wood. Build with it at the house plot.'); else { shop.gain('wood', 1, true); if (audio.thunk) audio.thunk(0.9); say('Wood ' + H.wood, 900); } } } else game.openShop(t.s.id); }
@@ -235,6 +278,8 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
   };
   const out = {
     pos: hs, sync, camps, missions: MISSIONS,
+    /** under the finished roof: no rain in here */
+    indoors: () => H.house >= 3 && inHouse(player.pos.x, player.pos.z),
     /** main.js reports every kill so the hunting missions can count them */
     onKill(kind) { H.kills[kind] = (H.kills[kind] || 0) + 1; },
     /** the station the player is standing at, if any */
@@ -243,18 +288,33 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
       missions(dt);
       chopCd -= dt; const px = player.pos.x, pz = player.pos.z, far = Math.hypot(px - hs.x, pz - hs.z) > 260;
       if (fire) { fire.scale.set(1 + 0.12 * Math.sin(t * 17), 1 + 0.22 * Math.sin(t * 11.3 + 1), 1 + 0.12 * Math.sin(t * 13)); fire.rotation.y = t * 3; }
+      { const lit = H.house >= 4, nt = player.night ? 1 : 0.35, inside = lit && inHouse(px, pz);
+        if (houseLight) houseLight.intensity = lit ? (inside ? 16 : 9 * nt) * (0.94 + 0.06 * Math.sin(t * 9)) : 0; if (stoveLight) stoveLight.intensity = lit ? (7 + 2.5 * Math.sin(t * 12) * Math.sin(t * 5.3)) * (inside ? 1 : nt) : 0;
+        glass.emissiveIntensity = lit ? 0.25 + 0.9 * (player.night ? 1 : 0) : 0; stoveGlow.color.setRGB(1, 0.42 + 0.1 * Math.sin(t * 10), 0.14);
+        for (const sp of smokeP) { const u = ((t * 0.22 + sp.userData.i / smokeP.length) % 1); sp.visible = lit; sp.position.y = WH + 3.4 + u * 5; sp.position.x = -HW + 0.2 + u * u * 1.6; sp.material.opacity = 0.32 * (1 - u); sp.scale.setScalar(0.7 + u * 2.4); } }
       if (axe) { swing = Math.max(0, swing - dt * 3.2); axe.rotation.z = -0.5 - Math.sin(swing * Math.PI) * 1.3; }
       // riding: the horse goes where you go
       const m = player.mount;
       if (m) {
         if (m.dead || player.mode === 'swim' || game.dead) dismount();
         else {
-          const K = player.keys, on = (c) => K && K.has(c), thr = (on('KeyW') || on('ArrowUp') ? 1 : 0) - (on('KeyS') || on('ArrowDown') ? 1 : 0), st = (on('KeyD') ? 1 : 0) - (on('KeyA') ? 1 : 0), top = on('ShiftLeft') || on('ShiftRight') ? 13.5 : 7.2;
+          const K = player.keys, on = (c) => K && K.has(c), thr = (on('KeyW') || on('ArrowUp') ? 1 : 0) - (on('KeyS') || on('ArrowDown') ? 1 : 0), st = (on('KeyD') ? 1 : 0) - (on('KeyA') ? 1 : 0), wantGallop = on('ShiftLeft') || on('ShiftRight');
+          // wind: a gallop spends it, anything slower gives it back; a blown horse will not gallop again until it has some breath
+          if (wantGallop && !R.blown && R.v > 8) R.st = Math.max(0, R.st - dt / 22); else R.st = Math.min(1, R.st + dt / (Math.abs(R.v) < 3 ? 9 : 16));
+          if (R.st <= 0 && !R.blown) { R.blown = true; say('Your horse is blown. Let it walk a while.', 2600); if (audio.call) audio.call('whinny', 6, 0); } else if (R.blown && R.st > 0.35) R.blown = false;
+          const top = wantGallop && !R.blown ? 13.8 : 7.2;
+          if (hbar) { hbar.style.display = ''; hbar.firstChild.nextSibling.firstChild.style.width = Math.round(R.st * 100) + '%'; hbar.classList.toggle('low', R.blown); }
           if (thr > 0) R.v = R.v < top ? Math.min(top, R.v + (R.v < 0 ? 12 : 5.5) * dt) : Math.max(top, R.v - 4 * dt); else if (thr < 0) R.v = Math.max(-2.4, R.v - (R.v > 0 ? 11 : 3) * dt); else R.v -= Math.sign(R.v) * Math.min(Math.abs(R.v), 2.4 * dt);
           const real = Math.hypot(player.vel.x, player.vel.z); if (real < Math.abs(R.v) - 2.5) R.v = Math.sign(R.v) * (real + 2.5);            // a wall or a cliff stops the horse, not just the rider
           const pace = Math.min(1, Math.abs(R.v) / 13.5), rate = Math.abs(R.v) > 0.4 ? 1.75 - 0.85 * pace : 0.9; R.h += st * rate * dt * (R.v < -0.2 ? -1 : 1);
           player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: R.v };
           H.rideM = (H.rideM || 0) + real * dt; m.x = px; m.z = pz; m.circ.x = px; m.circ.z = pz; m.speed = real; m.h = R.h; m.hpT = 0.08; m.lean = -st * pace * 0.24;
+          // jumping: the horse leaves the ground with you, and lands with a thump
+          const lift = Math.max(0, player.pos.y - player.eye - groundH(px, pz)); m.lift = lift > 0.08 ? lift : 0;
+          if (lift > 0.35) R.air = true; else if (R.air) { R.air = false; if (audio.thud) audio.thud(0.9); game.shakeT = Math.max(game.shakeT || 0, 0.18); if (weapons.impact) weapons.impact(px, groundH(px, pz) + 0.1, pz, 1.6); }
+          // hoofbeats in time with the pace, and dust kicked up at a gallop
+          R.hoof -= dt * (0.9 + real * 0.42); if (R.hoof <= 0 && real > 0.8 && !R.air) { R.hoof = 1; if (audio.step) audio.step('grass', 0.6 + pace * 0.8, false); }
+          R.dust -= dt; if (real > 9 && R.dust <= 0 && !R.air && weapons.impact) { R.dust = 0.22; weapons.impact(px - Math.cos(R.h) * 1.1, groundH(px, pz) + 0.1, pz - Math.sin(R.h) * 1.1, 0.9); }
           // the view comes round behind the horse unless you are looking about with the mouse
           if (Math.abs(player.yaw - R.yawSet) > 0.004) R.hold = 1.6; R.hold -= dt;
           if (R.hold <= 0 && Math.abs(R.v) > 1) { const want = Math.atan2(-Math.cos(R.h), -Math.sin(R.h)); let dy = want - player.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); player.yaw += dy * Math.min(1, dt * 2.6); }
@@ -277,9 +337,9 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
         else if (m) { cur = { kind: 'dismount', quiet: Math.hypot(player.vel.x, player.vel.z) > 1.5 }; label = inPen(px, pz) ? 'Stable the horse' : 'Get down'; }
         else if (!far) {
           let bd = 1e9;
-          for (const s of stations) { const d = Math.hypot(s.x - px, s.z - pz); if (d < s.r && d < bd) { bd = d; cur = { kind: 'station', s }; label = s.id === 'chop' ? 'Chop wood  (' + H.wood + ')' : s.verb; } }
+          for (const s of stations) { if (s.off && s.off()) continue; const d = Math.hypot(s.x - px, s.z - pz); if (d < s.r && d < bd) { bd = d; cur = { kind: 'station', s }; label = s.id === 'chop' ? 'Chop wood  (' + H.wood + ')' : s.verb; } }
           if (!H.rope) { const d = Math.hypot(post.x - px, post.z - pz); if (d < 2.2 && d < bd) { bd = d; cur = { kind: 'rope' }; label = 'Take the rope'; } }
-          if (H.house >= 4) { const d = Math.hypot(bed.x - px, bed.z - pz); if (d < 1.8 && d < bd) { bd = d; cur = { kind: 'bed' }; label = 'Sleep until morning'; } }
+          if (H.house >= 4) { const d = Math.hypot(bed.x - px, bed.z - pz); if (d < 2.3 && d < bd) { bd = d; cur = { kind: 'bed' }; label = 'Sleep until morning'; } }
         }
         if (!m && !cur) for (const c of camps) { if (H.camps[c.i]) continue; if (Math.hypot(c.x - px, c.z - pz) < 4.2) { cur = { kind: 'camp', c }; label = 'Open the strongbox'; } }
         if (!m) {
