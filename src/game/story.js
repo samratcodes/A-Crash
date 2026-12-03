@@ -224,7 +224,7 @@ export function makeStory(game, ctx) {
       setTimeout(() => { if (game.ui) game.ui.say('Wrapped in oilcloth behind the altar: a 40 mm grenade launcher and a box of shells. Now you can hit them from far away (slot ' + (game.weapons.slotOf ? game.weapons.slotOf('launcher') + 1 : 1) + ').', 5200, 'nar'); }, 7000);
     };
     // he puts his shoulder to it. Stone grinds; the seam of the door splits with light, and the light takes everything
-    if (audio.thud) audio.thud(1.5); if (audio.grunt) audio.grunt(); game.shakeT = Math.max(game.shakeT || 0, 0.7);
+    if (audio.templeDoor) audio.templeDoor(); game.shakeT = Math.max(game.shakeT || 0, 0.7);
     let glare = null; try { glare = document.createElement('div'); glare.style.cssText = 'position:fixed;inset:0;z-index:34;pointer-events:none;opacity:0;transition:opacity 1.5s ease-in;background:radial-gradient(circle at 50% 46%,#fffdf2 0%,#fff3c4 34%,#ffd97a 70%,#e9a93a 100%)'; document.body.appendChild(glare); requestAnimationFrame(() => requestAnimationFrame(() => { glare.style.opacity = '1'; })); } catch (e) { /* no DOM */ }
     setTimeout(() => { if (audio.shard) audio.shard(); }, 350);
     const lift = () => { if (!glare) return; const g = glare; glare = null; g.style.transition = 'opacity 1.6s ease-out'; g.style.opacity = '0'; setTimeout(() => g.remove(), 1800); };

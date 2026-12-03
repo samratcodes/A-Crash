@@ -60,7 +60,7 @@ export function makeHeli(game) {
   };
   // capture phase: runs before the ground-vehicle handler, so stepping out of a jeep next to the helicopter does not also board it
   addEventListener('keydown', (e) => {
-    if (e.repeat || !player.active || game.dead || e.code !== 'KeyE') return;
+    if (e.repeat || !player.active || game.dead || !(e.code === 'Enter' || e.code === 'NumpadEnter')) return;
     if (out.seated) out.exit(); else if (!player.seated && nearPad()) out.board();
   }, true);
 
@@ -78,7 +78,7 @@ export function makeHeli(game) {
       // parked: the rotor winds down, and a prompt appears when the player is next to it
       out.rpm = Math.max(0, out.rpm - dt * 0.25); spin += dt * 40 * out.rpm; R.rotor.rotation.y = spin; R.trotor.rotation.z = spin * 1.6; place();
       const near = nearPad(); out.near = near;
-      if (prompt && dt > 0) { if (near && !player.underwater) { prompt.classList.remove('hidden'); if (prompt.dataset.h !== '1') { prompt.dataset.h = '1'; prompt.innerHTML = '<b>E</b> Board the helicopter'; } } else if (prompt.dataset.h === '1') { prompt.dataset.h = ''; prompt.classList.add('hidden'); } }
+      if (prompt && dt > 0) { if (near && !player.underwater) { prompt.classList.remove('hidden'); if (prompt.dataset.h !== '1') { prompt.dataset.h = '1'; prompt.innerHTML = '<b>Enter</b> Board the helicopter'; } } else if (prompt.dataset.h === '1') { prompt.dataset.h = ''; prompt.classList.add('hidden'); } }
       out.speed = 0; out.alt = out.p.y - groundH(out.p.x, out.p.z);
       return;
     }
@@ -135,7 +135,7 @@ export function makeHeli(game) {
     player.spot.intensity += (0 - player.spot.intensity) * 0.3;
     game.heliAudio = { rpm: out.rpm, thr: out.thr };
     const kmh = Math.round(out.speed * 3.6);
-    hud.textContent = (out.rpm < 0.96 ? 'ROTOR  ' + Math.round(out.rpm * 100) + '%\n' : '') + 'ALT  ' + Math.max(0, Math.round(out.alt)) + ' m   ·   ' + kmh + ' km/h' + (lastGround < 1.2 && out.rpm > 0.9 ? '\nSPACE up · C down · W/S fly · A/D turn · E exit when landed' : '');
+    hud.textContent = (out.rpm < 0.96 ? 'ROTOR  ' + Math.round(out.rpm * 100) + '%\n' : '') + 'ALT  ' + Math.max(0, Math.round(out.alt)) + ' m   ·   ' + kmh + ' km/h' + (lastGround < 1.2 && out.rpm > 0.9 ? '\nSPACE up · C down · W/S fly · A/D turn · Enter exit when landed' : '');
   };
   out.debug = () => ({ mode: out.mode, seated: out.seated, p: out.p.toArray().map((v) => +v.toFixed(1)), v: out.v.toArray().map((v) => +v.toFixed(1)), rpm: +out.rpm.toFixed(2), alt: +out.alt.toFixed(1), h: +out.h.toFixed(2) });
   return out;

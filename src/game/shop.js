@@ -1,7 +1,7 @@
 // Coins and the homestead's trades.
 // Coins come from kills (more for bigger animals, a bonus for headshots), bike stunts and animals brought to the cattle shed. They are
 // spent at the stations in the homestead (homestead.js): each station opens this panel with only its own goods.
-import { AMMO, WEAPONS } from './weapons.js';
+import { AMMO, WEAPONS, GOODS_WT } from './weapons.js';
 
 export const KILL_COINS = { wolf: 12, tiger: 35, bear: 40, elephant: 30, wraith: 10, raptor: 25, trex: 150, trike: 40, steg: 40, cow: 0, horse: 0 };
 
@@ -69,7 +69,14 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
       if (audio.coin) audio.coin();
     },
     /** raw materials: wood from the chopping block, meat and hides from animals */
-    gain(k, n, quiet) { H[k] = Math.min(k === 'wood' ? 40 : 30, (H[k] || 0) + n); weapons.markDirty && weapons.markDirty(); if (!quiet) ui.toast('+' + n + ' ' + RES[k], 1500); },
+    /** add goods to the bag, as many as fit (by weight, and by the stack limit); returns how many went in */
+    gain(k, n, quiet) {
+      const room = GOODS_WT[k] ? Math.floor((weapons.capacity() - weapons.weight()) / GOODS_WT[k] + 1e-6) : n, lim = (k === 'wood' ? 40 : 30) - (H[k] || 0), m = Math.max(0, Math.min(n, room, lim));
+      H[k] = (H[k] || 0) + m; weapons.markDirty && weapons.markDirty();
+      if (m < n) ui.toast(room < n && room <= lim ? 'Your bag is too heavy for more ' + RES[k] + ' (' + weapons.weight().toFixed(0) + ' / ' + weapons.capacity() + ' kg)' : 'You cannot carry more ' + RES[k], 2400);
+      else if (!quiet) ui.toast('+' + n + ' ' + RES[k], 1500);
+      return m;
+    },
     eat() { if (H.food <= 0) { ui.toast('No rations. Cook meat at the fire in the homestead.', 2400); return false; } const h = game.health; if (h && h.hp >= h.max - 1) { ui.toast('You are not hungry', 1600); return false; } H.food -= 1; heal(30); if (audio.pickup) audio.pickup(); ui.toast('Ate a ration  +30', 1600); weapons.markDirty && weapons.markDirty(); return true; },
     open(at) { if (!el) return; station = STATIONS[at] ? at : 'locker'; render(); el.classList.add('on'); out.isOpen = true; },
     close() { if (!el) return; el.classList.remove('on'); out.isOpen = false; },
@@ -83,6 +90,7 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
     const it = ITEMS[+b.dataset.i]; if (!it.can() || S.coins < it.price || !hasNeed(it)) return;
     S.coins -= it.price; if (it.need) for (const k of Object.keys(it.need)) H[k] -= it.need[k];
     const nm = it.name; it.give(); weapons.markDirty && weapons.markDirty(); paint(); render();
+    if (weapons.weight() > weapons.capacity() + 1e-6) ui.toast('That put your bag over its limit: you will walk slowly until you drop something', 3600);
     if (audio.pickup) audio.pickup();
     ui.toast(STATIONS[station].title + ': ' + nm, 2200);
   });

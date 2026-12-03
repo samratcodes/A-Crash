@@ -77,6 +77,7 @@ export const SOUNDS = {
   thunk: 'down.wav',          // putting an item down / dull impact
   page: 'page.mp3',           // journal page
   door: '',           // (available for your own use)
+  templeDoor: 'temple_door.mp3',   // the temple's stone door: the latch gives, stone grinds on stone, the hinge groans, it comes to rest
   sizzle: 'lava.mp3',         // lava / burning
 
   // ---- world ----
@@ -422,6 +423,7 @@ export class Audio {
   pickup(kind = 'item') { if (!this.ready) return; if (this._play('pickup_' + (kind === 'med' || kind === 'gun' ? kind : 'item'))) return; if (kind === 'med') { this._tone(520, 520, 0.18, 0.1, 0, 'sine'); this._tone(660, 660, 0.3, 0.1, 0, 'sine', 0.12); this._tone(880, 880, 0.5, 0.09, 0, 'sine', 0.26); } else if (kind === 'gun') { this._noise(this.white, 0.05, 'bandpass', 2200, 3, 0.2); this._tone(330, 330, 0.25, 0.09, 0, 'triangle', 0.08); this._tone(495, 495, 0.4, 0.08, 0, 'triangle', 0.2); } else { this._tone(440, 440, 0.2, 0.09, 0, 'triangle'); this._tone(660, 660, 0.4, 0.09, 0, 'triangle', 0.12); } }
   portal() { if (!this.ready) return; if (this._play('portal')) return; this._tone(110, 880, 1.6, 0.18, 0, 'sine'); this._tone(165, 1320, 1.6, 0.1, 0, 'triangle', 0.05); this._noise(this.pink, 2.2, 'bandpass', 600, 0.4, 0.3, 0, 2400); this._noise(this.white, 1.5, 'highpass', 3000, 0.3, 0.06, 0, 0, 0.3); }
   sizzle() { if (!this.ready) return; if (this._play('sizzle')) return; this._noise(this.white, 0.9, 'bandpass', 2800, 0.6, 0.35, 0, 600); this._noise(this.pink, 1.1, 'lowpass', 260, 0.5, 0.5); this._tone(240, 40, 0.9, 0.2, 0, 'sawtooth'); }
+  templeDoor() { if (!this.ready) return; if (this._play('templeDoor', { gain: 1.25 })) return; this.thud(1.4); }
   door() { if (!this.ready) return; if (this._play('door')) return; this._tone(160, 90, 0.2, 0.18); this._noise(this.white, 0.08, 'bandpass', 700, 1.5, 0.08); }
   // ---------------------------------------------------------------- story & horror cues
   fanfare() { // triumphant brass-like swell + timpani for the ending

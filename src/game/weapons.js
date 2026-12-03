@@ -32,6 +32,8 @@ export const WEAPONS = {
 };
 export const ORDER = ['pistol', 'rifle', 'smg', 'shotgun', 'sniper', 'revolver', 'launcher'];
 export const ITEM_WT = { med: 3, bandage: 1, armor: 6, relic: 1 };
+/** what the homestead's goods weigh in the bag, per piece (kg) */
+export const GOODS_WT = { wood: 1.5, meat: 1, hide: 1.5, food: 0.5 };
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
 const seg = (x, a, b) => clamp((x - a) / (b - a), 0, 1);          // 0..1 ramp between a and b
@@ -244,7 +246,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
   for (let i = 0; i < 3; i++) { const m = grenGeo.clone(); m.visible = false; scene.add(m); grenades.push({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), w: new THREE.Vector3(), t: 0, m }); }
 
   // ---- bag weight
-  const weight = () => { let w = S.med * ITEM_WT.med + S.bandage * ITEM_WT.bandage + S.armorBag * ITEM_WT.armor + S.relics * ITEM_WT.relic; for (const k of ORDER) if (S.have[k]) w += WEAPONS[k].wt; for (const a in AMMO) w += S.ammo[a] * AMMO[a].w; return w; };
+  const weight = () => { let w = S.med * ITEM_WT.med + S.bandage * ITEM_WT.bandage + S.armorBag * ITEM_WT.armor + S.relics * ITEM_WT.relic; if (S.home) for (const g in GOODS_WT) w += (S.home[g] || 0) * GOODS_WT[g]; for (const k of ORDER) if (S.have[k]) w += WEAPONS[k].wt; for (const a in AMMO) w += S.ammo[a] * AMMO[a].w; return w; };
   // ---- carried guns: slot 1 / 2 hold a long gun each, slot 3 (the pocket) always a pistol or revolver; the rest rides in the backpack
   const MED_T = 5.5, BAND_T = 3.0, SLOT_NAMES = ['First weapon', 'Second weapon', 'Sidearm (pocket)'], FIRE_MODE = { pistol: 'SEMI', rifle: 'AUTO', smg: 'AUTO', shotgun: 'PUMP', sniper: 'BOLT', revolver: 'SINGLE', launcher: 'SINGLE' };
   const shortName = (k) => WEAPONS[k].name.replace(' Rifle', '').replace('Pump ', '').replace('Magnum ', '').replace('Grenade ', 'Gren. ');
@@ -257,8 +259,13 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
     weight, capacity: () => S.cap,
     isSide, slotOf, SLOT_NAMES, FIRE_MODE,
     canTake(kind) {
-      let w = ITEM_WT[kind] || 0; if (WEAPONS[kind]) w = S.have[kind] ? 0 : WEAPONS[kind].wt; if (AMMO_BY_PICKUP[kind]) { const t = AMMO_BY_PICKUP[kind]; if (S.ammo[t] >= AMMO[t].cap) return false; w = AMMO[t].pick * AMMO[t].w; }
-      return weight() + w <= S.cap + 1e-6;
+      return !api.whyNot(kind);
+    },
+    /** why an item cannot go in the bag: 'pouch' (that ammunition is at its limit), 'weight' (the bag is too heavy) or '' */
+    whyNot(kind) {
+      let w = ITEM_WT[kind] || GOODS_WT[kind] || 0; if (WEAPONS[kind]) w = S.have[kind] ? 0 : WEAPONS[kind].wt;
+      if (AMMO_BY_PICKUP[kind]) { const t = AMMO_BY_PICKUP[kind]; if (S.ammo[t] >= AMMO[t].cap) return 'pouch'; w = Math.min(AMMO[t].pick, AMMO[t].cap - S.ammo[t]) * AMMO[t].w; }
+      return weight() + w <= S.cap + 1e-6 ? '' : 'weight';
     },
     /** where a gun goes when it is picked up: a free body slot of its kind, otherwise the backpack */
     give(kind, quiet) {

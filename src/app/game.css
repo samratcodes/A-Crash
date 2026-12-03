@@ -656,3 +656,5 @@ body.cine #missions{display:none}
 
 #cut.world #cutArt{background:transparent}
 body.cine #hud>#cut,body.cine #hud>#cut *{visibility:visible!important}
+
+#bCapBar.full{background:#e0573f}

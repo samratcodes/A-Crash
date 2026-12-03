@@ -2,7 +2,7 @@
 // sidearm), the backpack list with USE / DROP in the middle, and what lies on the ground nearby on the right (hover an item and press TAKE).
 // Guns can be dragged between the slots, the backpack and the ground. Icons are rendered once from the real 3D models.
 import * as THREE from 'three';
-import { ORDER } from './weapons.js';
+import { ORDER, GOODS_WT } from './weapons.js';
 
 const ITEM_TXT = {
   med: ['Medkit', 'Restores 70 health. It takes about five seconds and you must stand still the whole time: moving, shooting or being hit stops it and the medkit is not used up. Key M.'],
@@ -52,6 +52,13 @@ export function makeInventory(game, { weapons, pickups, ui, audio, $ }) {
       const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.25 });
       const MM = pickups.models; const mk = (kind, key) => { if (MM[kind]) { const m = new THREE.Mesh(MM[kind], mat); out[key || kind] = snap(m, false); } };
       for (const a in A) mk(A[a].pk, a); mk('med'); mk('bandage'); mk('armor'); mk('relic');
+      // the homestead's goods: drawn flat, like a supply sticker
+      const draw = (key, fn) => { const c = document.createElement('canvas'); c.width = WPX; c.height = HPX; const g = c.getContext('2d'); g.translate(WPX / 2, HPX / 2); fn(g); out[key] = c.toDataURL('image/png'); };
+      const log = (g, x, y, r) => { g.fillStyle = '#6b4526'; g.fillRect(x - 60, y - r, 60, r * 2); g.beginPath(); g.arc(x, y, r, 0, 6.3); g.fillStyle = '#d9b07a'; g.fill(); g.strokeStyle = '#8d6538'; g.lineWidth = 3; for (const k of [0.62, 0.3]) { g.beginPath(); g.arc(x, y, r * k, 0, 6.3); g.stroke(); } };
+      draw('wood', (g) => { log(g, 30, 22, 26); log(g, 58, 22, 26); log(g, 44, -18, 26); });
+      draw('meat', (g) => { g.fillStyle = '#efe6d6'; g.fillRect(14, -8, 62, 16); g.beginPath(); g.arc(78, -10, 11, 0, 6.3); g.arc(78, 10, 11, 0, 6.3); g.fill(); g.beginPath(); g.ellipse(-16, 0, 52, 40, -0.3, 0, 6.3); g.fillStyle = '#b5363a'; g.fill(); g.beginPath(); g.ellipse(-22, -4, 30, 20, -0.3, 0, 6.3); g.fillStyle = '#d65a5c'; g.fill(); });
+      draw('hide', (g) => { g.beginPath(); g.moveTo(-70, -30); g.quadraticCurveTo(-40, -60, 0, -44); g.quadraticCurveTo(40, -62, 72, -28); g.quadraticCurveTo(58, 0, 74, 34); g.quadraticCurveTo(30, 58, 0, 44); g.quadraticCurveTo(-36, 62, -72, 34); g.quadraticCurveTo(-56, 0, -70, -30); g.fillStyle = '#9a6b3f'; g.fill(); g.strokeStyle = '#5d3d20'; g.lineWidth = 3; g.stroke(); });
+      draw('food', (g) => { g.fillStyle = '#7a5a2e'; g.beginPath(); g.roundRect(-62, -30, 124, 60, 10); g.fill(); g.fillStyle = '#d8c38f'; g.fillRect(-62, -8, 124, 16); g.fillStyle = '#3b2a14'; g.font = 'bold 15px system-ui'; g.textAlign = 'center'; g.fillText('RATION', 0, 5); });
     } catch (e) { console.warn('icons', e); }
     r.setRenderTarget(oldT); r.setClearColor(oldC, oldA); r.autoClear = oldAuto; r.shadowMap.autoUpdate = oldSM; rt.dispose();
     return out;
@@ -69,6 +76,8 @@ export function makeInventory(game, { weapons, pickups, ui, audio, $ }) {
     if (S.bandage) L.push({ id: 'bandage', kind: 'bandage', name: 'Bandage', n: S.bandage, icon: 'bandage', sub: 'Heals 25 · 3 s · B' });
     if (S.armorBag) L.push({ id: 'armorBag', kind: 'armorBag', name: 'Body armour', n: S.armorBag, icon: 'armor', sub: 'Spare vest' });
     if (S.relics) L.push({ id: 'relic', kind: 'relic', name: 'Golden relic', n: S.relics, icon: 'relic', sub: 'Collectible' });
+    const H = S.home || {}, GN = { wood: ['Firewood', 'For the house plot · ' + GOODS_WT.wood + ' kg each'], meat: ['Raw meat', 'Cook it at the homestead fire · ' + GOODS_WT.meat + ' kg each'], hide: ['Animal hide', 'Sell it at the locker · ' + GOODS_WT.hide + ' kg each'], food: ['Cooked ration', 'Heals 30 · X · ' + GOODS_WT.food + ' kg each'] };
+    for (const k in GN) if (H[k] > 0) L.push({ id: 'good:' + k, kind: 'good', g: k, name: GN[k][0], n: H[k], icon: k, sub: GN[k][1] });
     return L;
   }
   function gunDetail(k) {
@@ -128,6 +137,7 @@ export function makeInventory(game, { weapons, pickups, ui, audio, $ }) {
     const rows = [];
     for (const k of S.stash) rows.push(`<div class="brow ${sel === 'g:' + k ? 'sel' : ''}" data-id="g:${k}" data-drag="g:${k}" draggable="true">${ico(k)}<div class="rn"><b>${W[k].name}</b><small>${W[k].cls} · ${gunLine(k)}</small></div><div class="rb"><button data-act="equip" data-id="${k}">EQUIP</button><button data-act="drop" data-id="${k}">DROP</button></div></div>`);
     for (const q of supplies()) {
+      if (q.kind === 'good') { rows.push(`<div class="brow ${sel === q.id ? 'sel' : ''}" data-id="${q.id}">${ico(q.icon)}<div class="rn"><b>${q.name}</b><small>${q.sub}</small></div><span class="cnt">×${q.n}</span><div class="rb">${q.g === 'food' ? `<button data-act="eat" data-id="food">EAT</button>` : ''}<button data-act="dropgood" data-id="${q.g}">DROP</button></div></div>`); continue; }
       const use = q.kind === 'med' ? `<button data-act="use" data-id="med">USE</button>` : q.kind === 'bandage' ? `<button data-act="use" data-id="bandage">USE</button>` : q.kind === 'armorBag' ? `<button data-act="use" data-id="armor">WEAR</button>` : '';
       const dr = q.kind === 'relic' ? '' : `<button data-act="dropitem" data-id="${q.kind === 'ammo' ? q.a : q.kind}">DROP</button>`;
       rows.push(`<div class="brow ${sel === q.id ? 'sel' : ''}" data-id="${q.id}" ${q.kind === 'relic' ? '' : `data-drag="item:${q.kind === 'ammo' ? q.a : q.kind}" draggable="true"`}>${ico(q.icon)}<div class="rn"><b>${q.name}</b><small>${q.sub}</small></div><span class="cnt">×${q.n}</span><div class="rb">${use}${dr}</div></div>`);
@@ -158,10 +168,12 @@ export function makeInventory(game, { weapons, pickups, ui, audio, $ }) {
     else if (a === 'takeoff') { if (S.armor > 0) { S.armor = 0; S.armorBag++; weapons.touch(); } }
     else if (a === 'drop') { if (dropOne(id)) ui.toast(W[id].name + ' dropped', 1800, true); }
     else if (a === 'dropitem') dropOne(id);
+    else if (a === 'dropgood') { const H = S.home; if (H && H[id] > 0) { H[id] -= 1; weapons.touch(); audio.thunk(0.5); } }
+    else if (a === 'eat') { if (game.shop && game.shop.eat) game.shop.eat(); }
     else if (a === 'take') takeGround(+id);
     render();
   }
-  function takeGround(i) { const it = el._near && el._near[i]; if (!it) return; if (weapons.canTake(it.kind)) { pickups.take(it); sel = null; } else ui.toast('Your bag is full', 1800, true); }
+  function takeGround(i) { const it = el._near && el._near[i]; if (!it) return; const why = weapons.whyNot(it.kind); if (!why) { pickups.take(it); sel = null; } else ui.toast(why === 'pouch' ? 'Your pouch for that ammunition is full' : 'Too heavy: drop or use something first', 2000, true); }
 
   // ---------------------------------------------------------------- clicking and dragging
   el.addEventListener('click', (e) => {

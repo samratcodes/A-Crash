@@ -592,19 +592,47 @@ async function boot() {
   const envV = { night: 0, day: 1, wet: 0 }, rainFx = makeRain(scene), trail = makeTrail(scene, groundH), roads = makeRoads(scene, world, groundH, [story.wreck && { x: story.wreck.x, z: story.wreck.z, r: 70 }]); game.roads = roads;
   __T('rain-trail-roads');
   // ---- the survivor's body, seen in third-person view: the same model as the opening, walking when you walk
-  const avatar = { g: null, B: null, base: null, ph: 0 }; player.groundAt = groundH;
-  loadPeople(['male_adult_01']).then(() => { const g = person('male_adult_01', { pose: 'stand' }); if (!g) return; g.visible = false; g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.frustumCulled = false; } }); scene.add(g); avatar.g = g; avatar.B = g.userData.B; avatar.base = {}; for (const k of ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Spine']) if (avatar.B[k]) avatar.base[k] = avatar.B[k].quaternion.clone(); });
+  // Two copies of him: the whole body, which is what third-person view shows and what casts his shadow on the ground in first
+  // person too (drawn into the shadow map only), and a headless, armless one that first person sees when you look down at
+  // your chest, legs and feet (the gun's own arms are the arms).
+  const avatar = { g: null, v: null, rigs: [], ph: 0, mode: '' }; player.groundAt = groundH; game.avatar = avatar;
+  const BONES = ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Spine'];
+  const rigOf = (g) => { const B = g.userData.B, base = {}; for (const k of BONES) if (B[k]) base[k] = B[k].quaternion.clone(); return { g, B, base }; };
+  loadPeople(['male_adult_01']).then(() => {
+    const g = person('male_adult_01', { pose: 'stand' }), v = person('male_adult_01', { pose: 'stand' }); if (!g) return;
+    g.visible = false; g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.frustumCulled = false; n.userData.mat = n.material; n.userData.ghost = [].concat(n.material).map((m) => { const c = m.clone(); c.colorWrite = false; c.depthFunc = THREE.NeverDepth; return c; }); if (!Array.isArray(n.material)) n.userData.ghost = n.userData.ghost[0]; } });
+    scene.add(g); avatar.g = g; avatar.rigs.push(rigOf(g));
+    // a skinned body does not reach the shadow map here, so his shadow comes from plain capsules hung on his bones (drawn into
+    // the shadow map only): it walks, rides and turns with him
+    { const B = g.userData.B, ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthFunc: THREE.NeverDepth }), wp = (k) => B[k] && B[k].getWorldPosition(new THREE.Vector3()), Y = new THREE.Vector3(0, 1, 0);
+      g.position.set(0, 0, 0); g.updateMatrixWorld(true);
+      const seg = (k0, a, b, r) => { if (!a || !b || !B[k0]) return; const d = b.clone().sub(a), L = d.length(); const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.02, L - r), 3, 8), ghost); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.castShadow = true; m.frustumCulled = false; scene.add(m); m.updateMatrixWorld(true); B[k0].attach(m); };
+      const head = wp('Head'); seg('Spine', wp('Hips'), wp('Neck'), 0.2); seg('Neck', wp('Neck'), head, 0.06); if (head) seg('Head', head, head.clone().add(new THREE.Vector3(0, 0.22, 0)), 0.13);
+      for (const sd of ['Left', 'Right']) { seg(sd + 'Arm', wp(sd + 'Arm'), wp(sd + 'ForeArm'), 0.055); seg(sd + 'ForeArm', wp(sd + 'ForeArm'), wp(sd + 'Hand'), 0.045); seg(sd + 'UpLeg', wp(sd + 'UpLeg'), wp(sd + 'Leg'), 0.1); seg(sd + 'Leg', wp(sd + 'Leg'), wp(sd + 'Foot'), 0.075); const f = wp(sd + 'Foot'); if (f) seg(sd + 'Foot', f, f.clone().add(new THREE.Vector3(0, -0.06, 0.16)), 0.045); }
+      g.traverse((n) => { if (n.isSkinnedMesh) n.castShadow = false; }); }
+    if (v) { v.visible = false; const VB = v.userData.B; for (const k of ['Head', 'Neck', 'LeftArm', 'RightArm']) if (VB[k]) VB[k].scale.setScalar(0.001); v.traverse((n) => { if (n.isMesh) { n.castShadow = false; n.receiveShadow = true; n.frustumCulled = false; } }); scene.add(v); avatar.v = v; avatar.rigs.push(rigOf(v)); }
+  });
   function updateAvatar(dt) {
     weapons.hideView = (player.thirdK || 0) > 0.5 || !!game.cine || !!game.filmOn || !!game.wakeHold;
-    const g = avatar.g; if (!g) return; const show = (player.thirdK || 0) > 0.5 && !player.seated && !game.cine && state !== 'ready'; g.visible = show; if (!show) return;
-    const B = avatar.B, sp = Math.hypot(player.vel.x, player.vel.z), run = clamp(sp / 6.5, 0, 1); avatar.ph += dt * (5 + sp * 1.1) * (sp > 0.3 ? 1 : 0);
-    const rid = player.mount; g.position.set(player.pos.x - (rid ? Math.cos(rid.h) * 0.32 : 0), player.pos.y - player.eye + (rid ? 0.86 : 0), player.pos.z - (rid ? Math.sin(rid.h) * 0.32 : 0)); g.rotation.set(0, rid ? -rid.h + Math.PI / 2 : player.yaw + Math.PI, 0); g.updateMatrixWorld(true);
-    for (const k in avatar.base) B[k].quaternion.copy(avatar.base[k]);
-    if (rid) { const fx = Math.cos(rid.h), fz = Math.sin(rid.h), lx = fz, lz = -fx; for (const [side, sg] of [['Left', 1], ['Right', -1]]) { turn(B[side + 'UpLeg'], lx, 0, lz, -1.05); turn(B[side + 'UpLeg'], fx, 0, fz, sg * 0.42); turn(B[side + 'Leg'], lx, 0, lz, 1.15); turn(B[side + 'Arm'], lx, 0, lz, -0.5); turn(B[side + 'ForeArm'], lx, 0, lz, -0.7); } g.position.y += Math.abs(Math.sin(rid.ph * 12.566)) * 0.05 * Math.min(1, rid.speed / 4); return; }
-    const sw = Math.sin(avatar.ph) * (0.25 + 0.5 * run) * (sp > 0.3 ? 1 : 0), ax = Math.cos(player.yaw), az = -Math.sin(player.yaw);      // the body's own left-right axis in the world
-    turn(B.LeftUpLeg, ax, 0, az, sw); turn(B.RightUpLeg, ax, 0, az, -sw); turn(B.LeftLeg, ax, 0, az, -Math.max(0, -Math.sin(avatar.ph + 0.6)) * (0.5 + 0.6 * run) * (sp > 0.3 ? 1 : 0)); turn(B.RightLeg, ax, 0, az, -Math.max(0, Math.sin(avatar.ph + 0.6)) * (0.5 + 0.6 * run) * (sp > 0.3 ? 1 : 0));
-    turn(B.LeftArm, ax, 0, az, -sw * 0.8); turn(B.RightArm, ax, 0, az, sw * 0.8); turn(B.LeftForeArm, ax, 0, az, 0.25 + 0.5 * run); turn(B.RightForeArm, ax, 0, az, 0.25 + 0.5 * run); turn(B.Spine, ax, 0, az, 0.12 * run);
-    g.position.y += Math.abs(Math.sin(avatar.ph)) * 0.04 * run;
+    const g = avatar.g; if (!g) return;
+    const on = !player.seated && !game.cine && !game.filmOn && state !== 'ready' && player.mode !== 'fly' && player.mode !== 'swim' && !(player.thirdK > 0.02 && player.thirdK < 0.5) && !game.dead;
+    const third = (player.thirdK || 0) > 0.5, mode = !on ? 'off' : third ? 'third' : 'first';
+    if (mode !== avatar.mode) { avatar.mode = mode; g.visible = mode !== 'off'; g.traverse((n) => { if (n.isMesh && n.userData.mat) n.material = mode === 'first' ? n.userData.ghost : n.userData.mat; }); }
+    const look = mode === 'first' && (player.crouch || 0) < 0.15 && !player.mount;      // the body you see when you look down
+    if (avatar.v) avatar.v.visible = look;
+    if (mode === 'off') return;
+    const sp = Math.hypot(player.vel.x, player.vel.z), run = clamp(sp / 6.5, 0, 1); avatar.ph += dt * (5 + sp * 1.1) * (sp > 0.3 ? 1 : 0);
+    const rid = player.mount;
+    for (const R of avatar.rigs) {
+      const G = R.g, B = R.B; if (!G.visible) continue; const back = G === avatar.v ? 0.24 : 0;
+      G.position.set(player.pos.x - (rid ? Math.cos(rid.h) * 0.32 : 0) + Math.sin(player.yaw) * back, player.pos.y - player.eye + (rid ? 0.86 : 0), player.pos.z - (rid ? Math.sin(rid.h) * 0.32 : 0) + Math.cos(player.yaw) * back); G.rotation.set(0, rid ? -rid.h + Math.PI / 2 : player.yaw + Math.PI, 0); G.updateMatrixWorld(true);
+      for (const k in R.base) B[k].quaternion.copy(R.base[k]);
+      if (rid) { const fx = Math.cos(rid.h), fz = Math.sin(rid.h), lx = fz, lz = -fx; for (const [side, sg] of [['Left', 1], ['Right', -1]]) { turn(B[side + 'UpLeg'], lx, 0, lz, -1.05); turn(B[side + 'UpLeg'], fx, 0, fz, sg * 0.42); turn(B[side + 'Leg'], lx, 0, lz, 1.15); turn(B[side + 'Arm'], lx, 0, lz, -0.5); turn(B[side + 'ForeArm'], lx, 0, lz, -0.7); } G.position.y += Math.abs(Math.sin(rid.ph * 12.566)) * 0.05 * Math.min(1, rid.speed / 4); continue; }
+      const sw = Math.sin(avatar.ph) * (0.25 + 0.5 * run) * (sp > 0.3 ? 1 : 0), ax = Math.cos(player.yaw), az = -Math.sin(player.yaw);      // the body's own left-right axis in the world
+      turn(B.LeftUpLeg, ax, 0, az, sw); turn(B.RightUpLeg, ax, 0, az, -sw); turn(B.LeftLeg, ax, 0, az, -Math.max(0, -Math.sin(avatar.ph + 0.6)) * (0.5 + 0.6 * run) * (sp > 0.3 ? 1 : 0)); turn(B.RightLeg, ax, 0, az, -Math.max(0, Math.sin(avatar.ph + 0.6)) * (0.5 + 0.6 * run) * (sp > 0.3 ? 1 : 0));
+      turn(B.LeftArm, ax, 0, az, -sw * 0.8); turn(B.RightArm, ax, 0, az, sw * 0.8); turn(B.LeftForeArm, ax, 0, az, 0.25 + 0.5 * run); turn(B.RightForeArm, ax, 0, az, 0.25 + 0.5 * run); turn(B.Spine, ax, 0, az, 0.12 * run);
+      G.position.y += Math.abs(Math.sin(avatar.ph)) * 0.04 * run;
+    }
   }
   // ---- the temple's light: a column you can see from anywhere on the island. Dull red while the gateway is sealed, white-gold once all five shards are home.
   const beam = new THREE.Group(); { const mk = (r, o) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, 520, 14, 1, true), new THREE.MeshBasicMaterial({ color: 0xff8a4a, transparent: true, opacity: o, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); beam.add(mk(1.1, 0.34), mk(3.4, 0.1)); beam.visible = false; scene.add(beam); }
@@ -712,6 +740,7 @@ async function boot() {
     }
     $('rainfx').style.opacity = indoors ? 0 : clamp((wth - 0.5) * 1.4, 0, 0.6);
     updateAvatar(dt);
+    { const over = weapons.weight() > weapons.capacity() + 1e-6; player.loadMul = over ? 0.62 : 1; if (over && !game.overT && state === 'playing') { game.overT = 1; ui.toast('Your bag is over its limit (' + weapons.weight().toFixed(0) + ' / ' + weapons.capacity() + ' kg): you walk slowly and cannot run. Press Tab to drop something.', 5200); } else if (!over) game.overT = 0; }
     { const gt = game.mode === 'story' && !dimension.dim && story.gate ? story.gate() : null; beam.visible = !!gt && !game.cine; if (gt) { const open = story.st && story.st.put && story.st.put.every((q) => q); beam.position.set(gt.x, gt.y + 258, gt.z); const pu = 0.85 + 0.15 * Math.sin(t * (open ? 3 : 1.3)); beam.children[0].material.opacity = (open ? 0.6 : 0.34) * pu; beam.children[1].material.opacity = (open ? 0.2 : 0.1) * pu; const c = open ? 0xfff2c8 : 0xff8a4a; beam.children[0].material.color.setHex(c); beam.children[1].material.color.setHex(c); } }
     trail.update(dt, player, state === 'playing' && !game.cine && !game.dead && game.mode === 'story' && story.tracked ? story.tracked() : null);
     roads.update(player.pos.x, player.pos.z);

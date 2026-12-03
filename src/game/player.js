@@ -203,7 +203,7 @@ export class Player {
     let fw = (K.has('KeyW') || (!al && K.has('ArrowUp')) ? 1 : 0) - (K.has('KeyS') || (!al && K.has('ArrowDown')) ? 1 : 0) - T.mz;
     let st = (K.has('KeyD') || (!al && K.has('ArrowRight')) ? 1 : 0) - (K.has('KeyA') || (!al && K.has('ArrowLeft')) ? 1 : 0) + T.mx;
     const len = Math.hypot(fw, st); if (len > 1) { fw /= len; st /= len; }
-    const wantRun = (K.has('ShiftLeft') || K.has('ShiftRight') || T.run) && fw > 0.1;
+    const wantRun = (K.has('ShiftLeft') || K.has('ShiftRight') || T.run) && fw > 0.1 && !(this.loadMul < 1 && !this.mount);   // an overloaded bag: no running
     const wantJump = K.has('Space') || T.jump, wantDown = K.has('KeyC') || K.has('ControlLeft');
     const sy = Math.sin(this.yaw), cy = Math.cos(this.yaw);
     // forward vector (yaw 0 looks toward -Z)
@@ -273,7 +273,7 @@ export class Player {
           if (gm > 1.45) { const k = clamp((gm - 1.45) / 0.5, 0, 1) * 7 * dt; this.vel.x -= gx / gm * k; this.vel.z -= gz / gm * k; }
         } else this.slopeDeg = 0;
         this.slopeMul += (slopeT - this.slopeMul) * (1 - Math.exp(-dt * 6));
-        const sp = (rd ? Math.abs(rd.speed) : this.mount ? (wantRun ? 12.5 : fw < 0 ? 2.2 : 5.0) : crouching ? 1.9 : wantRun ? 6.6 : 3.7) * wade * (this.mount ? 0.5 + 0.5 * this.slopeMul : this.slopeMul);
+        const sp = (rd ? Math.abs(rd.speed) : this.mount ? (wantRun ? 12.5 : fw < 0 ? 2.2 : 5.0) : crouching ? 1.9 : wantRun ? 6.6 : 3.7) * wade * (this.mount ? 0.5 + 0.5 * this.slopeMul : this.slopeMul * (this.loadMul || 1));
         const tx = dx0 * sp, tz = dz0 * sp;
         const a = (1 - Math.exp(-dt * (rd ? 7 : this.mount ? 2.4 : this.grounded ? 11 : 1.6))) * (this.stun > 0 ? 0.18 : 1);
         this.vel.x += (tx - this.vel.x) * a; this.vel.z += (tz - this.vel.z) * a;

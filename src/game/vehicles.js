@@ -722,7 +722,7 @@ export function makeVehicles(scene, ctx) {
     out.current = v; v.occupied = true; v.sleep = false; v.idle = 0; player.seated = v; player.mode = 'walk'; player.vel.set(0, 0, 0); player.keys.clear();
     camFrom.copy(camera.position); enterT = 0; tgtS.copy(v.p); lookT = 5; player.yaw = -v.heading - Math.PI / 2 + 0.0; player.pitch = -0.17; v.lights = out.night > 0.35 || v.lights;
     if (v.driver) v.driver.visible = camMode === 0; if (v.rider) v.rider.visible = camMode === 0;
-    audio.engineStart(v.kind); toast(({ jeep: 'Jeep — W/S drive · A/D steer · Space handbrake · Shift boost · E exit', bike: 'Dirt bike — W/S · A/D · Q wheelie / back flip · X stoppie / front flip · Space brake · Shift boost · E exit', truck: 'Monster truck — W/S · A/D (4-wheel steer) · Space handbrake · Shift boost · E exit' })[v.kind]);
+    audio.engineStart(v.kind); toast(({ jeep: 'Jeep — W/S drive · A/D steer · Space handbrake · Shift boost · Enter exit', bike: 'Dirt bike — W/S · A/D · Q wheelie / back flip · X stoppie / front flip · Space brake · Shift boost · Enter exit', truck: 'Monster truck — W/S · A/D (4-wheel steer) · Space handbrake · Shift boost · Enter exit' })[v.kind]);
     if (hud.veh) hud.veh.classList.remove('hidden'); if (hud.prompt) hud.prompt.classList.add('hidden'); if (typeof document !== 'undefined') document.body.classList.add('driving');
   }
   function exitSpot(v) {
@@ -747,7 +747,8 @@ export function makeVehicles(scene, ctx) {
   const toast = (m) => game && game.ui && game.ui.toast(m, 3600);
   addEventListener('keydown', (e) => {
     if (e.repeat || !player.active) return;
-    if (e.code === 'KeyE') { if (out.current) { if (out.current.contacts > 0) exit(); } else if (!player.seated) { const v = nearestVehicle(); if (v) enter(v); } }
+    if ((e.code === 'Enter' || e.code === 'NumpadEnter')) { if (out.current) { if (out.current.contacts > 0) exit(); } else if (!player.seated && !player.mount) { const v = nearestVehicle(); if (v) { e.preventDefault(); enter(v); } } }
+    else if (e.code === 'KeyE' && !out.current && !player.seated && nearestVehicle() && game.ui) game.ui.toast('Press Enter to get in', 1600);
     else if (out.current) {
       if (e.code === 'KeyV') { camMode ^= 1; const v = out.current; if (v.driver) v.driver.visible = camMode === 0; if (v.rider) v.rider.visible = camMode === 0; player.pitch = camMode ? 0 : -0.17; toast(camMode ? 'First-person view' : 'Chase view'); }
       else if (e.code === 'KeyR') reset(out.current);
@@ -798,7 +799,7 @@ export function makeVehicles(scene, ctx) {
       if (game) game.vehicleAudio = null; out.audio = null;
       // prompt
       const nv = nearestVehicle(); out.near = nv;
-      if (hud.prompt) { if (nv && !player.underwater) { hud.prompt.classList.remove('hidden'); if (promptV !== nv) { promptV = nv; hud.prompt.innerHTML = '<b>E</b> Drive the ' + nv.name.toLowerCase(); } } else { hud.prompt.classList.add('hidden'); promptV = null; } }
+      if (hud.prompt) { if (nv && !player.underwater) { hud.prompt.classList.remove('hidden'); if (promptV !== nv) { promptV = nv; hud.prompt.innerHTML = '<b>Enter</b> Drive the ' + nv.name.toLowerCase(); } } else { hud.prompt.classList.add('hidden'); promptV = null; } }
       if (hud.tEnter) hud.tEnter.classList.toggle('hidden', !nv);
     }
     if (hud.tEnter && cur) { hud.tEnter.classList.remove('hidden'); hud.tEnter.textContent = 'EXIT'; } else if (hud.tEnter) hud.tEnter.textContent = 'DRIVE';
