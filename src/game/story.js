@@ -576,7 +576,7 @@ export function makeStory(game, ctx) {
     templeNear = false;
     if (dim === 0 && st.stage >= ST.TEMPLE && !st.templeSeen && pl.alive && !templeBusy) {
       const dx = gate.x - px, dz = gate.z - pz, d2 = dx * dx + dz * dz;
-      if (d2 < 90 * 90 && !templePrep && game.cuts && game.cuts.prep) { templePrep = true; game.cuts.prep(['temple']); }
+      if (d2 < 90 * 90 && !templePrep && game.cuts && game.cuts.prep) { templePrep = true; /* the temple film is shot on the island itself: nothing to build ahead */ }
       // standing on the top step, in front of the shut door
       const dr = sites.temple && sites.temple.door; if (dr) { const ox = px - dr.x, oz = pz - dr.z, u = ox * dr.nx + oz * dr.nz, v = -ox * dr.nz + oz * dr.nx; templeNear = u > 0.1 && u < 3.4 && Math.abs(v) < 2.1 && Math.abs(py - 1.7 - dr.y) < 2.2; }
     }

@@ -24,7 +24,7 @@ export const CUTS = {
   wake: [],
   // the film behind the temple door. He pushes; light pours out; something stands in it with no face. It tells him what this place
   // is and what he has to do, shows him, and then lets him go.
-  temple: [{ art: 'temple', amb: 'amb_temple', lines: [
+  temple: [{ world: 'temple', amb: 'amb_temple', lines: [
     L('cap', '', 4600),
     L('alex', 'Who... who are you?'),
     L('guide', 'I am here to help you.'),

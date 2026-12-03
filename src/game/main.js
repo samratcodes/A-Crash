@@ -1,5 +1,6 @@
 import { makeRadio } from './radio.js';
 import { makeRain } from './rain.js';
+import { makeWorldFilm } from './worldfilm.js';
 import { makeTrail } from './trail.js';
 import { makeRoads } from './roads.js';
 import { makeHomestead } from './homestead.js';
@@ -312,6 +313,7 @@ async function boot() {
   __T('crash');
   const story = makeStory(game, { scene, pool, audio, structures, sites, ruins, volcano, toast: (m, ms) => ui.toast(m, ms) });
   __T('story');
+  const worldFilm = makeWorldFilm(game); game.worldFilm = worldFilm;
   const haunt = makeHaunt(game); game.haunt = haunt;
   __T('haunt');
   dinos.onKilled = (a) => story.onBossKill(a);
@@ -641,12 +643,13 @@ async function boot() {
     { const near = combat.target && !combat.target.dead && Math.hypot(combat.target.x - player.pos.x, combat.target.z - player.pos.z) < 9, on = ((combat.slowT > 0 && near) || combat.hsT > 0) && !game.dead && state === 'playing';
       combat.scale += ((on ? 0.28 : 1) - combat.scale) * Math.min(1, dt * (on ? 14 : 6));
       if (on !== combat.on) { combat.on = on; document.body.classList.toggle('slowmo', on); } }
-    const sdt = state === 'playing' ? dt * combat.scale : 0;
+    const sdt = state === 'playing' || worldFilm.on ? dt * combat.scale : 0;
     U.uTime.value += sdt; setPlayerTime(U.uTime.value);
     const psdt = game.dead ? 0 : sdt;
     player.update(psdt);
     if (psdt > 0 && !player.seated && player._collideCreatures) player._collideCreatures(player.pos);   // an animal that walks into you stops at your body too
     if (game.cine) game.crash.update(sdt);
+    if (worldFilm.on) worldFilm.update(dt);
     vehicles.update(psdt, U.uTime.value, envV);        // after the player so a driven camera is final before the sky, water and terrain follow it
     heli.update(psdt, U.uTime.value);
     homestead.update(psdt, U.uTime.value);
