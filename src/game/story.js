@@ -458,7 +458,15 @@ export function makeStory(game, ctx) {
       let si = 0, sd = 1e9; Z.forEach((z, i) => { const d = Math.hypot(z.x - o.x, z.z - o.z); if (d < sd) { sd = d; si = i; } });
       let pi = -1, pd = 1e9; Z.forEach((z, i) => { const d = Math.hypot(z.x - pp.x, z.z - pp.z); if (d < z.r + 2 && d < pd) { pd = d; pi = i; } });
       if (pi < 0) return { x: Z[0].x, z: Z[0].z, y: o.y }; const ni = Math.min(si, pi + 2); return ni >= si ? o : { x: Z[ni].x, z: Z[ni].z, y: o.y }; };
-    const add = (o0, label, primary = true) => { const o = viaCave(viaDoor(viaStairs(o0, label), label), label); if (o) T.push({ x: o.x, z: o.z, y: o.y, label, main: true, primary, key: label + '@' + Math.round(o.x) + ',' + Math.round(o.z) }); };
+    // the ruins' fragments: in the crypt (through its door) and on the giant's chest (up the ramp beside him)
+    const viaRuin = (o, label) => { if (!o || dim || !pp) return o; const sl2 = label === 'Fragment 1' ? slots.graves : label === 'Fragment 2' ? slots.colossus : null; if (!sl2) return o;
+      const c = Math.cos(sl2.yaw), s2 = Math.sin(sl2.yaw), dx = pp.x - sl2.x, dz = pp.z - sl2.z, lx = dx * c + dz * s2, lz = -dx * s2 + dz * c, W2 = (ax, az) => ({ x: sl2.x + ax * c - az * s2, z: sl2.z + ax * s2 + az * c, y: o.y });
+      if (Math.hypot(dx, dz) > 45) return o;
+      if (label === 'Fragment 1') { const inside = lx > -6.2 && lx < 0.2 && Math.abs(lz) < 2.6; return inside ? o : (lx > 0.2 && Math.abs(lz) < 2 && lx < 4.5 ? W2(-1, 1.2) : W2(4.6, 0)); }
+      const feet = pp.y - (game.player.eye || 1.7); if (feet > (sl2.y || 0) + 3.4) return o; return Math.abs(lz - 4.6) < 1.6 && lx > -9.5 ? W2(0, 4.6) : W2(-11, 4.6); };
+    // the research lab: from outside, through its front door
+    const viaLab = (o, label) => { const B = world.planD && world.planD.lab; if (!o || label !== 'Research lab' || !B || !pp || !slots.lab) return o; const ph = slots.lab.yaw || 0, c = Math.cos(ph), s2 = Math.sin(ph), dx = pp.x - B.x, dz = pp.z - B.z, lx = dx * c + dz * s2, lz = -dx * s2 + dz * c; if (Math.hypot(dx, dz) > 40 || (Math.abs(lx) < 10.8 && Math.abs(lz) < 5.8)) return o; const W2 = (ax, az) => ({ x: B.x + ax * c - az * s2, z: B.z + ax * s2 + az * c, y: o.y }); return Math.abs(lx) < 1.4 && lz > 5.5 && lz < 9.5 ? W2(0, 3.5) : W2(0, 8.6); };
+    const add = (o0, label, primary = true) => { const o = viaLab(viaRuin(viaCave(viaDoor(viaStairs(o0, label), label), label), label), label); if (o) T.push({ x: o.x, z: o.z, y: o.y, label, main: true, primary, key: label + '@' + Math.round(o.x) + ',' + Math.round(o.z) }); };
     const dinoPortal = dn.portal, heliS = ruins.heliSite;
     switch (st.stage) {
       case ST.WAKE: add(slots.plane, 'Crashed plane'); break;

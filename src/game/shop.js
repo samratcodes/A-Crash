@@ -27,7 +27,7 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
     { at: 'medic', id: 'patch', name: 'Patch me up now', note: 'Back to full health on the spot', price: 25, can: () => game.health && game.health.hp < game.health.max - 1, why: 'Already at full health', give: () => heal(999) },
     { at: 'armour', id: 'armor', name: 'Stitch a hide vest', note: 'A fresh vest', price: 15, need: { hide: 2 }, can: () => true, give: () => { weapons.give('armor', true); H.vests = (H.vests || 0) + 1; } },
     { at: 'armour', id: 'armorBuy', name: 'Steel-plate vest', note: 'No hides needed', price: 70, can: () => true, give: () => weapons.give('armor', true) },
-    { at: 'armour', id: 'pack', name: 'Bigger pack', note: 'Carry 25 more', price: 30, need: { hide: 3 }, can: () => (S.cap || 90) < 190, why: 'Pack is as big as it gets', give: () => { S.cap = (S.cap || 90) + 25; } },
+    { at: 'armour', id: 'pack', name: 'Bigger pack', note: 'Carry 25 more', price: 30, need: { hide: 3 }, can: () => (S.cap || 110) < 210, why: 'Pack is as big as it gets', give: () => { S.cap = (S.cap || 90) + 25; } },
     { at: 'cook', id: 'roast', name: 'Roast meat', note: 'One ration', price: 0, need: { meat: 1 }, can: () => H.food < 12, why: 'Larder is full', give: () => { H.food += 1; H.cooked = (H.cooked || 0) + 1; } },
     { at: 'cook', id: 'stew', name: 'Big stew', note: 'Three rations', price: 10, need: { meat: 2 }, can: () => H.food < 10, why: 'Larder is full', give: () => { H.food += 3; H.cooked = (H.cooked || 0) + 3; } },
     { at: 'cook', id: 'eat', name: 'Eat by the fire', note: '+30 health now', price: 0, need: { food: 1 }, can: () => game.health && game.health.hp < game.health.max - 1, why: 'Not hungry', give: () => heal(30) },

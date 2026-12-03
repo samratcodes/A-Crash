@@ -70,7 +70,7 @@ function makeParticles(scene, n, additive) {
 export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
   const S = {
     have: Object.fromEntries(ORDER.map((k) => [k, false])), cur: null, mag: Object.fromEntries(ORDER.map((k) => [k, 0])), ammo: Object.fromEntries(Object.keys(AMMO).map((k) => [k, 0])),
-    med: 0, bandage: 0, armor: 0, armorBag: 0, relics: 0, relicsTotal: 0, kills: 0, coins: 0, cap: 90, using: null,
+    med: 0, bandage: 0, armor: 0, armorBag: 0, relics: 0, relicsTotal: 0, kills: 0, coins: 0, cap: 110, using: null,
     // carried guns: three body slots (1 first weapon, 2 second weapon, 3 pocket sidearm) plus whatever is stowed in the backpack
     slots: [null, null, null], stash: [],
   };
@@ -371,7 +371,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
       if (o.home && S.home) Object.assign(S.home, o.home); if (api.onHome) api.onHome();
       for (const k of ORDER) { S.have[k] = !!(o.have && o.have[k]); S.mag[k] = Math.max(0, Math.min(WEAPONS[k].mag, (o.mag && o.mag[k]) | 0)); }
       for (const a in AMMO) S.ammo[a] = Math.max(0, Math.min(AMMO[a].cap, (o.ammo && o.ammo[a]) | 0));
-      S.med = Math.max(0, o.med | 0); S.bandage = Math.max(0, o.bandage | 0); S.armor = Math.max(0, Math.min(100, +o.armor || 0)); S.armorBag = Math.max(0, o.armorBag | 0); S.relics = Math.max(0, o.relics | 0); S.kills = Math.max(0, o.kills | 0); S.coins = Math.max(0, o.coins | 0); if (o.cap) S.cap = o.cap;
+      S.med = Math.max(0, o.med | 0); S.bandage = Math.max(0, o.bandage | 0); S.armor = Math.max(0, Math.min(100, +o.armor || 0)); S.armorBag = Math.max(0, o.armorBag | 0); S.relics = Math.max(0, o.relics | 0); S.kills = Math.max(0, o.kills | 0); S.coins = Math.max(0, o.coins | 0); if (o.cap) S.cap = o.cap > 5000 ? o.cap : Math.max(110, o.cap);
       S.slots = [0, 1, 2].map((i) => { const k = o.slots && o.slots[i]; return k && S.have[k] && ((i === 2) === isSide(k)) ? k : null; });
       S.stash = (o.stash || []).filter((k) => S.have[k] && !S.slots.includes(k));
       for (const k of ORDER) if (S.have[k] && !S.slots.includes(k) && !S.stash.includes(k)) S.stash.push(k);
