@@ -321,7 +321,7 @@ async function boot() {
   const darkfx = makeDarkFX(scene);
   __T('darkfx');
   sky.onLightning = (k) => { audio.thunder && audio.thunder(k); };
-  dimension.onSwitch = () => { if (ui.subQ) ui.subQ.length = 0; game.forceTerrain = 1;   // lines queued on the other side are not said here for (const f of fields) f.update(player.pos.x, player.pos.z, true); weapons.touch(); };
+  dimension.onSwitch = () => { if (ui.subQ) ui.subQ.length = 0; game.forceTerrain = 1; for (const f of fields) f.update(player.pos.x, player.pos.z, true); weapons.touch(); };
   // ---- health: wild animals hurt, and only a medkit (M) or a bandage (B) brings it back: nothing regenerates by itself. Mauled to death = waking up at the cabin
   const health = { hp: 100, max: 100, since: 99, inv: 0, deadT: 0, flash: 0 };
   game.health = health;
