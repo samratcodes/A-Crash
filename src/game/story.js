@@ -87,7 +87,7 @@ export function makeStory(game, ctx) {
 
   // ------------------------------------------------------------------ locations
   const L = (e, lx, lz) => { const c = Math.cos(e.yaw), s = Math.sin(e.yaw); return { x: e.x + lx * c - lz * s, z: e.z + lx * s + lz * c }; };
-  const planeE = ex('plane'), slots = ruins.slots;
+  const planeE = ex('plane'), slots = ruins.slots; S.wreck = planeE;
   const startLoc = planeE ? L(planeE, 17, 8) : { x: cab.x, z: cab.z };
   const cabinL = (lx, lz) => { const c = Math.cos(cab.yaw), s = Math.sin(cab.yaw); return { x: cab.x + lx * c - lz * s, z: cab.z + lx * s + lz * c }; };
   const cabinPos = (() => { const q = cabinL(-1.1, 1.3); return { x: q.x, z: q.z, y: cab.y + 0.36 + 1.15 }; })();

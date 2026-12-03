@@ -283,7 +283,7 @@ async function boot() {
   const tgtCache = [];
   weapons.targets = () => { if (dimension.dim) return dinos.list; tgtCache.length = 0; for (const a of animals.list) tgtCache.push(a); for (const w of wraiths.list) tgtCache.push(w); return tgtCache; };
   let lastHead = false;
-  weapons.onKill = (e) => { if (LOOT[e.kind]) { shop.gain('meat', LOOT[e.kind][0], true); shop.gain('hide', LOOT[e.kind][1], true); setTimeout(() => ui.toast('+' + LOOT[e.kind][0] + ' meat, +' + LOOT[e.kind][1] + ' hide', 2200), 1700); } if (shop) { const c = (KILL_COINS[e.kind] != null ? KILL_COINS[e.kind] : 15) + (lastHead ? 5 : 0); if (c) shop.add(c, lastHead ? 'headshot' : ''); } const nm = e.cfg && e.cfg.name ? e.cfg.name : e.kind[0].toUpperCase() + e.kind.slice(1); const gun = weapons.S.cur && weapons.WEAPONS[weapons.S.cur]; ui.feed('You', nm + (gun ? '  ·  ' + gun.name : '')); ui.toast(nm + ' down', 1600); story.onKill(e); };
+  weapons.onKill = (e) => { if (homestead.onKill) homestead.onKill(e.kind); if (LOOT[e.kind]) { shop.gain('meat', LOOT[e.kind][0], true); shop.gain('hide', LOOT[e.kind][1], true); setTimeout(() => ui.toast('+' + LOOT[e.kind][0] + ' meat, +' + LOOT[e.kind][1] + ' hide', 2200), 1700); } if (shop) { const c = (KILL_COINS[e.kind] != null ? KILL_COINS[e.kind] : 15) + (lastHead ? 5 : 0); if (c) shop.add(c, lastHead ? 'headshot' : ''); } const nm = e.cfg && e.cfg.name ? e.cfg.name : e.kind[0].toUpperCase() + e.kind.slice(1); const gun = weapons.S.cur && weapons.WEAPONS[weapons.S.cur]; ui.feed('You', nm + (gun ? '  ·  ' + gun.name : '')); ui.toast(nm + ' down', 1600); story.onKill(e); };
   weapons.onShot = () => { if (dimension.dim) dinos.gunshot(player.pos.x, player.pos.z); };
   const pickups = makePickups(scene, { weapons, audio, toast: (m, ms) => ui.toast(m, ms), structures, sites, ruins }); game.pickups = pickups;
   __T('pickups');
@@ -586,7 +586,7 @@ async function boot() {
   const teal = new THREE.Color(0.03, 0.2, 0.22);
   let wet = 0, perfT = 0, perfN = 0, caveAmt = 0;
   __T('pre-rain')
-  const envV = { night: 0, day: 1, wet: 0 }, rainFx = makeRain(scene), trail = makeTrail(scene, groundH), roads = makeRoads(scene, world, groundH); game.roads = roads;
+  const envV = { night: 0, day: 1, wet: 0 }, rainFx = makeRain(scene), trail = makeTrail(scene, groundH), roads = makeRoads(scene, world, groundH, [story.wreck && { x: story.wreck.x, z: story.wreck.z, r: 70 }]); game.roads = roads;
   __T('rain-trail-roads');
   // ---- the survivor's body, seen in third-person view: the same model as the opening, walking when you walk
   const avatar = { g: null, B: null, base: null, ph: 0 }; player.groundAt = groundH;

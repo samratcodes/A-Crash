@@ -198,11 +198,49 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
     e.stopImmediatePropagation();
   }, true);
 
+  // ---- missions: three tiers of work that turn a survivor into the keeper of the place. Each tier opens when the one before is done.
+  // Progress is read from what you have actually built, brought home, cooked and killed; rewards are paid in coin and kit.
+  if (!H.kills) H.kills = {}; if (!H.mdone) H.mdone = {};
+  const nCamps = () => (H.camps || []).filter(Boolean).length, K = (k) => H.kills[k] || 0;
+  const MISSIONS = [
+    { id: 'roof', tier: 1, name: 'A roof of your own', what: 'Chop wood at the block and build the house, all four stages', get: () => H.house, need: 4, coins: 80, kit: ['med'] },
+    { id: 'cow1', tier: 1, name: 'First animal home', what: 'Take the rope from the shed gate and lead a cow in', get: () => H.cows, need: 1, coins: 40 },
+    { id: 'meal', tier: 1, name: 'A hot meal', what: 'Hunt, then cook two rations at the fire', get: () => H.cooked || 0, need: 2, coins: 30, kit: ['bandage', 'bandage'] },
+    { id: 'herd', tier: 2, name: 'A herd', what: 'Three cows in the cattle shed', get: () => H.cows, need: 3, coins: 120 },
+    { id: 'ride', tier: 2, name: 'Saddle up', what: 'Ride a horse for a kilometre and a half', get: () => Math.floor(H.rideM || 0), need: 1500, unit: ' m', coins: 100 },
+    { id: 'vest', tier: 2, name: 'Hide and thread', what: 'Stitch a hide vest at the armourer’s bench', get: () => H.vests || 0, need: 1, coins: 60 },
+    { id: 'boxes', tier: 2, name: 'What the others left', what: 'Find the abandoned camps (red flags) and open three strongboxes', get: nCamps, need: Math.min(3, Math.max(1, camps.length)), coins: 100, kit: ['ammoP', 'ammoR'] },
+    { id: 'wolves', tier: 3, name: 'Wolf cull', what: 'Kill six wolves', get: () => K('wolf'), need: 6, coins: 150 },
+    { id: 'big', tier: 3, name: 'Big game', what: 'Bring down a tiger and a bear', get: () => Math.min(1, K('tiger')) + Math.min(1, K('bear')), need: 2, coins: 250, kit: ['armor'] },
+    { id: 'stable', tier: 3, name: 'Full stable', what: 'Four cows and three horses at the homestead', get: () => Math.min(4, H.cows) + Math.min(3, H.horses), need: 7, coins: 200 },
+    { id: 'larder', tier: 3, name: 'A full larder', what: 'Hold ten rations at once', get: () => H.food, need: 10, coins: 80, kit: ['med', 'med'] },
+  ];
+  const TIER = ['', 'Settle in', 'Make it a homestead', 'Keeper of the island'];
+  let mEl = null, mT = 0, mShow = true;
+  try { mEl = document.createElement('div'); mEl.id = 'missions'; document.body.appendChild(mEl); } catch (e) { /* no DOM */ }
+  addEventListener('keydown', (e) => { if (e.code === 'KeyL' && !e.repeat && player.active) { mShow = !mShow; mT = 0; } });
+  const tierNow = () => { for (let t = 1; t <= 3; t++) if (MISSIONS.some((m) => m.tier === t && !H.mdone[m.id])) return t; return 4; };
+  const missions = (dt) => {
+    mT -= dt; if (mT > 0) return; mT = 0.5; const tier = tierNow();
+    for (const m of MISSIONS) {
+      if (m.tier !== tier || H.mdone[m.id] || m.get() < m.need) continue;
+      H.mdone[m.id] = 1; shop.add(m.coins, m.name); for (const k of m.kit || []) weapons.give(k, true); if (audio.shard) audio.shard(); weapons.markDirty && weapons.markDirty();
+      ui.toast('Mission done: ' + m.name + '  +' + m.coins + ' coins', 4200);
+      if (tierNow() !== tier) setTimeout(() => ui.toast(tierNow() > 3 ? 'Every mission is done. The island is yours to keep.' : 'New missions: ' + TIER[tierNow()], 5000), 4400);
+    }
+    if (!mEl) return; const show = mShow && player.active && !game.cine && !game.filmOn && !player.seated; mEl.style.display = show ? '' : 'none'; if (!show) return;
+    const t2 = tierNow(), d = Math.round(Math.hypot(hs.x - player.pos.x, hs.z - player.pos.z));
+    const rows = t2 > 3 ? '<p class="all">All missions complete</p>' : MISSIONS.filter((m) => m.tier === t2).map((m) => { const v = Math.min(m.need, m.get()), ok = H.mdone[m.id]; return `<div class="${ok ? 'ok' : ''}"><b>${m.name}</b><i>${ok ? 'done' : v + (m.unit || '') + ' / ' + m.need + (m.unit || '')}</i><small>${m.what}</small><u style="width:${Math.round(v / m.need * 100)}%"></u></div>`; }).join('');
+    const html = `<h4>Missions · ${t2 > 3 ? 'done' : TIER[t2]}</h4>${rows}<em>Homestead ${d} m · L hides this</em>`; if (mEl.dataset.h !== html) { mEl.dataset.h = html; mEl.innerHTML = html; }
+  };
   const out = {
-    pos: hs, sync, camps,
+    pos: hs, sync, camps, missions: MISSIONS,
+    /** main.js reports every kill so the hunting missions can count them */
+    onKill(kind) { H.kills[kind] = (H.kills[kind] || 0) + 1; },
     /** the station the player is standing at, if any */
     near() { let b = null, bd = 1e9; for (const s of stations) { if (s.id === 'chop') continue; const d = Math.hypot(s.x - player.pos.x, s.z - player.pos.z); if (d < s.r + 0.8 && d < bd) { bd = d; b = s.id; } } return b; },
     update(dt, t) {
+      missions(dt);
       chopCd -= dt; const px = player.pos.x, pz = player.pos.z, far = Math.hypot(px - hs.x, pz - hs.z) > 260;
       if (fire) { fire.scale.set(1 + 0.12 * Math.sin(t * 17), 1 + 0.22 * Math.sin(t * 11.3 + 1), 1 + 0.12 * Math.sin(t * 13)); fire.rotation.y = t * 3; }
       if (axe) { swing = Math.max(0, swing - dt * 3.2); axe.rotation.z = -0.5 - Math.sin(swing * Math.PI) * 1.3; }
@@ -216,7 +254,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           const real = Math.hypot(player.vel.x, player.vel.z); if (real < Math.abs(R.v) - 2.5) R.v = Math.sign(R.v) * (real + 2.5);            // a wall or a cliff stops the horse, not just the rider
           const pace = Math.min(1, Math.abs(R.v) / 13.5), rate = Math.abs(R.v) > 0.4 ? 1.75 - 0.85 * pace : 0.9; R.h += st * rate * dt * (R.v < -0.2 ? -1 : 1);
           player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: R.v };
-          m.x = px; m.z = pz; m.circ.x = px; m.circ.z = pz; m.speed = real; m.h = R.h; m.hpT = 0.08; m.lean = -st * pace * 0.24;
+          H.rideM = (H.rideM || 0) + real * dt; m.x = px; m.z = pz; m.circ.x = px; m.circ.z = pz; m.speed = real; m.h = R.h; m.hpT = 0.08; m.lean = -st * pace * 0.24;
           // the view comes round behind the horse unless you are looking about with the mouse
           if (Math.abs(player.yaw - R.yawSet) > 0.004) R.hold = 1.6; R.hold -= dt;
           if (R.hold <= 0 && Math.abs(R.v) > 1) { const want = Math.atan2(-Math.cos(R.h), -Math.sin(R.h)); let dy = want - player.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); player.yaw += dy * Math.min(1, dt * 2.6); }
