@@ -234,7 +234,7 @@ export class Audio {
   /** Ambient music + nature bed on / off (the levels fade in and out by themselves) */
   setAmbient(on) { AMBIENT = on ? 1 : 0; this.ambient = AMBIENT; }
   /** coins: a small two-note chime */
-  coin() { if (!this.ready) return; this._tone(1568, 1568, 0.12, 0.05, 0, 'triangle'); this._tone(2093, 2093, 0.22, 0.045, 0, 'triangle', 0.07); }
+  coin() { if (!this.ready) return; this._tone(1568, 1568, 0.12, 0.12, 0, 'triangle'); this._tone(2093, 2093, 0.22, 0.11, 0, 'triangle', 0.07); }
   /** the background music track on / off */
   /** the Sight stirring: a soft low swell (no radio any more) */
   sense() { /* silent for now */ }
@@ -330,7 +330,8 @@ export class Audio {
   // Animal calls, attenuated by distance (metres) and panned (-1..1)
   call(kind, dist = 8, pan = 0) {
     if (!this.ready) return;
-    const att = 1 / Math.pow(1 + dist / 18, 1.15), dark = clamp(5200 / (1 + dist / 35), 700, 5200), j = 0.94 + this.rng() * 0.12;
+    // (measured in the browser: the bear, the horse and the wolf came out 10 dB under a cow, so they are lifted here)
+    const att = ({ bear: 2.8, whinny: 2.4, roar: 1.3 }[kind] || 1) / Math.pow(1 + dist / 18, 1.15), dark = clamp(5200 / (1 + dist / 35), 700, 5200), j = 0.94 + this.rng() * 0.12;
     if (this._play(kind, { gain: att, pan, rate: j, lp: dark })) return;   // your file for this call
     const g = (v) => v * att;
     switch (kind) {
@@ -383,8 +384,8 @@ export class Audio {
   hurt(k = 1) { if (!this.ready) return; if (this._play('hurt', { gain: k })) return; this._noise(this.pink, 0.35, 'lowpass', 300, 0.8, 0.5 * k); this._tone(150, 70, 0.3, 0.18 * k); this._noise(this.white, 0.12, 'bandpass', 1200, 1, 0.06 * k); }
   crash(k = 1) { if (!this.ready) return; if (this._play('crash', { gain: clamp(k, 0.2, 1.4) })) return; k = clamp(k, 0.2, 1.4); this._noise(this.white, 0.3, 'bandpass', 900, 0.7, 0.3 * k); this._noise(this.pink, 0.5, 'lowpass', 160, 0.6, 0.6 * k); this._tone(90, 45, 0.4, 0.3 * k); }
   /** the survivor's effort when he shoves something off him: a short voiced grunt and a breath out */
-  grunt() { if (!this.ready) return; this._tone(150, 96, 0.2, 0.2, 0, 'sawtooth'); this._tone(300, 190, 0.16, 0.05, 0, 'triangle'); this._noise(this.pink, 0.22, 'bandpass', 650, 1.2, 0.2); this._noise(this.white, 0.3, 'bandpass', 1800, 0.8, 0.045, 0, undefined, 0.14); }
-  thud(k = 1) { if (!this.ready) return; if (this._play('thud', { gain: clamp(k, 0.2, 1.4) })) return; k = clamp(k, 0.2, 1.4); this._noise(this.pink, 0.3, 'lowpass', 150, 0.7, 0.4 * k); this._noise(this.white, 0.1, 'bandpass', 500, 0.8, 0.08 * k); }
+  grunt() { if (!this.ready) return; this._tone(150, 96, 0.2, 0.5, 0, 'sawtooth'); this._tone(300, 190, 0.16, 0.14, 0, 'triangle'); this._noise(this.pink, 0.22, 'bandpass', 650, 1.2, 0.5); this._noise(this.white, 0.3, 'bandpass', 1800, 0.8, 0.11, 0, undefined, 0.14); }
+  thud(k = 1) { if (!this.ready) return; if (this._play('thud', { gain: clamp(k, 0.2, 1.4) })) return; k = clamp(k, 0.2, 1.4); this._noise(this.pink, 0.3, 'lowpass', 190, 0.7, 1.1 * k); this._noise(this.white, 0.1, 'bandpass', 500, 0.8, 0.22 * k); this._tone(95, 48, 0.16, 0.5 * k, 0, 'sine'); }
   // ---- weapons / pickups / portal
   gun(kind = 'pistol') {
     if (!this.ready) return; if (this._play('gun_' + (GUN_KINDS.includes(kind) ? kind : 'pistol'))) return;
