@@ -466,7 +466,9 @@ export function makeStory(game, ctx) {
       const feet = pp.y - (game.player.eye || 1.7); if (feet > (sl2.y || 0) + 3.4) return o; return Math.abs(lz - 4.6) < 1.6 && lx > -9.5 ? W2(0, 4.6) : W2(-11, 4.6); };
     // the research lab: from outside, through its front door
     const viaLab = (o, label) => { const B = world.planD && world.planD.lab; if (!o || label !== 'Research lab' || !B || !pp || !slots.lab) return o; const ph = slots.lab.yaw || 0, c = Math.cos(ph), s2 = Math.sin(ph), dx = pp.x - B.x, dz = pp.z - B.z, lx = dx * c + dz * s2, lz = -dx * s2 + dz * c; if (Math.hypot(dx, dz) > 40 || (Math.abs(lx) < 10.8 && Math.abs(lz) < 5.8)) return o; const W2 = (ax, az) => ({ x: B.x + ax * c - az * s2, z: B.z + ax * s2 + az * c, y: o.y }); return Math.abs(lx) < 1.4 && lz > 5.5 && lz < 9.5 ? W2(0, 3.5) : W2(0, 8.6); };
-    const add = (o0, label, primary = true) => { const o = viaLab(viaRuin(viaCave(viaDoor(viaStairs(o0, label), label), label), label), label); if (o) T.push({ x: o.x, z: o.z, y: o.y, label, main: true, primary, key: label + '@' + Math.round(o.x) + ',' + Math.round(o.z) }); };
+    // the power cell is at the far end of the jetty: from the shore, the marker leads to where the planks start
+    const viaJetty = (o, label) => { const B = world.planD && world.planD.tarpit, sl3 = slots.tarpitCell; if (!o || label !== 'Power cell' || !B || !pp || !sl3) return o; const ph = sl3.yaw || 0, c = Math.cos(ph), s2 = Math.sin(ph), dx = pp.x - B.x, dz = pp.z - B.z, lx = dx * c + dz * s2, lz = -dx * s2 + dz * c; if (Math.hypot(dx, dz) > 45 || (Math.abs(lz + 2) < 1 && lx > -4.4 && lx < 10.6)) return o; return { x: B.x + 11.6 * c - (-2) * s2, z: B.z + 11.6 * s2 + (-2) * c, y: o.y }; };
+    const add = (o0, label, primary = true) => { const o = viaJetty(viaLab(viaRuin(viaCave(viaDoor(viaStairs(o0, label), label), label), label), label), label); if (o) T.push({ x: o.x, z: o.z, y: o.y, label, main: true, primary, key: label + '@' + Math.round(o.x) + ',' + Math.round(o.z) }); };
     const dinoPortal = dn.portal, heliS = ruins.heliSite;
     switch (st.stage) {
       case ST.WAKE: add(slots.plane, 'Crashed plane'); break;
