@@ -597,7 +597,7 @@ async function boot() {
   // your chest, legs and feet (the gun's own arms are the arms).
   const _seat = new THREE.Vector3(), _hip = new THREE.Vector3();
   const avatar = { g: null, v: null, rigs: [], ph: 0, mode: '' }; player.groundAt = groundH; game.avatar = avatar;
-  const BONES = ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Spine'];
+  const BONES = ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Spine', 'Neck'];
   const rigOf = (g) => { const B = g.userData.B, base = {}; for (const k of BONES) if (B[k]) base[k] = B[k].quaternion.clone(); return { g, B, base }; };
   loadPeople(['male_adult_01']).then(() => {
     const g = person('male_adult_01', { pose: 'stand' }), v = person('male_adult_01', { pose: 'stand' }); if (!g) return;
@@ -631,8 +631,8 @@ async function boot() {
       if (rid) {
         // in the saddle: knees out round the barrel, hands on the reins; at a gallop he crouches over the neck like a jockey
         const fx = Math.cos(rid.h), fz = Math.sin(rid.h), lx = fz, lz = -fx, pace = clamp(((rid.speed || 0) - 6) / 7, 0, 1);
-        for (const [side, sg] of [['Left', 1], ['Right', -1]]) { turn(B[side + 'UpLeg'], lx, 0, lz, -1.05 - 0.25 * pace); turn(B[side + 'UpLeg'], fx, 0, fz, sg * 0.5); turn(B[side + 'Leg'], lx, 0, lz, 1.15 + 0.35 * pace); turn(B[side + 'Arm'], lx, 0, lz, -0.5 - 0.5 * pace); turn(B[side + 'ForeArm'], lx, 0, lz, -0.7 + 0.2 * pace); }
-        turn(B.Spine, lx, 0, lz, 0.08 + 0.55 * pace); if (B.Neck) turn(B.Neck, lx, 0, lz, -0.35 * pace);
+        const SP = [0.08, 0.55, -0.35]; turn(B.Spine, lx, 0, lz, SP[0] + SP[1] * pace); if (B.Neck) turn(B.Neck, lx, 0, lz, SP[2] * pace);
+        for (const [side, sg] of [['Left', 1], ['Right', -1]]) { turn(B[side + 'UpLeg'], lx, 0, lz, -1.05 - 0.25 * pace); turn(B[side + 'UpLeg'], fx, 0, fz, sg * 0.5); turn(B[side + 'Leg'], lx, 0, lz, 1.15 + 0.35 * pace); const AP = [-0.32, 0.12, -0.12, -0.95, 0.25]; turn(B[side + 'Arm'], lx, 0, lz, AP[0] + AP[1] * pace); turn(B[side + 'Arm'], fx, 0, fz, sg * AP[2]); turn(B[side + 'ForeArm'], lx, 0, lz, AP[3] + AP[4] * pace); }
         G.rotation.set(0, -rid.h + Math.PI / 2, 0); G.updateMatrixWorld(true);
         // seated on the horse's own back: its spine bone (it rises and falls with the stride), else the top of its body
         let seat = null; if (rid.model && rid.model.root) { if (rid._spine === undefined) { rid._spine = null; rid.model.root.traverse((n) => { if (!rid._spine && n.isBone && /^spine$/i.test(n.name)) rid._spine = n; }); } if (rid._spine && rid.model.root.visible) seat = rid._spine.getWorldPosition(_seat); }
