@@ -612,7 +612,12 @@ async function boot() {
   function indoorsNow() {
     const c = Math.cos(cabI.yaw), s = Math.sin(cabI.yaw), dx = player.pos.x - cabI.x, dz = player.pos.z - cabI.z;
     const lx = dx * c + dz * s, lz = -dx * s + dz * c;
-    return Math.abs(lx) < 2.7 && Math.abs(lz) < 3.4 && player.pos.y - groundH(cabI.x, cabI.z) < 3.2;
+    if (Math.abs(lx) < 2.7 && Math.abs(lz) < 3.4 && player.pos.y - groundH(cabI.x, cabI.z) < 3.2) return true;
+    if (dimension.dim) return false;
+    // the lighthouse tower and the cabin of the wreck keep the rain out too
+    const lh = world.pois && world.pois.lighthouse; if (lh && Math.hypot(player.pos.x - lh.x, player.pos.z - lh.z) < 2.8 && player.pos.y - lh.y < 30) return true;
+    const wk = story && story.wreck; if (wk && wk.yaw != null) { const c2 = Math.cos(wk.yaw), s2 = Math.sin(wk.yaw), ex = player.pos.x - wk.x, ez = player.pos.z - wk.z, ax = ex * c2 + ez * s2, az = -ex * s2 + ez * c2, ey = player.pos.y - wk.y; if (ax > -10.4 && ax < 11.5 && Math.abs(az) < 1.95 && ey > 1.5 && ey < 4.8) return true; }
+    return false;
   }
   function frame(dt, force) {
     if (state === 'playing' && !game.dead && !player.seated && (weapons.aimK || 0) > 0.6) {
