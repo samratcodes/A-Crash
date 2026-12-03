@@ -95,8 +95,8 @@ export function makeMaterial(kind, variant = 0, seed = 0) {
       .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
   normal = pert(normal, -vViewPosition, gH, uBump);`)
       // fur scatters sky light: without this the side away from the sun rendered almost black
-      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse *= 2.4;');
+      .replace('#include <lights_fragment_end>', '#include <lights_fragment_end>\n  reflectedLight.indirectDiffuse = reflectedLight.indirectDiffuse * 3.0 + diffuseColor.rgb * dot(reflectedLight.indirectDiffuse, vec3(0.3333)) * 9.0;');
   };
-  m.customProgramCacheKey = () => 'animal2_' + kind;
+  m.customProgramCacheKey = () => 'animal3_' + kind;
   return m;
 }
