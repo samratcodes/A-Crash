@@ -658,3 +658,11 @@ body.cine #missions{display:none}
 body.cine #hud>#cut,body.cine #hud>#cut *{visibility:visible!important}
 
 #bCapBar.full{background:#e0573f}
+
+/* galloping flat out: soft streaks rush past the edges of the view */
+#gallopFx{position:fixed;inset:0;z-index:4;pointer-events:none;opacity:0;transition:opacity .35s;
+  background:repeating-conic-gradient(from 0deg at 50% 46%,rgba(255,255,255,0) 0deg,rgba(255,255,255,0) 4.2deg,rgba(255,250,235,.22) 4.6deg,rgba(255,255,255,0) 5deg);
+  -webkit-mask:radial-gradient(ellipse 62% 58% at 50% 46%,transparent 55%,#000 100%);mask:radial-gradient(ellipse 62% 58% at 50% 46%,transparent 55%,#000 100%);
+  animation:gallopFx .35s linear infinite}
+@keyframes gallopFx{from{transform:rotate(0deg) scale(1)}50%{transform:rotate(.6deg) scale(1.03)}to{transform:rotate(0deg) scale(1)}}
+body.cine #gallopFx{display:none}

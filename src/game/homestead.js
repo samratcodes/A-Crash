@@ -189,13 +189,15 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
   // riding works like the bike, except the horse keeps its own feet: W and S set the pace (Shift to gallop), A and D turn it, it leans
   // into the turn, and it never falls over. The view goes to third person when you mount (V switches) and swings round behind it.
   const R = { h: 0, v: 0, third: false, yawSet: 0, hold: 0, st: 1, blown: false, hoof: 0, dust: 0, last: null, air: false };
+  try { const f = document.createElement('div'); f.id = 'gallopFx'; document.body.appendChild(f); } catch (e) { /* no DOM */ }
   let hbar = null; try { hbar = document.createElement('div'); hbar.id = 'horsebar'; hbar.innerHTML = '<span>HORSE</span><i><u></u></i>'; hbar.style.display = 'none'; document.body.appendChild(hbar); } catch (e) { /* no DOM */ }
   const mount = (a) => {
     if (lead === a) lead = null; a.led = false; a.ridden = true; a.wasPenned = a.penned; a.penned = false; player.mount = a; player.pos.x = a.x; player.pos.z = a.z; player.vel.set(0, 0, 0);
-    R.h = a.h; R.v = 0; R.last = a; a.whistle = false; R.third = !!player.third; player.third = true; R.yawSet = player.yaw; R.hold = 0; player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: 0 };
+    R.h = a.h; R.v = 0; R.last = a; R.mT = performance.now(); a.whistle = false; R.third = !!player.third; player.third = true; R.yawSet = player.yaw; R.hold = 0; player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: 0 };
     if (audio.call) audio.call('whinny', 3, 0); say('Riding: W S pace, A D steer, Shift gallop, Space jump, V view, Enter get down. Z whistles it back to you.', 6400);
   };
   const dismount = () => {
+    { const fx2 = document.getElementById('gallopFx'); if (fx2) { fx2.style.opacity = '0'; fx2.dataset.o = 0; } } R.gal = false;
     const a = player.mount; if (!a) return; player.mount = null; player.ride = null; a.ridden = false; a.speed = 0; a.lean = 0; a.lift = 0; player.third = R.third; if (hbar) hbar.style.display = 'none';
     const sx = -Math.sin(a.h), sz = Math.cos(a.h); player.pos.x = a.x + sx * 1.5; player.pos.z = a.z + sz * 1.5; player.vel.set(0, 0, 0);
     if (inPen(a.x, a.z)) penIt(a); else { a.home = { x: a.x, z: a.z, r: 10 }; a.state = 'idle'; a.st = 6; }
@@ -303,11 +305,12 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
         else {
           const K = player.keys, on = (c) => K && K.has(c), thr = (on('KeyW') || on('ArrowUp') ? 1 : 0) - (on('KeyS') || on('ArrowDown') ? 1 : 0), st = (on('KeyD') ? 1 : 0) - (on('KeyA') ? 1 : 0), wantGallop = on('ShiftLeft') || on('ShiftRight');
           // wind: a gallop spends it, anything slower gives it back; a blown horse will not gallop again until it has some breath
-          if (wantGallop && !R.blown && R.v > 8) R.st = Math.max(0, R.st - dt / 22); else R.st = Math.min(1, R.st + dt / (Math.abs(R.v) < 3 ? 9 : 16));
+          if (wantGallop && !R.blown && R.v > 8) R.st = Math.max(0, R.st - dt / 26); else R.st = Math.min(1, R.st + dt / (Math.abs(R.v) < 3 ? 9 : 16));
           if (R.st <= 0 && !R.blown) { R.blown = true; say('Your horse is blown. Let it walk a while.', 2600); if (audio.call) audio.call('whinny', 6, 0); } else if (R.blown && R.st > 0.35) R.blown = false;
-          const top = wantGallop && !R.blown ? 13.8 : 7.2;
+          const galOn = wantGallop && !R.blown && thr > 0, top = galOn ? 16.5 : 7.2;
+          if (galOn && !R.gal) { R.gal = true; if (audio.call) audio.call(Math.random() < 0.5 ? 'whinny' : 'snort', 2, 0); game.shakeT = Math.max(game.shakeT || 0, 0.12); } else if (!galOn && R.gal && R.v < 9) R.gal = false;   // the kick: it rears into a gallop
           if (hbar) { hbar.style.display = ''; hbar.firstChild.nextSibling.firstChild.style.width = Math.round(R.st * 100) + '%'; hbar.classList.toggle('low', R.blown); }
-          if (thr > 0) R.v = R.v < top ? Math.min(top, R.v + (R.v < 0 ? 12 : 5.5) * dt) : Math.max(top, R.v - 4 * dt); else if (thr < 0) R.v = Math.max(-2.4, R.v - (R.v > 0 ? 11 : 3) * dt); else R.v -= Math.sign(R.v) * Math.min(Math.abs(R.v), 2.4 * dt);
+          if (thr > 0) R.v = R.v < top ? Math.min(top, R.v + (R.v < 0 ? 12 : galOn ? (R.v < 9 ? 7.5 : 4.2) : 5.5) * dt) : Math.max(top, R.v - 4 * dt); else if (thr < 0) R.v = Math.max(-2.4, R.v - (R.v > 0 ? 11 : 3) * dt); else R.v -= Math.sign(R.v) * Math.min(Math.abs(R.v), 2.4 * dt);
           const real = Math.hypot(player.vel.x, player.vel.z); if (real < Math.abs(R.v) - 2.5) R.v = Math.sign(R.v) * (real + 2.5);            // a wall or a cliff stops the horse, not just the rider
           const pace = Math.min(1, Math.abs(R.v) / 13.5), rate = Math.abs(R.v) > 0.4 ? 1.75 - 0.85 * pace : 0.9; R.h += st * rate * dt * (R.v < -0.2 ? -1 : 1);
           player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: R.v };
@@ -316,8 +319,11 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           const lift = Math.max(0, player.pos.y - player.eye - groundH(px, pz)); m.lift = lift > 0.08 ? lift : 0;
           if (lift > 0.35) R.air = true; else if (R.air) { R.air = false; if (audio.thud) audio.thud(0.9); game.shakeT = Math.max(game.shakeT || 0, 0.18); if (weapons.impact) weapons.impact(px, groundH(px, pz) + 0.1, pz, 1.6); }
           // hoofbeats in time with the pace, and dust kicked up at a gallop
-          R.hoof -= dt * (0.9 + real * 0.42); if (R.hoof <= 0 && real > 0.8 && !R.air) { R.hoof = 1; if (audio.step) audio.step('grass', 0.6 + pace * 0.8, false); }
-          R.dust -= dt; if (real > 9 && R.dust <= 0 && !R.air && weapons.impact) { R.dust = 0.22; weapons.impact(px - Math.cos(R.h) * 1.1, groundH(px, pz) + 0.1, pz - Math.sin(R.h) * 1.1, 0.9); }
+          // hoofbeats in time with the stride: a two-beat trot, and at a gallop the rolling three-beat drum of a racehorse
+          R.hoof -= dt * (0.9 + real * (real > 9 ? 0.2 : 0.42)); if (R.hoof <= 0 && real > 0.8 && !R.air) { R.hoof = 1; if (audio.step) { const k2 = 0.6 + pace * 0.8; audio.step('grass', k2, false); if (real > 9) { setTimeout(() => audio.step('grass', k2 * 0.85, false), 75); setTimeout(() => audio.step('grass', k2 * 1.1, false), 150); } } }
+          R.dust -= dt; if (real > 9 && R.dust <= 0 && !R.air && weapons.impact) { R.dust = 0.11; const bx = px - Math.cos(R.h) * 1.4, bz = pz - Math.sin(R.h) * 1.4, sx = -Math.sin(R.h) * 0.4, sz = Math.cos(R.h) * 0.4; weapons.impact(bx + sx, groundH(bx, bz) + 0.1, bz + sz, 1.1); weapons.impact(bx - sx, groundH(bx, bz) + 0.1, bz - sz, 1.1); }
+          // speed: streaks at the edges of the view while it runs flat out
+          { const fx2 = document.getElementById('gallopFx'); if (fx2) { const o = Math.max(0, Math.min(1, (real - 10) / 5)) * 0.55; if (Math.abs((+fx2.dataset.o || 0) - o) > 0.02) { fx2.dataset.o = o; fx2.style.opacity = o.toFixed(2); } } }
           // the view comes round behind the horse unless you are looking about with the mouse
           if (Math.abs(player.yaw - R.yawSet) > 0.004) R.hold = 1.6; R.hold -= dt;
           if (R.hold <= 0 && Math.abs(R.v) > 1) { const want = Math.atan2(-Math.cos(R.h), -Math.sin(R.h)); let dy = want - player.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); player.yaw += dy * Math.min(1, dt * 2.6); }
@@ -337,7 +343,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
       cur = null; let label = '';
       if (player.active && !game.dead && !player.seated && !game.cine) {
         const sto = game.story; if (!m && game.mode === 'story' && sto && sto.doorNear && sto.doorNear()) { cur = { kind: 'door', key: 'Q' }; label = 'Push the door'; }
-        else if (m) { cur = { kind: 'dismount', key: 'Enter', quiet: Math.hypot(player.vel.x, player.vel.z) > 1.5 }; label = inPen(px, pz) ? 'Stable the horse' : 'Get down'; }
+        else if (m) { cur = { kind: 'dismount', key: 'Enter', quiet: Math.hypot(player.vel.x, player.vel.z) > 1.5 || (performance.now() - (R.mT || 0) > 7000 && !inPen(px, pz)) }; label = inPen(px, pz) ? 'Stable the horse' : 'Get down'; }
         else if (!far) {
           let bd = 1e9;
           for (const s of stations) { if (s.off && s.off()) continue; const d = Math.hypot(s.x - px, s.z - pz); if (d < s.r && d < bd) { bd = d; cur = { kind: 'station', s }; label = s.id === 'chop' ? 'Chop wood  (' + H.wood + ')' : s.verb; } }

@@ -100,6 +100,7 @@ export default {
     file: 'horse.glb',
     fit: 'height',
     scale: 1.25,
-    anim: { alert: 'Idle' },
+    anim: { alert: 'Idle', run: 'Trot', gallop: 'Gallop' },
+    walkSpeed: 1.6, runSpeed: 5.5, gallopSpeed: 12,
   },
 };

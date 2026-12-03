@@ -27,6 +27,7 @@ export const MODEL_DEFAULTS = {
   anim: {},                // clip names: { idle, walk, run, graze, alert, attack, death }  (string or [candidates]); anything left out is auto-detected
   walkSpeed: null,         // m/s the walk clip was made for (default: the creature's walk speed). Playback speed follows the real movement speed
   runSpeed: null,          // same for the run clip (default: the creature's run speed)
+  gallopSpeed: null,       // m/s the gallop clip was made for, if the file has one (default: 1.7 x the run speed)
   inPlace: true,           // remove forward drift from looping clips so a "root motion" walk cycle does not slide the model away
   fade: 0.25,              // seconds of cross-fade between clips
   shadows: true,
@@ -88,17 +89,18 @@ export async function parseBuffer(buf) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- clips
-export const ROLES = ['idle', 'rest', 'walk', 'run', 'graze', 'alert', 'attack', 'death'];
+export const ROLES = ['idle', 'rest', 'walk', 'run', 'gallop', 'graze', 'alert', 'attack', 'death'];
 const AUTO = {      // tested in this order; a clip is only given to one role
   death: /death|dying|\bdie\b|dead|collaps|knock/i,
   attack: /attack|bite|strike|slash|claw|swipe|kick|stomp|gore|\bram\b|smash|lunge|pounce/i,
-  run: /gallop|run|sprint|canter|trot|charge/i,
+  gallop: /gallop/i,
+  run: /run|sprint|canter|trot|charge|gallop/i,
   walk: /walk|stroll|march/i,
   graze: /graz|eat|feed|drink|forag|head.?down|munch/i,
   alert: /alert|scan|sniff|look|roar|howl|bellow|trumpet|growl|threat|call|taunt|scream|snort|whinny/i,
   idle: /idle|stand|breath|rest|wait|neutral|\bt.?pose\b|default/i,
 };
-const LOOPING = new Set(['idle', 'rest', 'walk', 'run', 'graze', 'alert']);
+const LOOPING = new Set(['idle', 'rest', 'walk', 'run', 'gallop', 'graze', 'alert']);
 const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]+/g, '');
 function findClip(clips, want) {
   const w = norm(want); return clips.find((c) => norm(c.name) === w) || clips.find((c) => norm(c.name).includes(w)) || null;
@@ -111,6 +113,7 @@ export function mapClips(clips, anim = {}) {
     if (c) { roles[r] = c; used.add(c); } else notes.push(`anim.${r} = ${JSON.stringify(anim[r])}: no clip with that name`);
   }
   for (const r of Object.keys(AUTO)) if (!roles[r] && !(r in anim)) { const c = clips.find((c) => !used.has(c) && AUTO[r].test(c.name)); if (c) { roles[r] = c; used.add(c); } }
+  if (roles.gallop && !roles.run) { roles.run = roles.gallop; delete roles.gallop; }      // a file with only a gallop uses it as its run
   if (!Object.keys(roles).length && clips.length && !Object.keys(anim).length) {     // nothing recognisable: assume idle, walk, run in file order
     ['idle', 'walk', 'run'].forEach((r, i) => { if (clips[i]) roles[r] = clips[i]; });
     notes.push('clip names were not recognised, using file order as idle / walk / run - name them in model.anim to be sure');
@@ -241,7 +244,9 @@ export class ModelBody {
     if (a.dead) role = 'death';
     else if (a.state === 'attack' && A.attack) role = 'attack';
     else if (sp > 0.3) {
-      if (sp > split && A.run) { role = 'run'; rate = sp / runV; }
+      const galV = this.cfg.gallopSpeed || runV * 1.7;
+      if (A.gallop && A.run && sp > (runV + galV) / 2) { role = 'gallop'; rate = sp / galV; }
+      else if (sp > split && A.run) { role = 'run'; rate = sp / runV; }
       else if (A.walk) { role = 'walk'; rate = sp / walkV; }
       else if (A.run) { role = 'run'; rate = sp / runV; }
       else role = A.idle ? 'idle' : null;

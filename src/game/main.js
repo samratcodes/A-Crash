@@ -595,6 +595,7 @@ async function boot() {
   // Two copies of him: the whole body, which is what third-person view shows and what casts his shadow on the ground in first
   // person too (drawn into the shadow map only), and a headless, armless one that first person sees when you look down at
   // your chest, legs and feet (the gun's own arms are the arms).
+  const _seat = new THREE.Vector3(), _hip = new THREE.Vector3();
   const avatar = { g: null, v: null, rigs: [], ph: 0, mode: '' }; player.groundAt = groundH; game.avatar = avatar;
   const BONES = ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Spine'];
   const rigOf = (g) => { const B = g.userData.B, base = {}; for (const k of BONES) if (B[k]) base[k] = B[k].quaternion.clone(); return { g, B, base }; };
@@ -627,7 +628,18 @@ async function boot() {
       const G = R.g, B = R.B; if (!G.visible) continue; const back = G === avatar.v ? 0.24 : 0;
       G.position.set(player.pos.x - (rid ? Math.cos(rid.h) * 0.32 : 0) + Math.sin(player.yaw) * back, player.pos.y - player.eye + (rid ? 0.86 : 0), player.pos.z - (rid ? Math.sin(rid.h) * 0.32 : 0) + Math.cos(player.yaw) * back); G.rotation.set(0, rid ? -rid.h + Math.PI / 2 : player.yaw + Math.PI, 0); G.updateMatrixWorld(true);
       for (const k in R.base) B[k].quaternion.copy(R.base[k]);
-      if (rid) { const fx = Math.cos(rid.h), fz = Math.sin(rid.h), lx = fz, lz = -fx; for (const [side, sg] of [['Left', 1], ['Right', -1]]) { turn(B[side + 'UpLeg'], lx, 0, lz, -1.05); turn(B[side + 'UpLeg'], fx, 0, fz, sg * 0.42); turn(B[side + 'Leg'], lx, 0, lz, 1.15); turn(B[side + 'Arm'], lx, 0, lz, -0.5); turn(B[side + 'ForeArm'], lx, 0, lz, -0.7); } G.position.y += Math.abs(Math.sin(rid.ph * 12.566)) * 0.05 * Math.min(1, rid.speed / 4); continue; }
+      if (rid) {
+        // in the saddle: knees out round the barrel, hands on the reins; at a gallop he crouches over the neck like a jockey
+        const fx = Math.cos(rid.h), fz = Math.sin(rid.h), lx = fz, lz = -fx, pace = clamp(((rid.speed || 0) - 6) / 7, 0, 1);
+        for (const [side, sg] of [['Left', 1], ['Right', -1]]) { turn(B[side + 'UpLeg'], lx, 0, lz, -1.05 - 0.25 * pace); turn(B[side + 'UpLeg'], fx, 0, fz, sg * 0.5); turn(B[side + 'Leg'], lx, 0, lz, 1.15 + 0.35 * pace); turn(B[side + 'Arm'], lx, 0, lz, -0.5 - 0.5 * pace); turn(B[side + 'ForeArm'], lx, 0, lz, -0.7 + 0.2 * pace); }
+        turn(B.Spine, lx, 0, lz, 0.08 + 0.55 * pace); if (B.Neck) turn(B.Neck, lx, 0, lz, -0.35 * pace);
+        G.rotation.set(0, -rid.h + Math.PI / 2, 0); G.updateMatrixWorld(true);
+        // seated on the horse's own back: its spine bone (it rises and falls with the stride), else the top of its body
+        let seat = null; if (rid.model && rid.model.root) { if (rid._spine === undefined) { rid._spine = null; rid.model.root.traverse((n) => { if (!rid._spine && n.isBone && /^spine$/i.test(n.name)) rid._spine = n; }); } if (rid._spine && rid.model.root.visible) seat = rid._spine.getWorldPosition(_seat); }
+        if (seat) seat.y += 0.4; else seat = _seat.set(rid.x - fx * 0.32, (rid.mesh ? rid.mesh.position.y : player.pos.y - player.eye) + 1.75, rid.z - fz * 0.32);
+        const hip = B.Hips.getWorldPosition(_hip); G.position.x += seat.x - hip.x - fx * 0.05; G.position.y += seat.y - hip.y; G.position.z += seat.z - hip.z - fz * 0.05;
+        G.updateMatrixWorld(true); continue;
+      }
       const sw = Math.sin(avatar.ph) * (0.25 + 0.5 * run) * (sp > 0.3 ? 1 : 0), ax = Math.cos(player.yaw), az = -Math.sin(player.yaw);      // the body's own left-right axis in the world
       turn(B.LeftUpLeg, ax, 0, az, sw); turn(B.RightUpLeg, ax, 0, az, -sw); turn(B.LeftLeg, ax, 0, az, -Math.max(0, -Math.sin(avatar.ph + 0.6)) * (0.5 + 0.6 * run) * (sp > 0.3 ? 1 : 0)); turn(B.RightLeg, ax, 0, az, -Math.max(0, Math.sin(avatar.ph + 0.6)) * (0.5 + 0.6 * run) * (sp > 0.3 ? 1 : 0));
       turn(B.LeftArm, ax, 0, az, -sw * 0.8); turn(B.RightArm, ax, 0, az, sw * 0.8); turn(B.LeftForeArm, ax, 0, az, 0.25 + 0.5 * run); turn(B.RightForeArm, ax, 0, az, 0.25 + 0.5 * run); turn(B.Spine, ax, 0, az, 0.12 * run);
