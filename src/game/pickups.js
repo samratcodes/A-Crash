@@ -159,7 +159,7 @@ export function makePickups(scene, ctx) {
       tNow = t;
       // nothing is picked up until you have actually moved: the story parks you at the camp for an instant before the film, and that
       // used to put the camp's pistol in your hand before the plane had even crashed
-      if (!armed) { if (!arm0) arm0 = [pl.pos.x, pl.pos.z, t]; if (Math.hypot(pl.pos.x - arm0[0], pl.pos.z - arm0[1]) < 1.2 && t - arm0[2] < 600) return; armed = true; }
+      if (!armed) { if (!arm0) arm0 = [pl.x, pl.z, t]; if (Math.hypot(pl.x - arm0[0], pl.z - arm0[1]) < 1.2 && t - arm0[2] < 600) return; armed = true; }
       for (const it of items) {
         if (it.taken) continue;
         const dx = it.x - pl.x, dz = it.z - pl.z, d2 = dx * dx + dz * dz, vis = d2 < 320 * 320;
