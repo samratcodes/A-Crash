@@ -684,6 +684,9 @@ function buildRoads(hm, legs, avoid) {
     // where this leg joins or shares a track that is already cut, it takes that track's level: no step at a junction
     for (let i = 0; i < sm.length; i++) { const id = Math.round((sm[i][1] + HALF) / CELL) * W + Math.round((sm[i][0] + HALF) / CELL); if (rw[id] > 0.55) { hs[i] = rh[id]; pin[i] = true; } }
     for (let it = 0; it < 10; it++) { const o = hs.slice(); for (let i = 0; i < hs.length; i++) { let t = 0, n = 0; for (let d = -12; d <= 12; d++) { const q = i + d; if (q >= 0 && q < hs.length) { t += o[q]; n++; } } if (!pin[i]) hs[i] = t / n; } }
+    // no stretch steeper than about one in six: from each pinned end the level is walked out both ways and clamped, so a site's
+    // forecourt meets the hill road through a cutting or a low embankment instead of a ramp no car can climb
+    { const G = 0.34; for (let it = 0; it < 4; it++) { for (let i = 1; i < hs.length; i++) if (!pin[i]) hs[i] = Math.min(hs[i - 1] + G, Math.max(hs[i - 1] - G, hs[i])); for (let i = hs.length - 2; i >= 0; i--) if (!pin[i]) hs[i] = Math.min(hs[i + 1] + G, Math.max(hs[i + 1] - G, hs[i])); } }
     for (let i = 0; i < sm.length; i++) {
       const [x, z] = sm[i], flat = plateau(x, z), ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL);
       const kf = avoid ? smoothstep(58, 92, Math.hypot(x - avoid.x, z - avoid.z)) : 1; if (kf <= 0) continue;      // the track gives out before the crash site: nothing is cut or worn through the wreck
@@ -697,5 +700,17 @@ function buildRoads(hm, legs, avoid) {
   }
   world.roadMask = new Uint8Array(W * W);
   for (let k = 0; k < W * W; k++) if (rw[k] > 0) { if (hm[k] > 0.8) hm[k] += (rh[k] - hm[k]) * rw[k]; world.roadMask[k] = rw[k] * 255; }
+  // a track that ends by dropping down a bank (the jungle sits in a hollow under a cliff) stops at the top: the end is walked back
+  // to the first stretch a car could drive, and the worn earth below it is grown back over
+  const H = (x, z) => hm[clamp(Math.round((z + HALF) / CELL), 0, W - 1) * W + clamp(Math.round((x + HALF) / CELL), 0, W - 1)];
+  const unpaint = (x, z) => { const ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL); for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) { const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= W || jj >= W || Math.hypot(di, dj) > 6) continue; world.roadMask[jj * W + ii] = 0; } };
+  world.roads = world.roads.map((r) => {
+    const st = (i) => Math.abs(H(r[i + 1][0], r[i + 1][1]) - H(r[i][0], r[i][1])) / (Math.hypot(r[i + 1][0] - r[i][0], r[i + 1][1] - r[i][1]) || 1) > 0.42;
+    let b = r.length - 1; for (let i = r.length - 2; i >= Math.max(0, r.length - 8); i--) if (st(i)) b = i;
+    let a = 0; for (let i = 0; i < Math.min(r.length - 1, 8); i++) if (st(i)) a = i + 1;
+    if ((a === 0 && b === r.length - 1) || b - a < 4) return r;
+    for (let i = b + 1; i < r.length; i++) unpaint(r[i][0], r[i][1]); for (let i = 0; i < a; i++) unpaint(r[i][0], r[i][1]);
+    return r.slice(a, b + 1);
+  });
 }
 function lerpv(a, b, t) { return a + (b - a) * t; }
