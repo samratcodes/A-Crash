@@ -4,6 +4,7 @@
 // Cows and horses roam the island. Take the rope from the shed, rope an animal (E) and lead it in: each one brought home pays coins.
 // A roped horse can be ridden (E to mount and dismount): faster than running, and you can still shoot from the saddle.
 import * as THREE from 'three';
+import { waterSurface } from './world.js';
 
 const M = (color, rough = 0.9, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
 
@@ -311,6 +312,9 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           if (galOn && !R.gal) { R.gal = true; if (audio.call) audio.call(Math.random() < 0.5 ? 'whinny' : 'snort', 2, 0); game.shakeT = Math.max(game.shakeT || 0, 0.12); } else if (!galOn && R.gal && R.v < 9) R.gal = false;   // the kick: it rears into a gallop
           if (hbar) { hbar.style.display = ''; hbar.firstChild.nextSibling.firstChild.style.width = Math.round(R.st * 100) + '%'; hbar.classList.toggle('low', R.blown); }
           if (thr > 0) R.v = R.v < top ? Math.min(top, R.v + (R.v < 0 ? 12 : galOn ? (R.v < 9 ? 7.5 : 4.2) : 5.5) * dt) : Math.max(top, R.v - 4 * dt); else if (thr < 0) R.v = Math.max(-2.4, R.v - (R.v > 0 ? 11 : 3) * dt); else R.v -= Math.sign(R.v) * Math.min(Math.abs(R.v), 2.4 * dt);
+          // a horse will wade, but it will not swim: at the edge of deep water it balks and stops dead
+          { const dir = R.v >= 0 ? 1 : -1, look = 1.6 + Math.abs(R.v) * 0.3, ax = px + Math.cos(R.h) * look * dir, az = pz + Math.sin(R.h) * look * dir, wl = waterSurface(ax, az);
+            if (wl > -1e8 && wl - groundH(ax, az) > 1.0 && Math.abs(R.v) > 0.05) { const hard = Math.abs(R.v) > 6; R.v = 0; if (hard) game.shakeT = Math.max(game.shakeT || 0, 0.22); const t = performance.now(); if (!R.balk || t - R.balk > 3500) { R.balk = t; if (audio.call) audio.call('whinny', hard ? 5 : 3, 0); say('Your horse will not go into deep water.', 2200); } } }
           const real = Math.hypot(player.vel.x, player.vel.z); if (real < Math.abs(R.v) - 2.5) R.v = Math.sign(R.v) * (real + 2.5);            // a wall or a cliff stops the horse, not just the rider
           const pace = Math.min(1, Math.abs(R.v) / 13.5), rate = Math.abs(R.v) > 0.4 ? 1.75 - 0.85 * pace : 0.9; R.h += st * rate * dt * (R.v < -0.2 ? -1 : 1);
           player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: R.v };
