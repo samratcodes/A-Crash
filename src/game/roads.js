@@ -36,7 +36,7 @@ export function makeRoads(scene, world, groundH, keepOut = []) {
     let rs = [pts[0]], acc = 0;
     for (let i = 1; i < pts.length; i++) { let [px, pz] = pts[i - 1]; const [qx, qz] = pts[i]; let d = Math.hypot(qx - px, qz - pz); while (acc + d >= 3) { const t = (3 - acc) / d; px += (qx - px) * t; pz += (qz - pz) * t; rs.push([px, pz]); d = Math.hypot(qx - px, qz - pz); acc = 0; } acc += d; }
     rs.push(pts[pts.length - 1]);
-    for (let pass = 0; pass < 3; pass++) rs = rs.map((p, i) => (i === 0 || i === rs.length - 1 ? p : [(rs[i - 1][0] + 2 * p[0] + rs[i + 1][0]) / 4, (rs[i - 1][1] + 2 * p[1] + rs[i + 1][1]) / 4]));
+    for (let pass = 0; pass < 2; pass++) rs = rs.map((p, i) => (i === 0 || i === rs.length - 1 ? p : [(rs[i - 1][0] + 2 * p[0] + rs[i + 1][0]) / 4, (rs[i - 1][1] + 2 * p[1] + rs[i + 1][1]) / 4]));
     // one height per cross-section, smoothed along the road: the carriageway is flat from edge to edge and does not ride up the
     // cutting's banks (which is what folded it into black triangles on steep ground)
     let hs = rs.map(([x, z]) => groundH(x, z));

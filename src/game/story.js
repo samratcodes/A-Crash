@@ -319,7 +319,6 @@ export function makeStory(game, ctx) {
     st.compass = true; audio.page(); game.weapons.give('pistol'); game.weapons.give('ammoP', true); game.weapons.give('ammoP', true); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('med', true); game.weapons.give('med', true); giveJournal('plane'); save();
     say('You find a brass compass from the hold, the air marshal\'s pistol and a first-aid kit.', 3800, 'nar');
     say('Its needle ignores north. It points inland, toward the temple.', 3800, 'think');
-    say('A crew walkie-talkie lies in the grass by the cockpit. It crackles as you pick it up.', 3400, 'nar');
 
     say('A golden marker now shows where to go. Press N for the map.', 4200, 'tip');
     say('Health does not come back by itself: stand still and press B for a bandage or M for a medkit.', 4600, 'tip');

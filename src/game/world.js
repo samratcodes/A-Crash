@@ -675,9 +675,9 @@ function buildRoads(hm, legs) {
     for (let it = 0; it < 6; it++) { const o = hs.slice(); for (let i = 0; i < hs.length; i++) { let t = 0, n = 0; for (let d = -12; d <= 12; d++) { const q = i + d; if (q >= 0 && q < hs.length) { t += o[q]; n++; } } if (!pin[i]) hs[i] = t / n; } }
     for (let i = 0; i < sm.length; i++) {
       const [x, z] = sm[i], flat = plateau(x, z), ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL);
-      for (let dj = -6; dj <= 6; dj++) for (let di = -6; di <= 6; di++) {
+      for (let dj = -7; dj <= 7; dj++) for (let di = -7; di <= 7; di++) {
         const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= W || jj >= W) continue;
-        const d = Math.hypot(ii * CELL - HALF - x, jj * CELL - HALF - z), w = 1 - smoothstep(4.2, 11, d), id = jj * W + ii;
+        const d = Math.hypot(ii * CELL - HALF - x, jj * CELL - HALF - z), w = 1 - smoothstep(5.6, 13, d), id = jj * W + ii;      // a level bench wider than the paving, so no bank leans over the road
         if (w > rw[id]) { rw[id] = w; rh[id] = flat ? hm[id] : hs[i]; }
       }
     }
