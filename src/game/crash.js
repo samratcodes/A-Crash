@@ -82,6 +82,19 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     const sideA = pickSide(-400, 0, 170), sideB = -sideA;
     const camA = P(-400).addScaledVector(N, 170 * sideA), camB = P(-36).addScaledVector(N, 34 * sideB);
     camA.y = groundH(camA.x, camA.z) + 4.5; camB.y = groundH(camB.x, camB.z) + 1.9;
+    // both cameras must actually see the aircraft: on rolling ground the old fixed spots could sit behind a ridge, and the whole
+    // touchdown happened out of sight. Walk the sight line over the terrain, and move or raise the camera until it is clear.
+    const clear = (c, s, up) => { const q = P(s), ty = groundH(q.x, q.z) + up; for (let i = 1; i < 26; i++) { const u = i / 26, x = c.x + (q.x - c.x) * u, z = c.z + (q.z - c.z) * u; if (groundH(x, z) + 0.7 > c.y + (ty - c.y) * u) return false; } return true; };
+    const sees = (c, list) => list.reduce((n, [s, up]) => n + (clear(c, s, up) ? 1 : 0), 0);
+    { const want = [[-125, 4], [-80, 3], [-40, 3], [0, 3], [0, 14]]; let best = -1, pick = null;
+      search: for (const h of [1.9, 3.5, 6, 9, 13]) for (const al of [-36, -60, -14, 12]) for (const dd of [34, 46, 26, 62]) for (const sd of [sideB, -sideB]) {
+        const c = P(al).addScaledVector(N, dd * sd), g = groundH(c.x, c.z); if (g < 0.5) continue; c.y = g + h; const n = sees(c, want);
+        if (n > best) { best = n; pick = c; if (n === want.length) break search; }
+      }
+      if (pick) camB.copy(pick); }
+    { const want = [[-700, 150], [-450, 70], [-250, 25], [-140, 8]]; let best = -1, pick = null;
+      search2: for (const h of [4.5, 9, 16, 26, 40]) for (const sd of [sideA, -sideA]) for (const dd of [170, 120, 230]) { const c = P(-400).addScaledVector(N, dd * sd), g = groundH(c.x, c.z); c.y = Math.max(g, 0) + h; const n = sees(c, want); if (n > best) { best = n; pick = c; if (n === want.length) break search2; } }
+      if (pick) camA.copy(pick); }
     const plane = buildPlane(); scene.add(plane.root);
     const smoke = new Cloud(scene, 1500, false), fire = new Cloud(scene, 900, true);
     const wreck = (site.id && scene.getObjectByName(site.id)) || scene.getObjectByName('plane'); if (wreck) { wreck.visible = false; wreck.userData.hide = true; }
@@ -243,9 +256,12 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     if (S.sputT.length && t > S.sputT[0]) { S.sputT.shift(); audio.sputter && audio.sputter(0); }
     // ---- camera: shot A (a long lens from the ground, following it in), cut, shot B (low, close, it slides past) and the explosion
     S.shake = Math.max(0, S.shake - dt * (S.exploded ? 0.5 : 1.1));
+    // the cut is a quick dip to black: the ground around the second camera is streamed in behind it, so the picture never freezes
+    if (t >= S.T_CUT - 0.3 && !S.dip) { S.dip = true; const f = $('fade'); if (f) { f.style.transition = 'opacity .22s'; f.classList.add('on'); } }
     if (t >= S.T_CUT && !S.cut) {
       S.cut = true; S.look.copy(S.camB).addScaledVector(D, -60); S.look.y = y;
       game.forceTerrain = 1; for (const f of game.fields) f.update(S.camB.x, S.camB.z, true);
+      const f = $('fade'); if (f) setTimeout(() => { f.classList.remove('on'); setTimeout(() => { f.style.transition = ''; }, 400); }, 140);
     }
     const target = new V3(plane.root.position.x, plane.root.position.y + 1.2, plane.root.position.z);
     if (S.exploded) { target.set(C.x, S.gC + 9 + 4 * Math.min(1, (t - S.T_EXP) / 2), C.z); }

@@ -211,6 +211,7 @@ export function makeStory(game, ctx) {
   gate.lit = st.stage >= ST.LIGHT;           // the portal sleeps until the altar is full
   gate.n = st.put.filter(Boolean).length;
   let templeNear = false, templeBusy = false, templePrep = false, templeMine = false;
+  S.doorNear = () => templeNear && !templeBusy && !st.templeSeen; S.tryDoor = () => templeDoor();
   const templeDoor = () => {
     if (!templeNear || templeBusy || st.templeSeen) return; templeBusy = true; templeNear = false;
     const after = () => {
@@ -225,7 +226,6 @@ export function makeStory(game, ctx) {
     if (audio.thud) audio.thud(1.4); if (audio.grunt) audio.grunt(); game.shakeT = Math.max(game.shakeT || 0, 0.5); sayNow('It does not move. Not a hair.', 2200, 'think');
     setTimeout(() => { if (game.cuts && !game.noCine) game.cuts.play('temple', { again: true, onDone: after }); else after(); }, 1500);
   };
-  addEventListener('keydown', (e) => { if (e.code === 'KeyE' && !e.repeat && templeNear && game.player.active) { e.stopImmediatePropagation(); templeDoor(); } }, true);
 
   // ---- the escape portal (appears next to the crashed plane)
   let escP = null;
@@ -574,7 +574,7 @@ export function makeStory(game, ctx) {
       if (d2 < 90 * 90 && !templePrep && game.cuts && game.cuts.prep) { templePrep = true; game.cuts.prep(['temple']); }
       templeNear = d2 < 8 * 8 && Math.abs(py - (gate.y - 1.2)) < 6;
     }
-    { const pr = document.getElementById('prompt'); if (pr) { if (templeNear && pl.active && !game.cine) { const h = '<b>E</b> Open the door'; pr.classList.remove('hidden'); if (pr.dataset.tp !== h) { pr.dataset.tp = h; pr.dataset.h = ''; pr.dataset.hs = ''; pr.innerHTML = h; } templeMine = true; } else if (templeMine) { templeMine = false; pr.dataset.tp = ''; pr.classList.add('hidden'); } } }
+    // (the E prompt itself is drawn by homestead.js, which owns the prompt line: see doorNear / tryDoor)
     if (false) {
       if (true) {
         sayNow('The portal is dead. Cold stone, and five empty sockets in the altar before it.', 4200, 'nar');

@@ -55,7 +55,8 @@ export function makeRoads(scene, world, groundH) {
     let run = [];
     for (let i = 0; i < road.length; i++) {
       const [x, z] = road[i], h = groundH(x, z), E0 = road[0], E1 = road[road.length - 1];
-      const dup = taken(x, z) || h < 0.6 || Math.hypot(x - E0[0], z - E0[1]) < 15 || Math.hypot(x - E1[0], z - E1[1]) < 15;   // each place keeps a dirt forecourt
+      const wk = world.pois && world.pois.plane, nearWreck = wk && Math.hypot(x - wk.x, z - wk.z) < 60;      // no paving through the crash site
+      const dup = nearWreck || taken(x, z) || h < 0.6 || Math.hypot(x - E0[0], z - E0[1]) < 15 || Math.hypot(x - E1[0], z - E1[1]) < 15;   // each place keeps a dirt forecourt
       if (!dup) { if (!run.length && i > 0) run.push(road[i - 1]); run.push(road[i]); }
       else if (run.length) { run.push(road[i]); emit(run); run = []; }
     }
