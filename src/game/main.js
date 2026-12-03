@@ -243,7 +243,8 @@ async function boot() {
     if (game.mode === 'story' && story.doorNear && story.doorNear()) { combat.pushCd = 1.6; if (weapons.shove) weapons.shove(); story.tryDoor(); return; }
     let best = null, bd = 1e9;
     // a shove is body contact: the animal has to be within arm's reach, in front of you
-    for (const a of (dimension.dim ? dinos.list : animals.list.concat(wraiths.list))) { if (a.dead || a.dormant || !a.push || a.ridden) continue; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < bd && facing(a, 3.1 + (a.radius || (a.cfg && a.cfg.r) || 0), 0.3)) { bd = d; best = a; } }
+    for (const a of (dimension.dim ? dinos.list : animals.list.concat(wraiths.list))) { if (a.dead || a.dormant || !a.push || a.ridden) continue; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); const reach = (a === combat.target && combat.slowT > 0 ? 5.6 : 3.1) + (a.radius || (a.cfg && a.cfg.r) || 0);   // while time is slowed you step into the animal that is striking: the prompt never lies
+      if (d < bd && facing(a, reach, 0.3)) { bd = d; best = a; } }
     combat.pushCd = 0.9; if (weapons.shove) weapons.shove(); if (audio.grunt) audio.grunt();
     if (!best) { ui.toast('Nothing close enough to push'); return; }
     // the hit lands as the arms reach full stretch, not the instant the key goes down

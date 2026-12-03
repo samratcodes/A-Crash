@@ -555,7 +555,7 @@ export async function generateWorld(progress = () => { }) {
   buildRoads(hm, [
     [PL.plane, tp], [tp, cabin], [cabin, lh], [lh, cv], [cv, PL.graves], [PL.graves, PL.colossus], [PL.colossus, PL.colonnade], [PL.colonnade, PL.jungle], [PL.jungle, tp], [tp, PL.mine], [PL.mine, PL.radio], [PL.radio, cabin], [cabin, hs],
     [world.dino.portal, world.planD.lab], [world.planD.lab, world.planD.pod], [world.planD.pod, world.planD.tarpit], [world.planD.tarpit, world.dino.nests], [world.dino.nests, world.dino.portal],
-  ].filter((l) => l[0] && l[1]));
+  ].filter((l) => l[0] && l[1]), PL.plane);
   progress(0.53, 'Cutting roads'); await yieldUI();
 
   // paths (cabin door -> campfire -> pier)
@@ -634,7 +634,7 @@ export async function generateWorld(progress = () => { }) {
 }
 const sm01 = (t) => clamp((t - 0.25) / 0.5, 0, 1);
 
-function buildRoads(hm, legs) {
+function buildRoads(hm, legs, avoid) {
   const G = 8, N = Math.floor(S / G), at = (i) => i * G - HALF + G / 2, hAt = new Float32Array(N * N), ok = new Uint8Array(N * N), used = new Uint8Array(N * N);
   for (let j = 0; j < N; j++) for (let i = 0; i < N; i++) {
     const x = at(i), z = at(j), h = sampleH(x, z), k = j * N + i; hAt[k] = h; let good = h > 1.8;
@@ -684,9 +684,10 @@ function buildRoads(hm, legs) {
     for (let it = 0; it < 6; it++) { const o = hs.slice(); for (let i = 0; i < hs.length; i++) { let t = 0, n = 0; for (let d = -12; d <= 12; d++) { const q = i + d; if (q >= 0 && q < hs.length) { t += o[q]; n++; } } if (!pin[i]) hs[i] = t / n; } }
     for (let i = 0; i < sm.length; i++) {
       const [x, z] = sm[i], flat = plateau(x, z), ci = Math.round((x + HALF) / CELL), cj = Math.round((z + HALF) / CELL);
+      const kf = avoid ? smoothstep(58, 92, Math.hypot(x - avoid.x, z - avoid.z)) : 1; if (kf <= 0) continue;      // the track gives out before the crash site: nothing is cut or worn through the wreck
       for (let dj = -7; dj <= 7; dj++) for (let di = -7; di <= 7; di++) {
         const ii = ci + di, jj = cj + dj; if (ii < 0 || jj < 0 || ii >= W || jj >= W) continue;
-        const d = Math.hypot(ii * CELL - HALF - x, jj * CELL - HALF - z), w = 1 - smoothstep(5.6, 13, d), id = jj * W + ii;      // a level bench wider than the paving, so no bank leans over the road
+        const d = Math.hypot(ii * CELL - HALF - x, jj * CELL - HALF - z), w = (1 - smoothstep(5.6, 13, d)) * kf, id = jj * W + ii;      // a level bench wider than the paving, so no bank leans over the road
         if (w > rw[id]) { rw[id] = w; rh[id] = flat ? hm[id] : hs[i]; }
       }
     }

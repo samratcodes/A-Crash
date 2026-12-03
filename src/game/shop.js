@@ -31,7 +31,7 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
     { at: 'cook', id: 'roast', name: 'Roast meat', note: 'One ration', price: 0, need: { meat: 1 }, can: () => H.food < 12, why: 'Larder is full', give: () => { H.food += 1; H.cooked = (H.cooked || 0) + 1; } },
     { at: 'cook', id: 'stew', name: 'Big stew', note: 'Three rations', price: 10, need: { meat: 2 }, can: () => H.food < 10, why: 'Larder is full', give: () => { H.food += 3; H.cooked = (H.cooked || 0) + 3; } },
     { at: 'cook', id: 'eat', name: 'Eat by the fire', note: '+30 health now', price: 0, need: { food: 1 }, can: () => game.health && game.health.hp < game.health.max - 1, why: 'Not hungry', give: () => heal(30) },
-    { at: 'build', id: 'house', get name() { return HOUSE[Math.min(3, H.house)]; }, get note() { return H.house >= 4 ? 'The house is finished' : 'Stage ' + (H.house + 1) + ' of 4'; }, price: 0, need: { wood: 6 }, can: () => H.house < 4, why: 'The house is finished', give: () => { H.house += 1; if (out.onBuild) out.onBuild(H.house); } },
+    { at: 'build', id: 'house', get name() { return H.house >= 4 ? 'The house stands' : HOUSE[H.house]; }, get note() { return H.house >= 4 ? 'The house is finished' : 'Stage ' + (H.house + 1) + ' of 4'; }, price: 0, need: { wood: 6 }, can: () => H.house < 4, why: 'Finished. The bed inside is yours', give: () => { H.house += 1; if (out.onBuild) out.onBuild(H.house); } },
     ...Object.keys(AMMO).map((k) => ({ at: 'locker', id: 'ammo_' + k, name: AMMO[k].name + ' rounds ×' + AMMO[k].pick, note: 'For ' + Object.keys(WEAPONS).filter((w) => WEAPONS[w].ammo === k).map((w) => WEAPONS[w].name).join(', '),
       price: { p9: 10, r556: 20, g12: 15, m357: 18, r762: 25, gren: 45 }[k] || 20, ammo: k,
       can: () => Object.keys(WEAPONS).some((w) => WEAPONS[w].ammo === k && S.have[w]) && S.ammo[k] < AMMO[k].cap,
@@ -56,7 +56,7 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
       if (it.at !== station) return '';
       const ok = it.can(), afford = S.coins >= it.price && hasNeed(it), c = cost(it);
       const small = ok ? it.note : it.ammo ? (S.ammo[it.ammo] >= AMMO[it.ammo].cap ? 'Pouch full' : 'No gun for this') : (it.why || 'Already carried');
-      return `<button data-i="${i}" ${ok && afford ? '' : 'disabled'} class="${ok ? '' : 'na'}" title="${it.name}: ${it.note}">${pic(it)}<span><b>${it.name}</b><small>${small}${c.length > 1 || !it.price ? ' · needs ' + c.slice(it.price ? 1 : 0).join(', ') : ''}</small></span><em>${it.price || 'free'}</em></button>`;
+      return `<button data-i="${i}" ${ok && afford ? '' : 'disabled'} class="${ok ? '' : 'na'}" title="${it.name}: ${it.note}">${pic(it)}<span><b>${it.name}</b><small>${small}${ok && (c.length > 1 || !it.price) ? ' · needs ' + c.slice(it.price ? 1 : 0).join(', ') : ''}</small></span><em>${it.price || 'free'}</em></button>`;
     }).join('');
     const hc = $('shopCoins'); if (hc) hc.textContent = S.coins;
   };

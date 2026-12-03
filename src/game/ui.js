@@ -111,7 +111,7 @@ const GLYPH = {
   dot: (c) => poly(c, [[0, -5.5], [5.5, 0], [0, 5.5], [-5.5, 0]]),
   pin: (c) => poly(c, [[0, -6.5], [6, 0], [0, 6.5], [-6, 0]]),
 };
-const GLYPH_OF = { cabin: 'house', campfire: 'flame', pier: 'pier', lighthouse: 'tower', stones: 'stones', volc: 'volc', temple: 'columns', cave: 'cave', wreck: 'boat', stunt: 'ramp', dportal: 'ring', dport: 'ring', dcamp: 'tent', dnest: 'egg', dbones: 'bone', dbone: 'bone', dlake: 'waves',
+const GLYPH_OF = { cabin: 'house', homestead: 'house', campfire: 'flame', pier: 'pier', lighthouse: 'tower', stones: 'stones', volc: 'volc', temple: 'columns', cave: 'cave', wreck: 'boat', stunt: 'ramp', dportal: 'ring', dport: 'ring', dcamp: 'tent', dnest: 'egg', dbones: 'bone', dbone: 'bone', dlake: 'waves',
   xcamp2: 'tent', xhamlet: 'house', xhut: 'house', xgraves: 'grave', xplane: 'plane', xcolonnade: 'columns', xwell: 'well', xtower: 'tower', xradio: 'radio', xcolossus: 'head', xmine: 'cave', xobelisk: 'obelisk',
   dlab: 'flask', dshrine: 'star', dpod: 'heli', ddig: 'bone', dobelisks: 'obelisk', dtarpit: 'tarpit', dribs: 'ribs', dtotems: 'totem', dpillars: 'columns' };
 /** A round badge with a pictogram, always drawn upright at a fixed pixel size. */
@@ -146,6 +146,7 @@ export class UI {
       { k: 'pier', n: 'Pier', c: '#c9b79a', p: world.pois.pier },
       { k: 'lighthouse', n: 'Lighthouse', c: '#e8463a', p: world.pois.lighthouse },
     ];
+    if (world.homestead) this.pois.push({ k: 'homestead', n: 'Homestead', c: '#e2b23c', p: world.homestead });
     // explorable sites (temple, cave, ruins): shown on the map once found
     this.sites = ((game.sites && game.sites.items) || []).concat((game.dinoWorld && game.dinoWorld.items) || [], (game.ruins && game.ruins.items) || []);
     const SITECOL = { temple: '#e0b866', cave: '#a89cff', wreck: '#78cfe0', stunt: '#ff6e3f', dportal: '#7dffb0', dcamp: '#e7a14f', dnest: '#ff8a6a', dbones: '#e8e0c8' };

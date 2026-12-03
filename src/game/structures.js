@@ -179,7 +179,7 @@ export function buildStructures(scene, ctx) {
     // colliders & floors
     addBox(cab.x, cab.z, yaw, -X / 2, 0, 0.25, Z / 2 + 0.3);
     for (const sz of [-1, 1]) addBox(cab.x, cab.z, yaw, 0, sz * Z / 2, X / 2 + 0.3, 0.22);
-    addBox(cab.x, cab.z, yaw, X / 2, (Z / 2 + 0.3 + 0.9) / 2, 0.24, (Z / 2 + 0.3 - 0.9) / 2); addBox(cab.x, cab.z, yaw, X / 2, -(Z / 2 + 0.3 + 0.9) / 2, 0.24, (Z / 2 + 0.3 - 0.9) / 2);
+    addBox(cab.x, cab.z, yaw, X / 2, (Z / 2 + 0.3 + 1.12) / 2, 0.24, (Z / 2 + 0.3 - 1.12) / 2); addBox(cab.x, cab.z, yaw, X / 2, -(Z / 2 + 0.3 + 1.12) / 2, 0.24, (Z / 2 + 0.3 - 1.12) / 2);   // the doorway is a little wider than it looks, so nobody snags on the jamb
     addBox(cab.x, cab.z, yaw, -X / 2 - 0.45, -1.5, 0.55, 0.75);
     addBox(cab.x, cab.z, yaw, -X / 2 + 0.4, -1.5, 0.4, 0.9);
     addBox(cab.x, cab.z, yaw, fx, fz, 0.72, 0.45); addBox(cab.x, cab.z, yaw, -X / 2 + 1.3, 2.35, 1.1, 0.55);

@@ -436,7 +436,7 @@ body[data-mode=story] .open-only,body[data-mode=open] .story-only{display:none!i
 #useBar .tr i{display:block;height:100%;width:0;background:linear-gradient(90deg,#4cf08a,#c8e6a0)}
 #useBar small{display:block;margin-top:6px;font-size:10px;letter-spacing:.1em;color:#ffd9a0;text-transform:none}
 #toast{bottom:calc(150px + var(--sb))}
-#sub{bottom:calc(122px + var(--sb))}
+#sub{bottom:calc(150px + var(--sb))}
 #note{bottom:calc(190px + var(--sb))}
 #veh{bottom:calc(14px + var(--sb))}
 body.driving #tips{opacity:0!important}
@@ -544,7 +544,7 @@ body.driving #tips{opacity:0!important}
 @media (max-width:640px){#bag{overflow:auto}.bgBody{grid-template-columns:1fr}.bgR{grid-column:auto}.bgTop{grid-template-columns:1fr auto}.bgMid{display:none}.det{grid-template-columns:1fr}.det img{justify-self:center}}
 
 /* walkie-talkie chip: a small icon once you carry the radio, opening into the call while Overwatch is talking */
-#radio{position:fixed;left:18px;top:42%;display:none;align-items:center;gap:10px;max-width:min(340px,42vw);padding:8px 12px 8px 9px;border-left:3px solid #6fe08a;background:#0a0c11b8;color:#e9f3ea;font:500 13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;pointer-events:none;z-index:6;opacity:.55;transition:opacity .25s}
+#radio{position:fixed;left:18px;bottom:168px;display:none;align-items:center;gap:10px;max-width:min(340px,42vw);padding:8px 12px 8px 9px;border-left:3px solid #6fe08a;background:#0a0c11b8;color:#e9f3ea;font:500 13px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;pointer-events:none;z-index:6;opacity:.55;transition:opacity .25s}
 #radio.on{display:flex}
 #radio svg{flex:none;width:22px;height:22px;fill:none;stroke:#6fe08a;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 #radio b{font:700 11px system-ui;letter-spacing:.18em;text-transform:uppercase;color:#6fe08a}
