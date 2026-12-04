@@ -310,8 +310,36 @@ async function boot() {
   function nightHunt(dt) {
     const nk = game.nightK || 0, H2 = shop.home, peace = !game.mood, safe = indoorsNow() || (homestead.indoors && homestead.indoors()) || !!heli.seated;
     if (nk > 0.25 && !NH.wasNight && !dimension.dim) { NH.wasNight = true; H2.nights = (H2.nights || 0) + 1; if (!peace) radio.say('Sun is going down, Captain. After dark the dead walk the whole island. Get under a roof, or keep your back to a wall.', 7000); }
-    if (nk < 0.05 && NH.wasNight) { NH.wasNight = false; NH.shel = false; if (!peace && !dimension.dim) radio.say('Sunrise. You made it through night ' + (H2.nights || 1) + ', Captain.', 5000); }
+    if (nk < 0.05 && NH.wasNight) { NH.wasNight = false; NH.shel = false; NH.hT = 45;
+      const sv = game.mode === 'story' && game.story && game.story.st, day = sv ? (sv.vars.day = (sv.vars.day || 1) + 1) : 0;
+      if (!peace && !dimension.dim) radio.say(day ? ['', '', 'Day two, Captain. Seismographs say the mountain is waking. Do not take too long down there.', 'Day three. The tremors are closer together. Find those shards.', 'Day four. Ash on the wind, Captain. That mountain will not wait for you.', 'Day five. She is going to blow. Get off that island.'][Math.min(day, 5)] : 'Sunrise. You made it through night ' + (H2.nights || 1) + ', Captain.', 6500); }
+    const stv = game.mode === 'story' && game.story && game.story.st && game.story.st.stage >= 2 && game.story.st.stage < 12 ? game.story.st : null;
+    // ---- the mountain is waking: every dawn Overwatch counts another day, and the ground shakes a little more often
+    if (stv && !dimension.dim) {
+      const day = stv.vars.day || 1; NH.quake = (NH.quake == null ? 70 : NH.quake) - dt;
+      if (NH.quake <= 0) { NH.quake = Math.max(28, 150 - day * 26) * (0.7 + Math.random() * 0.6); NH.rumble = 2.2 + Math.min(2, day * 0.4); if (audio.thunder) audio.thunder(); if (day >= 3 && Math.random() < 0.5) ui.toast('The ground shudders. The mountain is getting worse.', 2600); }
+      if (NH.rumble > 0) { NH.rumble -= dt; game.shakeT = Math.max(game.shakeT || 0, Math.min(0.5, 0.1 + day * 0.035) * Math.min(1, NH.rumble)); }
+    }
     const on = nk > 0.6 && !peace && !dimension.dim && !safe && !game.cine;
+    // ---- the Night Hunter: one great cat, half again the size of the others, that comes for you after dark and is gone by sunrise. Kill it once and it never returns.
+    { const a = NH.hunter;
+      if (a && NH.hunterOut) {
+        if (a.dead) { NH.hunterOut = false; if (stv) { stv.vars.hunterDead = 1; game.story.save && game.story.save(); } shop.add(150, 'the Night Hunter'); radio.say('It is down. Whatever that thing was, Captain, it will not hunt again.', 6000); }
+        else if (nk < 0.3 || dimension.dim || !stv) { animals.remove(a); NH.hunterOut = false; }
+        else { a.guard.x = player.pos.x; a.guard.z = player.pos.z; }
+      } else if (stv && !stv.vars.hunterDead && on && (stv.vars.day || 1) >= 2) {
+        NH.hT = (NH.hT == null ? 45 : NH.hT) - dt;
+        if (NH.hT <= 0) {
+          NH.hT = 1e9; const bx = player.pos.x + Math.sin(player.yaw) * 58, bz = player.pos.z + Math.cos(player.yaw) * 58;
+          if (groundH(bx, bz) > 1.5) {
+            const O = { r: 30, leash: 500, hp: 520, scale: 1.45, cfg: { dmg: 30, run: 10.8, aggro: 75, lose: 240 } };
+            if (!a) NH.hunter = animals.spawnGuard('tiger', bx, bz, O);
+            else { a.dead = false; a.deadT = 0; a.fall = 0; a.buckle = 0; a.sink = 0; a.hp = a.max; a.x = bx; a.z = bz; a.circ.x = bx; a.circ.z = bz; a.state = 'idle'; a.st = 1; a.cd = 0; a.mesh.visible = true; a.guard = { x: bx, z: bz, r: 30, leash: 500 }; }
+            if (NH.hunter) { NH.hunterOut = true; NH.hunter.hungry = 1e9; if (!stv.vars.hunterSeen) { stv.vars.hunterSeen = 1; radio.say('Captain, something big is moving behind you. Bigger than the others. It only comes out at night.', 7000); } else ui.toast('You are being hunted again.', 3000); }
+          } else NH.hT = 8;
+        }
+      }
+    }
     nightZone.x = player.pos.x; nightZone.z = player.pos.z; nightZone.cap = Math.min(7, 2 + (H2.nights || 1)); nightZone.off = !on;
     if (nk > 0.6 && safe && !NH.shel && !peace) { NH.shel = true; ui.toast('Under a roof. They cannot reach you in here: wait for morning, or sleep.', 4200); } else if (!safe) NH.shel = false;
   }
