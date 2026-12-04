@@ -262,7 +262,7 @@ export class ModelBody {
     else if ((a.state === 'attack' || (a.state === 'maul' && (a.maulT || 0) > 0.45)) && A.attack) role = 'attack';
     else if (a.dispT > 0 && A.alert) role = 'alert';                                   // the threat display: up on its hind legs, roaring
     else if (a.state === 'feed' && (A.graze || A.attack)) { role = A.graze ? 'graze' : 'attack'; rate = 0.6; }
-    else if (a.kind === 'horse' && (a.lift || 0) > 0.06 && (A.idle || A.alert)) { role = A.idle ? 'idle' : 'alert'; rate = 0.1; }      // in the air the legs stop running: they hold the jump (horseJump), nothing else
+    else if (a.kind === 'horse' && a.airborne && (A.idle || A.alert)) { role = A.idle ? 'idle' : 'alert'; rate = 0.1; }      // in the air the legs stop running: they hold the jump (horseJump), nothing else
     else if (sp > 0.3) {
       const galV = this.cfg.gallopSpeed || runV * 1.7, c = this.cur, gT = (runV + galV) / 2 * (c === 'gallop' ? 0.9 : 1.08), rT = split * (c === 'run' || c === 'gallop' ? 0.88 : 1.1);      // a gait is kept until the pace has clearly changed, so it does not flicker between two at the boundary
       if (A.gallop && A.run && sp > gT) { role = 'gallop'; rate = sp / galV; }
@@ -285,7 +285,7 @@ export class ModelBody {
     this.acc += dt; const step = a.dist < 70 ? 1 : a.dist < 160 ? 2 : 4;
     if (a.kind === 'bear' && !this.bb) { this.bb = {}; this.root.traverse((n) => { if (n.isBone) this.bb[n.name] = n; }); }
     const stand = a.kind === 'bear' && (a.rear || 0) > 0.02 && !a.dead;
-    const air = a.kind === 'horse' && (a.lift || 0) > 0.06 && !a.dead;
+    const air = a.kind === 'horse' && a.airborne && !a.dead;      // a real jump (or a real drop), not the daylight under its hooves at a downhill gallop
     if (stand || air || ++this.tick % step === 0) { this.mixer.update(this.acc); this.acc = 0; } if (stand) this.bearStand(a); if (air) this.horseJump(a);
     if (this.core.length && a.dist < 90 && dt > 0) this.recentre(a, dt);
     if (this.tick % 24 === 3 && this.parts.length && a.dist < 90) this.measure(a);
