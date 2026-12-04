@@ -349,8 +349,8 @@ export function makeAnimals(scene, ctx) {
             }
             a.speed *= Math.pow(0.001, dt); a.windup += dt;
             let dh = toward - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += clamp(dh, -cfg.turn * 1.5 * dt, cfg.turn * 1.5 * dt);
-            const w = a.windup / (a.kind === 'elephant' ? 0.7 : a.kind === 'bear' ? 0.62 : 0.4);
-            if (a.kind === 'bear') { a.rear += ((w < 0.78 ? 1.0 : -0.25) - a.rear) * Math.min(1, dt * (w < 0.78 ? 9 : 22)); if (w > 0.78 && w < 1.05 && d > frontOf(a) * 0.5) { const p = { x: a.x + Math.cos(a.h) * 5 * dt, z: a.z + Math.sin(a.h) * 5 * dt }; grid.resolve(p, cfg.r, a.y); a.x = p.x; a.z = p.z; a.circ.x = a.x; a.circ.z = a.z; } }       // up on its hind legs, then the whole weight comes down and forward
+            const w = a.windup / (a.kind === 'elephant' ? 0.7 : a.kind === 'bear' ? 0.95 : 0.4);
+            if (a.kind === 'bear') { a.rear += ((w < 0.78 ? 1.0 : -0.25) - a.rear) * Math.min(1, dt * (w < 0.78 ? 13 : 22)); if (w > 0.78 && w < 1.05 && d > frontOf(a) * 0.5) { const p = { x: a.x + Math.cos(a.h) * 5 * dt, z: a.z + Math.sin(a.h) * 5 * dt }; grid.resolve(p, cfg.r, a.y); a.x = p.x; a.z = p.z; a.circ.x = a.x; a.circ.z = a.z; } }       // up on its hind legs, then the whole weight comes down and forward
             else if (a.kind === 'tiger' || a.kind === 'wolf') { a.hpT = 0.0; a.rear += (0.7 * Math.min(1, w) - a.rear) * Math.min(1, dt * 12); }
             else { a.rear += (0.6 * Math.min(1, w) - a.rear) * Math.min(1, dt * 10); a.trunk += (1.0 - a.trunk) * Math.min(1, dt * 8); }
             if (w >= 1 && !a.hitDone) {
