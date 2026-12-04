@@ -262,7 +262,7 @@ export class ModelBody {
     else if ((a.state === 'attack' || (a.state === 'maul' && (a.maulT || 0) > 0.45)) && A.attack) role = 'attack';
     else if (a.dispT > 0 && A.alert) role = 'alert';                                   // the threat display: up on its hind legs, roaring
     else if (a.state === 'feed' && (A.graze || A.attack)) { role = A.graze ? 'graze' : 'attack'; rate = 0.6; }
-    else if (a.kind === 'horse' && (a.lift || 0) > 0.06 && A.idle) { role = 'idle'; rate = 0.1; }      // in the air the legs stop running: they hold the jump (horseJump), nothing else
+    else if (a.kind === 'horse' && (a.lift || 0) > 0.06 && (A.idle || A.alert)) { role = A.idle ? 'idle' : 'alert'; rate = 0.1; }      // in the air the legs stop running: they hold the jump (horseJump), nothing else
     else if (sp > 0.3) {
       const galV = this.cfg.gallopSpeed || runV * 1.7, c = this.cur, gT = (runV + galV) / 2 * (c === 'gallop' ? 0.9 : 1.08), rT = split * (c === 'run' || c === 'gallop' ? 0.88 : 1.1);      // a gait is kept until the pace has clearly changed, so it does not flicker between two at the boundary
       if (A.gallop && A.run && sp > gT) { role = 'gallop'; rate = sp / galV; }
