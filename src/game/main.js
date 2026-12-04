@@ -5,6 +5,7 @@ import { makeTrail } from './trail.js';
 import { makeRoads } from './roads.js';
 import { makeHomestead } from './homestead.js';
 import { loadPeople, person, turn } from './intro3d.js';
+import { RIDER, BIKE } from './vehicle_models.js';
 import { makeShop, KILL_COINS } from './shop.js';
 import { makeCutscenes } from './cutscenes.js';
 import * as THREE from 'three';
@@ -596,6 +597,9 @@ async function boot() {
   // person too (drawn into the shadow map only), and a headless, armless one that first person sees when you look down at
   // your chest, legs and feet (the gun's own arms are the arms).
   const _seat = new THREE.Vector3(), _hip = new THREE.Vector3();
+  const _bq = new THREE.Quaternion(), _ry90 = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI / 2), _bf = new THREE.Vector3(), _bl = new THREE.Vector3(), _tg = new THREE.Vector3(), _a0 = new THREE.Vector3(), _a1 = new THREE.Vector3(), _aq = new THREE.Quaternion(), _apq = new THREE.Quaternion();
+  /** swing a bone (about its own joint) so that the end of its chain points at a spot in the world */
+  function aimBone(bone, end, tgt) { if (!bone || !end) return; bone.getWorldPosition(_a0); end.getWorldPosition(_a1).sub(_a0).normalize(); _hip.copy(tgt).sub(_a0).normalize(); _aq.setFromUnitVectors(_a1, _hip); bone.parent.getWorldQuaternion(_apq); bone.quaternion.premultiply(_apq).premultiply(_aq).premultiply(_apq.invert()); bone.updateMatrixWorld(true); }
   const avatar = { g: null, v: null, rigs: [], ph: 0, mode: '' }; player.groundAt = groundH; game.avatar = avatar;
   const BONES = ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Spine', 'Neck'];
   const rigOf = (g) => { const B = g.userData.B, base = {}; for (const k of BONES) if (B[k]) base[k] = B[k].quaternion.clone(); return { g, B, base }; };
@@ -616,8 +620,9 @@ async function boot() {
   function updateAvatar(dt) {
     weapons.hideView = (player.thirdK || 0) > 0.5 || !!game.cine || !!game.filmOn || !!game.wakeHold;
     const g = avatar.g; if (!g) return;
-    const on = !player.seated && !game.cine && !game.filmOn && state !== 'ready' && player.mode !== 'fly' && player.mode !== 'swim' && !(player.thirdK > 0.02 && player.thirdK < 0.5) && !game.dead;
-    const third = (player.thirdK || 0) > 0.5, mode = !on ? 'off' : third ? 'third' : 'first';
+    const bikeV = player.seated && player.seated.kind === 'bike' && vehicles.thirdCam() ? player.seated : null;
+    const on = (!player.seated || bikeV) && !game.cine && !game.filmOn && state !== 'ready' && player.mode !== 'fly' && player.mode !== 'swim' && !(player.thirdK > 0.02 && player.thirdK < 0.5) && !game.dead;
+    const third = (player.thirdK || 0) > 0.5 || !!bikeV, mode = !on ? 'off' : third ? 'third' : 'first';
     if (mode !== avatar.mode) { avatar.mode = mode; g.visible = mode !== 'off'; g.traverse((n) => { if (n.isMesh && n.userData.mat) n.material = mode === 'first' ? n.userData.ghost : n.userData.mat; }); }
     const look = mode === 'first' && (player.crouch || 0) < 0.15 && !player.mount;      // the body you see when you look down
     if (avatar.v) avatar.v.visible = look;
@@ -628,6 +633,23 @@ async function boot() {
       const G = R.g, B = R.B; if (!G.visible) continue; const back = G === avatar.v ? 0.24 : 0;
       G.position.set(player.pos.x - (rid ? Math.cos(rid.h) * 0.32 : 0) + Math.sin(player.yaw) * back, player.pos.y - player.eye + (rid ? 0.86 : 0), player.pos.z - (rid ? Math.sin(rid.h) * 0.32 : 0) + Math.cos(player.yaw) * back); G.rotation.set(0, rid ? -rid.h + Math.PI / 2 : player.yaw + Math.PI, 0); G.updateMatrixWorld(true);
       for (const k in R.base) B[k].quaternion.copy(R.base[k]);
+      if (bikeV) {
+        // on the dirt bike: the same man, hips on the seat, hands on the grips, boots on the pegs, leaning with the bike
+        const F = bikeV.rider || bikeV.grp, SG = bikeV.steerG || bikeV.grp; bikeV.grp.updateWorldMatrix(true, true);
+        F.getWorldQuaternion(_bq); G.quaternion.copy(_bq).multiply(_ry90); F.getWorldPosition(G.position); G.updateMatrixWorld(true);
+        _bf.set(1, 0, 0).applyQuaternion(_bq); _bl.set(0, 0, -1).applyQuaternion(_bq);
+        turn(B.Spine, _bl.x, _bl.y, _bl.z, 0.5); if (B.Neck) turn(B.Neck, _bl.x, _bl.y, _bl.z, -0.4);
+        for (const [side, sg] of [['Left', 1], ['Right', -1]]) { turn(B[side + 'UpLeg'], _bl.x, _bl.y, _bl.z, -1.15); turn(B[side + 'UpLeg'], _bf.x, _bf.y, _bf.z, sg * 0.22); turn(B[side + 'Leg'], _bl.x, _bl.y, _bl.z, 1.5); turn(B[side + 'Arm'], _bl.x, _bl.y, _bl.z, -0.9); turn(B[side + 'ForeArm'], _bl.x, _bl.y, _bl.z, -0.35); }
+        G.updateMatrixWorld(true);
+        _seat.set(bikeV.rider ? -0.08 : RIDER.hip[0], bikeV.rider ? 0.03 : RIDER.hip[1] + 0.03, 0); F.localToWorld(_seat); B.Hips.getWorldPosition(_hip); G.position.add(_seat).sub(_hip); G.updateMatrixWorld(true);
+        for (const [side, s] of [['Left', -1], ['Right', 1]]) {
+          const o = bikeV.steerG ? 0 : 1; _tg.set(RIDER.grip[0] + RIDER.wrist[0] + o * BIKE.steerPivot[0], RIDER.grip[1] + RIDER.wrist[1] + o * BIKE.steerPivot[1], s * RIDER.grip[2]); SG.localToWorld(_tg);
+          for (let it = 0; it < 5; it++) { aimBone(B[side + 'ForeArm'], B[side + 'Hand'], _tg); aimBone(B[side + 'Arm'], B[side + 'Hand'], _tg); }
+          _tg.set(RIDER.peg[0] + RIDER.ankle[0], RIDER.peg[1] + RIDER.ankle[1], s * RIDER.peg[2]); bikeV.grp.localToWorld(_tg);
+          for (let it = 0; it < 5; it++) { aimBone(B[side + 'Leg'], B[side + 'Foot'], _tg); aimBone(B[side + 'UpLeg'], B[side + 'Foot'], _tg); }
+        }
+        continue;
+      }
       if (rid) {
         // in the saddle: knees out round the barrel, hands on the reins; at a gallop he crouches over the neck like a jockey
         const fx = Math.cos(rid.h), fz = Math.sin(rid.h), lx = fz, lz = -fx, pace = clamp(((rid.speed || 0) - 6) / 7, 0, 1);

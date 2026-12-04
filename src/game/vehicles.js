@@ -463,6 +463,7 @@ export function makeVehicles(scene, ctx) {
   const lampMat = () => new THREE.MeshBasicMaterial({ color: 0x2a2a28, vertexColors: true }), tailMat = () => new THREE.MeshBasicMaterial({ color: 0x300606, vertexColors: true, side: THREE.DoubleSide });
   const list = [], dust = new Dust(scene, 170);
   const out = { list, current: null, score: 0, audio: null, dust, near: null };
+  out.thirdCam = () => camMode === 0;
 
   function mesh(geo, mat, cast = true) { const m = new THREE.Mesh(geo, mat); m.castShadow = cast; m.receiveShadow = true; return m; }
   const names = { jeep: 'Jeep', bike: 'Dirt bike', truck: 'Monster truck' }, Y_UP = new V3(0, 1, 0);
@@ -492,6 +493,7 @@ export function makeVehicles(scene, ctx) {
       const st = new THREE.Group(); st.position.set(...BIKE.steerPivot); grp.add(st); v.steerG = st; st.add(mesh(bikeM.fork, matBody), mesh(bikeM.lamp, v.lampM, false));
       v.rig = makeRig(bikeM.riderM, v.rider.children[0], (geo) => mesh(geo, matBody));
       for (const s of [-1, 1]) { const gm = mesh(bikeM.riderM.glove, matBody); gm.position.set(RIDER.grip[0], RIDER.grip[1], s * RIDER.grip[2]); st.add(gm); v.rig.gl.push(gm); }
+      v.rider.traverse((n) => n.layers.set(7)); for (const gm of v.rig.gl) gm.layers.set(7);      // the stand-in rider is never drawn: the survivor himself sits the bike (main.js poses him on these same hips, grips and pegs)
       const fw = mesh(bikeM.wheelF, matBody); st.add(fw); v.wh[0].mesh = fw; v.wh[0].hold = fw;
       const sw = new THREE.Group(); sw.position.set(...BIKE.swingPivot); grp.add(sw); v.swingG = sw; sw.add(mesh(bikeM.swing, matBody));
       const rw = mesh(bikeM.wheelR, matBody); sw.add(rw); v.wh[1].mesh = rw; v.wh[1].hold = rw;

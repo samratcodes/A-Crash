@@ -2,6 +2,7 @@
 // (the temple, the cabin, the lighthouse, the caves, the ruins, the jungle), so what the survivor is told to find is what he will
 // actually see when he walks there. The one who speaks stands at the door: a tall hooded shape made of light, with no face.
 import * as THREE from 'three';
+import { loadPeople, person, turn } from './intro3d.js';
 
 const V3 = THREE.Vector3;
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -23,8 +24,64 @@ function bladeTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-/** The one in the light: a floating, hooded robe three and a half metres tall, dark against its own radiance, the hood filled with light. */
+/** The one in the light: a figure with a real human shape, more than three metres tall, floating in the doorway. It is lit from
+ *  behind and from within: warm gold skin, every edge of it burning with light, a veil of light falling from its waist. */
 function buildGuide() {
+  const body = person(GUIDE, { pose: 'stand' }); if (!body) return buildRobeGuide();
+  const g = new THREE.Group(), add = THREE.AdditiveBlending, K = 1.8, B = body.userData.B;
+  body.scale.setScalar(K); g.add(body);
+  const rim = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float fr = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.4); totalEmissiveRadiance += vec3(1.0, 0.8, 0.46) * (0.1 + 2.6 * fr); }'); };
+  body.traverse((n) => { if (!n.isMesh) return; n.castShadow = false; n.frustumCulled = false; const m = n.material.clone(); m.color.setRGB(1.0, 0.86, 0.62); if (m.emissive) { m.emissive.setRGB(0.2, 0.12, 0.035); m.emissiveIntensity = 1; } m.roughness = 0.5; m.onBeforeCompile = rim; m.customProgramCacheKey = () => 'guideRim'; n.material = m; });
+  // arms a little away from the body, palms open: nothing hidden, nothing held
+  body.updateMatrixWorld(true);
+  turn(B.LeftArm, 0, 0, 1, ARM[0]); turn(B.RightArm, 0, 0, 1, -ARM[0]); turn(B.LeftForeArm, 0, 0, 1, ARM[1]); turn(B.RightForeArm, 0, 0, 1, -ARM[1]); turn(B.LeftForeArm, 1, 0, 0, -0.25); turn(B.RightForeArm, 1, 0, 0, -0.25);
+  for (const sd of ['Left', 'Right']) if (B[sd + 'Foot']) turn(B[sd + 'Foot'], 1, 0, 0, 0.6);        // feet hang: it is not standing on anything
+  body.updateMatrixWorld(true);
+  const hv = new V3(); (B.Head || B.Neck || B.Spine).getWorldPosition(hv); const headY = hv.y + 0.08 * K, hipY = B.Hips.getWorldPosition(new V3()).y;
+  // a veil of light from the waist down, long past the feet
+  { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,236,180,0)'); gr.addColorStop(0.2, 'rgba(255,226,150,.5)'); gr.addColorStop(0.75, 'rgba(255,205,110,.28)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 256);
+    for (let i = 0; i < 22; i++) { const u = (i * 37 % 64); const g2 = x.createLinearGradient(0, 30, 0, 256); g2.addColorStop(0, 'rgba(255,246,214,.0)'); g2.addColorStop(0.3, 'rgba(255,246,214,.22)'); g2.addColorStop(1, 'rgba(255,246,214,0)'); x.fillStyle = g2; x.fillRect(u, 30, 1 + (i % 3), 226); }
+    const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = 4;
+    const prof = [[0.2, hipY + 0.25], [0.3, hipY], [0.36, hipY * 0.6], [0.5, hipY * 0.2], [0.72, -0.5], [0.95, -1.0]].map(([r, y]) => new THREE.Vector2(r, y));
+    const vg = new THREE.LatheGeometry(prof, 36); { const p = vg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = sm(hipY, -0.6, y), a = Math.atan2(p.getZ(i), p.getX(i)), f = 1 + k * (0.12 * Math.sin(a * 7) + 0.06 * Math.sin(a * 13 + 1)); p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f * 0.8); } }
+    for (const [sc, op] of [[1, 0.9], [1.25, 0.45]]) { const veil = new THREE.Mesh(vg, new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: add, depthWrite: false, side: THREE.DoubleSide, opacity: op })); veil.scale.set(sc, 1, sc); veil.userData.veil = sc; g.add(veil); } }
+  const R = radiance(g, headY - 0.62 + 0.1);
+  const fill = new THREE.PointLight(0xffe2b0, 14, 12, 1.6); fill.position.set(0, headY - 0.3, 2.6); g.add(fill);
+  g.traverse((n) => { if (n.isMesh) { n.castShadow = false; n.frustumCulled = false; } });
+  return { root: g, headY, floatY: 0.75,
+    update(t, k = 1) {
+      g.position.y = g.userData.y0 + 0.75 + Math.sin(t * 0.7) * 0.09; body.rotation.y = Math.sin(t * 0.25) * 0.05;
+      for (const ch of g.children) if (ch.userData.veil) ch.rotation.y = t * 0.12 * (ch.userData.veil > 1 ? -1 : 1);
+      R.update(t, k); fill.intensity = 14 * k;
+    } };
+}
+const GUIDE = 'male_adult_05', ARM = [0.18, 0.2];
+/** what burns behind it: a halo ring, slow rays, six long blades of light fanned like wings, the glow it hangs in, motes rising */
+function radiance(g, y) {
+  const add = THREE.AdditiveBlending;
+  const back = new THREE.Group(); back.position.set(0, y, -0.5); g.add(back);
+  const halo = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.022, 8, 60), new THREE.MeshBasicMaterial({ color: 0xffe9a8 })); halo.position.set(0, 0.62, 0.1); back.add(halo);
+  const halo2 = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.008, 6, 60), new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.7 })); halo2.position.copy(halo.position); back.add(halo2);
+  const rays = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: rayTex(), blending: add, transparent: true, depthWrite: false, opacity: 0.5, side: THREE.DoubleSide })); rays.position.set(0, 0.5, -0.3); back.add(rays);
+  const rays2 = rays.clone(); rays2.material = rays.material.clone(); rays2.material.opacity = 0.3; rays2.scale.setScalar(1.5); rays2.position.z = -0.4; back.add(rays2);
+  const bT = bladeTex(), blades = [];
+  for (let i = 0; i < 6; i++) { const sd = i < 3 ? -1 : 1, k = i % 3, b = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 3.4 - k * 0.5).translate(0, 1.7 - k * 0.25, 0), new THREE.MeshBasicMaterial({ map: bT, blending: add, transparent: true, depthWrite: false, opacity: 0.55 - k * 0.1, side: THREE.DoubleSide })); b.position.set(sd * 0.25, -0.2, -0.05 - k * 0.03); b.userData = { sd, k, base: sd * -(0.55 + k * 0.42) }; b.rotation.z = b.userData.base; back.add(b); blades.push(b); }
+  const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('rgba(255,244,205,.95)', 'rgba(255,205,105,.4)'), blending: add, depthWrite: false, transparent: true, opacity: 0.85 })); aura.position.set(0, y - 0.5, -0.9); aura.scale.set(9, 10, 1); g.add(aura);
+  const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex(), blending: add, transparent: true, depthWrite: false, opacity: 0.7 })); pool.position.y = -0.7; g.add(pool);
+  const N = 90, mp = new Float32Array(N * 3), seed = []; for (let i = 0; i < N; i++) seed.push([Math.random() * 6.28, 0.5 + Math.random() * 2.4, Math.random(), 0.15 + Math.random() * 0.3]);
+  const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
+  const motes = new THREE.Points(mg, new THREE.PointsMaterial({ map: glowTex(), size: 0.13, transparent: true, blending: add, depthWrite: false, color: 0xffe6a6, sizeAttenuation: true })); motes.frustumCulled = false; g.add(motes);
+  const key = new THREE.PointLight(0xffd58a, 60, 34, 1.6); key.position.set(0, y + 0.3, -1.6); g.add(key);
+  return { update(t, k) {
+    rays.rotation.z = t * 0.05; rays2.rotation.z = -t * 0.032; halo2.rotation.z = t * 0.3; halo.scale.setScalar(1 + 0.02 * Math.sin(t * 1.3));
+    for (const b of blades) b.rotation.z = b.userData.base + b.userData.sd * 0.07 * Math.sin(t * 0.55 + b.userData.k * 0.8);
+    for (let i = 0; i < N; i++) { const s = seed[i], u = (s[2] + t * s[3] * 0.25) % 1, r = s[1] * (0.5 + 0.5 * u); mp[i * 3] = Math.cos(s[0] + t * 0.2) * r; mp[i * 3 + 1] = -0.4 + u * 5.2; mp[i * 3 + 2] = Math.sin(s[0] + t * 0.2) * r * 0.8 - 0.2; } mg.attributes.position.needsUpdate = true;
+    aura.material.opacity = 0.85 * k; key.intensity = 60 * k;
+  } };
+}
+
+/** (fallback when the figure's model has not loaded) a floating, hooded robe three and a half metres tall, dark against its own radiance, the hood filled with light. */
+function buildRobeGuide() {
   const g = new THREE.Group(), add = THREE.AdditiveBlending;
   const robeM = new THREE.MeshStandardMaterial({ color: 0x0f0c0a, roughness: 0.95, metalness: 0, emissive: 0x241505, emissiveIntensity: 0.35, side: THREE.DoubleSide });
   const rimM = new THREE.MeshBasicMaterial({ color: 0xffc766, transparent: true, opacity: 0.2, blending: add, depthWrite: false, side: THREE.BackSide });
@@ -89,6 +146,7 @@ function buildGuide() {
 export function makeWorldFilm(game) {
   const { scene, camera, player, groundH } = game;
   let F = null, guide = null, label = null;
+  try { loadPeople([GUIDE]); } catch (e) { /* the robe stands in */ }
   const out = { on: false };
   const beamM = new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.5, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
   const setLabel = (txt) => {
@@ -101,13 +159,13 @@ export function makeWorldFilm(game) {
   // keep the lens above the ground along the whole move
   const lift = (v, min = 2.0) => { const g = gy(v.x, v.z) + min; if (v.y < g) v.y = g; return v; };
 
-  function shots() {
+  function shots(hY = 3.3, fY = 0.75) {
     const W = game.world, T = game.sites && game.sites.temple, sp = (game.story && game.story.spots) || {}, P = W.pois || {};
     const d = T && T.door, tp = P.temple || { x: d.x, z: d.z };
     const door = d ? { x: d.x, y: d.y, z: d.z, nx: d.nx, nz: d.nz } : { x: tp.x, y: gy(tp.x, tp.z), z: tp.z, nx: 1, nz: 0 };
     const gp = { x: door.x + door.nx * 3.4, y: door.y, z: door.z + door.nz * 3.4 };                       // where the guide stands
     const out2 = (k, h) => new V3(gp.x + door.nx * k, gp.y + h, gp.z + door.nz * k), side = (k, s, h) => new V3(gp.x + door.nx * k - door.nz * s, gp.y + h, gp.z + door.nz * k + door.nx * s);
-    const head = new V3(gp.x, gp.y + 4.05, gp.z), chest = new V3(gp.x, gp.y + 2.7, gp.z);
+    const head = new V3(gp.x, gp.y + fY + hY, gp.z), chest = new V3(gp.x, gp.y + fY + hY * 0.7, gp.z);
     const isl = game.mainIsland || { x: -480, z: 0, R: 400 }, ic = { x: isl.x, y: 30, z: isl.z };
     const orbit = (p, a0, a1, d0, d1, u0, u1, look, lab) => ({ lab, cam: (k) => around(p, a0 + (a1 - a0) * k, d0 + (d1 - d0) * k, u0 + (u1 - u0) * k), look: () => look || new V3(p.x, (p.y != null ? p.y : gy(p.x, p.z)) + 2, p.z), beam: lab ? p : null });
     const cab = sp.cabinPos || P.cabin, lh = P.lighthouse, cave = sp.cavePos || P.cave, jun = sp.jungleSpot || P.jungle, ruin = (sp.fragSpots && (sp.fragSpots[1] || sp.fragSpots[0])) || P.temple;
@@ -124,11 +182,11 @@ export function makeWorldFilm(game) {
       gp, door,
       lines: [
         // 0  the door, and what stands in it
-        [{ dur: 6, cam: (k) => out2(12 - 3.5 * k, 1.5 + 0.4 * k), look: () => chest, fov: 46, glare: 1 }],
+        [{ dur: 6, cam: (k) => out2(13 - 3.5 * k, 1.5 + 0.4 * k), look: () => chest, fov: 46, glare: 1 }],
         // 1  "Who are you?"  low, looking up at it
-        [{ dur: 5, cam: (k) => side(6.4 - 0.8 * k, 2.2, 0.8), look: () => head.clone().add(new V3(0, -1.0, 0)), fov: 42 }],
+        [{ dur: 5, cam: (k) => side(7.4 - 0.8 * k, 2.4, 1.0), look: () => head.clone().add(new V3(0, -1.1, 0)), fov: 44 }],
         // 2  "I am here to help you."  the hood, and nothing in it
-        [{ dur: 6, cam: (k) => side(5.6 - 0.7 * k, -1.0, 3.3), look: () => head.clone().add(new V3(0, -0.25, 0)), fov: 30 }],
+        [{ dur: 6, cam: (k) => side(5.4 - 0.7 * k, -1.0, fY + hY - 0.3), look: () => head.clone().add(new V3(0, -0.2, 0)), fov: 30 }],
         // 3  "No one lives on this island."  all of it, from the air
         [{ dur: 12, far: 1, cam: (k) => around(ic, 0.9 + 0.3 * k, isl.R * 1.2, 250 - 30 * k), look: () => new V3(ic.x, 20, ic.z), fov: 50, lab: 'The island' }],
         // 4  "Those who built this door sealed it..."  the temple itself
@@ -146,7 +204,7 @@ export function makeWorldFilm(game) {
         // 8  "Beyond it lies a lost world."  from behind it, out over everything it has watched
         [{ dur: 9, cam: (k) => out2(-1 + 5 * k, 11 + 9 * k), look: (k) => new V3(gp.x + door.nx * 400, gp.y - 40 + 25 * k, gp.z + door.nz * 400), fov: 56 }],
         // 9  "I am bound to this place..."  it lets him go
-        [{ dur: 13, cam: (k) => out2(6.5 + 5 * k, 1.75), look: () => chest, fov: 42, fade: 1 }],
+        [{ dur: 13, cam: (k) => out2(8.5 + 5 * k, 1.75), look: () => chest, fov: 44, fade: 1 }],
       ],
     };
   }
@@ -160,7 +218,7 @@ export function makeWorldFilm(game) {
 
   out.begin = () => {
     if (F) return;
-    const S = shots(); if (!guide) guide = buildGuide();
+    if (!guide) guide = buildGuide(); const S = guide.headY ? shots(guide.headY, guide.floatY) : shots(4.05 - 0.55, 0.55);
     const gp = S.gp, d = S.door; guide.root.position.set(gp.x, gp.y, gp.z); guide.root.userData.y0 = gp.y; guide.root.rotation.y = Math.atan2(d.nx, d.nz); scene.add(guide.root);
     F = { S, li: -1, si: 0, t: 0, st: 0, T: 0, keep: { x: player.pos.x, y: player.pos.y, z: player.pos.z, yaw: player.yaw, pitch: player.pitch, fov: camera.fov, far: camera.far, hours: game.sky.hours, wx: game.sky.weatherTarget, third: player.third }, white: null };
     game.sky.setHours(15.8); game.sky.setWeather(0.05); game.sky.weather = Math.min(game.sky.weather, 0.2); game.sky.paused = true;
@@ -188,7 +246,8 @@ export function makeWorldFilm(game) {
     // which sub-shot of this line
     let acc = 0, si = L.length - 1; for (let i = 0; i < L.length; i++) { if (F.t < acc + L[i].dur || i === L.length - 1) { si = i; break; } acc += L[i].dur; }
     const s = L[si], k = Math.min(1, (F.t - acc) / s.dur), e = k * (2 - k) * 0.85 + k * 0.15;                // ease out, never quite still
-    if (si !== F.si) { F.si = si; setLabel(s.lab || ''); showBeam(s.beam || null); const c0 = s.cam(0); if (game.setWorld) game.setWorld(0, c0.x, c0.z); const f = s.fov || 50; if (camera.fov !== f || !!s.far !== !!F.far) { F.far = !!s.far; camera.fov = f; camera.updateProjectionMatrix(); } }
+    if (si !== F.si) { F.si = si; setLabel(s.lab || ''); showBeam(s.beam || null); const c0 = s.cam(0); if (game.setWorld) game.setWorld(0, c0.x, c0.z); F.far = !!s.far; }
+    { const f = s.fov || 50; if (camera.fov !== f) { camera.fov = f; camera.updateProjectionMatrix(); } }
     const c = s.cam(e); lift(c, 1.2); camera.position.copy(c); _l.copy(s.look(e)); camera.lookAt(_l);
     player.pos.set(c.x, c.y, c.z); if (player.vel) player.vel.set(0, 0, 0);
     if (guide) { guide.update(F.T, s.fade ? 1 + 2.5 * sm(0.55, 1, k) : 1); guide.root.visible = true; }

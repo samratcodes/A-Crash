@@ -195,7 +195,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
   const mount = (a) => {
     if (lead === a) lead = null; a.led = false; a.ridden = true; a.wasPenned = a.penned; a.penned = false; player.mount = a; player.pos.x = a.x; player.pos.z = a.z; player.vel.set(0, 0, 0);
     R.h = a.h; R.v = 0; R.last = a; R.mT = performance.now(); a.whistle = false; R.third = !!player.third; player.third = true; R.yawSet = player.yaw; R.hold = 0; player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: 0 };
-    if (audio.call) audio.call('whinny', 3, 0); say('Riding: W S pace, A D steer, Shift gallop, Space jump, V view, Enter get down. Z whistles it back to you.', 6400);
+    if (audio.call) audio.call('whinny', 3, 0); say('Riding: W S pace, A D or the mouse to steer, Shift gallop, Space jump, V view, Enter get down. Z whistles it back to you.', 6400);
   };
   const dismount = () => {
     { const fx2 = document.getElementById('gallopFx'); if (fx2) { fx2.style.opacity = '0'; fx2.dataset.o = 0; } } R.gal = false;
@@ -316,9 +316,12 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           { const dir = R.v >= 0 ? 1 : -1, look = 1.6 + Math.abs(R.v) * 0.3, ax = px + Math.cos(R.h) * look * dir, az = pz + Math.sin(R.h) * look * dir, wl = waterSurface(ax, az);
             if (wl > -1e8 && wl - groundH(ax, az) > 1.0 && Math.abs(R.v) > 0.05) { const hard = Math.abs(R.v) > 6; R.v = 0; if (hard) game.shakeT = Math.max(game.shakeT || 0, 0.22); const t = performance.now(); if (!R.balk || t - R.balk > 3500) { R.balk = t; if (audio.call) audio.call('whinny', hard ? 5 : 3, 0); say('Your horse will not go into deep water.', 2200); } } }
           const real = Math.hypot(player.vel.x, player.vel.z); if (real < Math.abs(R.v) - 2.5) R.v = Math.sign(R.v) * (real + 2.5);            // a wall or a cliff stops the horse, not just the rider
-          const pace = Math.min(1, Math.abs(R.v) / 13.5), rate = Math.abs(R.v) > 0.4 ? 1.75 - 0.85 * pace : 0.9; R.h += st * rate * dt * (R.v < -0.2 ? -1 : 1);
+          const pace = Math.min(1, Math.abs(R.v) / 13.5), rate = Math.abs(R.v) > 0.4 ? 2.3 - 1.0 * pace : 1.5;
+          // steering three ways: A and D rein it round (the view swings with it), and with the reins loose it follows where you look (mouse or arrow keys)
+          if (st) { const dh = st * rate * dt * (R.v < -0.2 ? -1 : 1); R.h += dh; player.yaw -= dh; R.yawSet = player.yaw; }
+          else if (R.v > 0.6) { let dl = Math.atan2(-Math.cos(player.yaw), -Math.sin(player.yaw)) - R.h; dl = Math.atan2(Math.sin(dl), Math.cos(dl)); const mx = rate * dt; R.h += Math.max(-mx, Math.min(mx, dl)); R.steerK = Math.max(-1, Math.min(1, dl * 2)); }
           player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: R.v };
-          H.rideM = (H.rideM || 0) + real * dt; m.x = px; m.z = pz; m.circ.x = px; m.circ.z = pz; m.speed = real; m.h = R.h; m.hpT = 0.08; m.lean = -st * pace * 0.24;
+          H.rideM = (H.rideM || 0) + real * dt; m.x = px; m.z = pz; m.circ.x = px; m.circ.z = pz; m.speed = real; m.h = R.h; m.hpT = 0.08; m.lean = -(st || (R.v > 0.6 ? R.steerK || 0 : 0)) * pace * 0.24;
           // jumping: the horse leaves the ground with you, and lands with a thump
           const lift = Math.max(0, player.pos.y - player.eye - groundH(px, pz)); m.lift = lift > 0.08 ? lift : 0;
           if (lift > 0.35) R.air = true; else if (R.air) { R.air = false; if (audio.thud) audio.thud(0.9); game.shakeT = Math.max(game.shakeT || 0, 0.18); if (weapons.impact) weapons.impact(px, groundH(px, pz) + 0.1, pz, 1.6); }
@@ -329,9 +332,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           // speed: streaks at the edges of the view while it runs flat out
           { const fx2 = document.getElementById('gallopFx'); if (fx2) { const o = Math.max(0, Math.min(1, (real - 10) / 5)) * 0.55; if (Math.abs((+fx2.dataset.o || 0) - o) > 0.02) { fx2.dataset.o = o; fx2.style.opacity = o.toFixed(2); } } }
           // the view comes round behind the horse unless you are looking about with the mouse
-          if (Math.abs(player.yaw - R.yawSet) > 0.004) R.hold = 1.6; R.hold -= dt;
-          if (R.hold <= 0 && Math.abs(R.v) > 1) { const want = Math.atan2(-Math.cos(R.h), -Math.sin(R.h)); let dy = want - player.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); player.yaw += dy * Math.min(1, dt * 2.6); }
-          R.yawSet = player.yaw;
+          if (R.v < -0.2) { const want = Math.atan2(-Math.cos(R.h), -Math.sin(R.h)); let dy = want - player.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); player.yaw += dy * Math.min(1, dt * 2.6); }
         }
       }
       // leading: pen the animal once it is inside the rails; draw the rope
