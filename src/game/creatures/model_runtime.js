@@ -89,10 +89,12 @@ export async function parseBuffer(buf) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- clips
+const HJ = { fu: -0.6, fl: -0.5, fc: 2.0, hu: 0.9, hl: 0, hc: 0, htu: -0.6, htl: 0, htc: 0, neck: -0.08 };      // forearm up and forward with the cannon folded back under it; hind legs straight out behind
 const LIMP = { FrontUpper: -0.26, FrontLower: 0.65, FrontCannon: -0.42, HindUpper: 0.22, HindLower: -0.5, HindCannon: 0.36, Neck: -0.1, Head: -0.15, Jaw: 0.25 };
-export const ROLES = ['idle', 'rest', 'walk', 'run', 'gallop', 'graze', 'alert', 'attack', 'death'];
+export const ROLES = ['idle', 'rest', 'walk', 'run', 'gallop', 'graze', 'alert', 'attack', 'rear', 'death'];
 const AUTO = {      // tested in this order; a clip is only given to one role
   death: /death|dying|\bdie\b|dead|collaps|knock/i,
+  rear: /^rear$|rearing|rear[_ ]?up/i,
   attack: /attack|bite|strike|slash|claw|swipe|kick|stomp|gore|\bram\b|smash|lunge|pounce/i,
   gallop: /gallop/i,
   run: /run|sprint|canter|trot|charge|gallop/i,
@@ -255,6 +257,7 @@ export class ModelBody {
       return; }
     if (a.dead) role = 'death';
     else if (a.state === 'attack' && a.leap && A.run && (a.windup || 0) < 0.92) { role = 'run'; rate = 1.25; }                 // the spring itself is a stretched gallop stride; the bite comes on landing
+    else if (a.rearing > 0 && A.rear) { role = 'rear'; }
     else if ((a.state === 'attack' || (a.state === 'maul' && (a.maulT || 0) > 0.45)) && A.attack) role = 'attack';
     else if (a.dispT > 0 && A.alert) role = 'alert';                                   // the threat display: up on its hind legs, roaring
     else if (a.state === 'feed' && (A.graze || A.attack)) { role = A.graze ? 'graze' : 'attack'; rate = 0.6; }
@@ -299,14 +302,15 @@ export class ModelBody {
   /** a horse in the air: forelegs folded under the chest, hind legs trailing, the neck stretched out */
   horseJump(a) {
     if (!this.hb) { this.hb = {}; this.root.traverse((n) => { if (n.isBone) this.hb[n.name] = n; }); }
-    const B = this.hb, k = Math.min(1, (a.lift || 0) / 0.5), e = k * k * (3 - 2 * k), up = Math.max(-1, Math.min(1, (a.jv || 0) / 6));
+    // u: +1 driving up off the ground, 0 over the top, -1 coming down. Up: knees snatched up tight under the chest, hind legs driving out
+    // straight behind. Over the top: everything tucked. Down: forelegs reach for the ground, hind legs folded up and out of the way.
+    const B = this.hb, P = HJ, k = Math.min(1, (a.lift || 0) / 0.45), e = k * k * (3 - 2 * k), u = Math.max(-1, Math.min(1, (a.jv || 0) / 5));
+    const fold = Math.max(0.12, Math.min(1, 0.75 + 0.5 * u)), back = Math.max(0, u), tuck = Math.max(0, 1 - Math.abs(u) * 0.6) * (u < 0 ? 1 : 0.55) + Math.max(0, -u) * 0.5;
     for (const sd of ['L', 'R']) {
-      const f = 1 + 0.25 * up;
-      if (B['Front_Upper_' + sd]) this.turn(B['Front_Upper_' + sd], -0.5 * e * f); if (B['Front_Lower_' + sd]) this.turn(B['Front_Lower_' + sd], 1.25 * e * f); if (B['Front_Cannon_' + sd]) this.turn(B['Front_Cannon_' + sd], -0.8 * e * f);
-      const h = 0.5 - 0.5 * up;      // hind legs: stretched out behind on the way up, gathered under on the way down
-      if (B['Hind_Upper_' + sd]) this.turn(B['Hind_Upper_' + sd], (0.3 * h - 0.25 * (1 - h)) * e); if (B['Hind_Lower_' + sd]) this.turn(B['Hind_Lower_' + sd], (-0.7 * h + 0.15 * (1 - h)) * e); if (B['Hind_Cannon_' + sd]) this.turn(B['Hind_Cannon_' + sd], 0.5 * h * e);
+      if (B['Front_Upper_' + sd]) this.turn(B['Front_Upper_' + sd], P.fu * fold * e); if (B['Front_Lower_' + sd]) this.turn(B['Front_Lower_' + sd], P.fl * fold * e); if (B['Front_Cannon_' + sd]) this.turn(B['Front_Cannon_' + sd], P.fc * fold * e);
+      if (B['Hind_Upper_' + sd]) this.turn(B['Hind_Upper_' + sd], (P.hu * back + P.htu * tuck) * e); if (B['Hind_Lower_' + sd]) this.turn(B['Hind_Lower_' + sd], (P.hl * back + P.htl * tuck) * e); if (B['Hind_Cannon_' + sd]) this.turn(B['Hind_Cannon_' + sd], (P.hc * back + P.htc * tuck) * e);
     }
-    for (const n of ['Neck1', 'Neck2', 'Neck3']) if (B[n]) this.turn(B[n], -0.07 * e);
+    for (const n of ['Neck1', 'Neck2', 'Neck3']) if (B[n]) this.turn(B[n], P.neck * e * (0.6 + 0.4 * u));
   }
   bearStand(a) {
     if (!this.bb) { this.bb = {}; this.root.traverse((n) => { if (n.isBone) this.bb[n.name] = n; }); }
