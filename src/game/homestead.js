@@ -354,7 +354,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           if (wantGallop && !R.blown && R.v > 8) R.st = Math.max(0, R.st - dt / 26); else R.st = Math.min(1, R.st + dt / (Math.abs(R.v) < 3 ? 9 : 16));
           if (R.st <= 0 && !R.blown) { R.blown = true; say('Your horse is blown. Let it walk a while.', 2600); if (audio.call) audio.call('whinny', 6, 0); } else if (R.blown && R.st > 0.35) R.blown = false;
           const galOn = wantGallop && !R.blown && thr > 0, top = galOn ? 16.5 : 7.2;
-          if (galOn && !R.gal) { R.gal = true; if (audio.call) audio.call(Math.random() < 0.5 ? 'whinny' : 'snort', 2, 0); game.shakeT = Math.max(game.shakeT || 0, 0.12); } else if (!galOn && R.gal && R.v < 9) R.gal = false;   // the kick: it rears into a gallop
+          if (galOn && !R.gal) { R.gal = true; if (audio.call) audio.call(Math.random() < 0.5 ? 'whinny' : 'snort', 2, 0); } else if (!galOn && R.gal && R.v < 9) R.gal = false;   // the kick: it rears into a gallop
           if (hbar) { hbar.style.display = ''; hbar.firstChild.nextSibling.firstChild.style.width = Math.round(R.st * 100) + '%'; hbar.classList.toggle('low', R.blown); }
           if (thr > 0) R.v = R.v < top ? Math.min(top, R.v + (R.v < 0 ? 12 : galOn ? (R.v < 9 ? 7.5 : 4.2) : 5.5) * dt) : Math.max(top, R.v - 4 * dt); else if (thr < 0) R.v = Math.max(-2.4, R.v - (R.v > 0 ? 11 : 3) * dt); else R.v -= Math.sign(R.v) * Math.min(Math.abs(R.v), 2.4 * dt);
           // a horse will wade, but it will not swim: at the edge of deep water it balks and stops dead
@@ -363,7 +363,8 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           const real = Math.hypot(player.vel.x, player.vel.z); if (real < Math.abs(R.v) - 2.5) R.v = Math.sign(R.v) * (real + 2.5);            // a wall or a cliff stops the horse, not just the rider
           const pace = Math.min(1, Math.abs(R.v) / 13.5), rate = Math.abs(R.v) > 0.4 ? 2.3 - 1.0 * pace : 1.5;
           // steering three ways: A and D rein it round (the view swings with it), and with the reins loose it follows where you look (mouse or arrow keys)
-          if (st) { const dh = st * rate * dt * (R.v < -0.2 ? -1 : 1); R.h += dh; player.yaw -= dh; R.yawSet = player.yaw; }
+          R.stS = (R.stS || 0) + (st - (R.stS || 0)) * Math.min(1, dt * 7);      // the rein comes on and off over a moment, so a tap of A or D is a curve, not a jerk
+          if (st || Math.abs(R.stS) > 0.02) { const dh = R.stS * rate * dt * (R.v < -0.2 ? -1 : 1); R.h += dh; player.yaw -= dh; R.yawSet = player.yaw; }
           else if (R.v > 0.6) { let dl = Math.atan2(-Math.cos(player.yaw), -Math.sin(player.yaw)) - R.h; dl = Math.atan2(Math.sin(dl), Math.cos(dl)); const mx = rate * dt; R.h += Math.max(-mx, Math.min(mx, dl)); R.steerK = Math.max(-1, Math.min(1, dl * 2)); }
           player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: R.v };
           H.rideM = (H.rideM || 0) + real * dt; m.x = px; m.z = pz; m.circ.x = px; m.circ.z = pz; m.speed = real; m.h = R.h; m.hpT = 0.08; m.lean = -(st || (R.v > 0.6 ? R.steerK || 0 : 0)) * pace * 0.24;
@@ -372,15 +373,15 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           // gravity eases off so the arc is long and smooth, like a show-jumper over a fence
           R.jcd = (R.jcd || 0) - dt; const onGround = player.pos.y - player.eye - groundH(px, pz) < 0.12;
           if (on('Space') && R.jcd <= 0 && onGround && player.vel.y < 1 && !R.gather) { R.jcd = 1.1; R.gather = 0.13; }
-          if (R.gather > 0) { R.gather -= dt; m.jp = (m.jp || 0) + (-0.12 - (m.jp || 0)) * Math.min(1, dt * 20); if (R.gather <= 0) { R.gather = 0; player.vel.y = 5.0 + Math.min(16.5, Math.abs(R.v)) * 0.14; player.grounded = false; R.jumping = true; R.peak = 0; if (audio.call) audio.call('snort', 2, 0); if (weapons.impact) weapons.impact(px - Math.cos(R.h) * 1.2, groundH(px, pz) + 0.1, pz - Math.sin(R.h) * 1.2, 1.4); } }
+          if (R.gather > 0) { R.gather -= dt; m.jp = (m.jp || 0) + (-0.07 - (m.jp || 0)) * Math.min(1, dt * 10); if (R.gather <= 0) { R.gather = 0; player.vel.y = 5.0 + Math.min(16.5, Math.abs(R.v)) * 0.14; player.grounded = false; R.jumping = true; R.peak = 0; if (audio.call) audio.call('snort', 2, 0); if (weapons.impact) weapons.impact(px - Math.cos(R.h) * 1.2, groundH(px, pz) + 0.1, pz - Math.sin(R.h) * 1.2, 1.4); } }
           if (R.jumping) { if (!onGround || player.vel.y > 0.5) { player.vel.y += 8.2 * dt; R.peak = Math.max(R.peak, player.pos.y - player.eye - groundH(px, pz)); } else { R.jumping = false; if (R.peak > 1.6) { R.v = Math.min(16.5, R.v + 1.2); } } }
           const lift = Math.max(0, player.pos.y - player.eye - groundH(px, pz)); m.lift = lift > 0.08 ? lift : 0;
           // C: at a stand or a walk it rears up on its hind legs and screams. No use at all, and the best thing about owning a horse
           if (on('KeyC') && !R.rearT && Math.abs(R.v) < 3 && lift < 0.1) { R.rearT = 1.5; R.v = 0; if (audio.call) audio.call('whinny', 2, 0); }
           if (R.rearT > 0) { R.rearT = Math.max(0, R.rearT - dt); R.v *= Math.pow(0.02, dt); m.rearing = R.rearT; } else m.rearing = 0;
           jumpCourse(px, pz, lift, R, dt);
-          m.jv = m.lift ? player.vel.y : 0; if (!R.gather) m.jp = (m.jp || 0) + ((m.lift > 0.12 ? Math.max(-0.42, Math.min(0.6, player.vel.y * 0.085)) : 0) - (m.jp || 0)) * Math.min(1, dt * 6.5);      // nose up as it takes off, level over the top, nose down coming in to land
-          if (lift > 0.35) R.air = true; else if (R.air) { R.air = false; if (audio.thud) audio.thud(0.9); game.shakeT = Math.max(game.shakeT || 0, 0.18); if (weapons.impact) weapons.impact(px, groundH(px, pz) + 0.1, pz, 1.6); }
+          m.jv = m.lift ? player.vel.y : 0; if (!R.gather) m.jp = (m.jp || 0) + ((m.lift > 0.12 ? Math.max(-0.42, Math.min(0.6, player.vel.y * 0.085)) : 0) - (m.jp || 0)) * Math.min(1, dt * 4.5);      // nose up as it takes off, level over the top, nose down coming in to land
+          if (lift > 0.35) R.air = true; else if (R.air) { R.air = false; if (audio.thud) audio.thud(0.9); game.shakeT = Math.max(game.shakeT || 0, 0.07); if (weapons.impact) weapons.impact(px, groundH(px, pz) + 0.1, pz, 1.6); }
           // hoofbeats in time with the pace, and dust kicked up at a gallop
           // hoofbeats in time with the stride: a two-beat trot, and at a gallop the rolling three-beat drum of a racehorse
           R.hoof -= dt * (0.9 + real * (real > 9 ? 0.2 : 0.42)); if (R.hoof <= 0 && real > 0.8 && !R.air) { R.hoof = 1; if (audio.step) { const k2 = 0.6 + pace * 0.8; audio.step('grass', k2, false); if (real > 9) { setTimeout(() => audio.step('grass', k2 * 0.85, false), 75); setTimeout(() => audio.step('grass', k2 * 1.1, false), 150); } } }

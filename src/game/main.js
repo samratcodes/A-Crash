@@ -719,7 +719,8 @@ async function boot() {
         G.rotation.set(0, -rid.h + Math.PI / 2, 0); G.updateMatrixWorld(true);
         // seated on the horse's own back: its spine bone (it rises and falls with the stride), else the top of its body
         let seat = null; if (rid.model && rid.model.root) { if (rid._spine === undefined) { rid._spine = null; rid.model.root.traverse((n) => { if (!rid._spine && n.isBone && /^spine$/i.test(n.name)) rid._spine = n; }); } if (rid._spine && rid.model.root.visible) seat = rid._spine.getWorldPosition(_seat); }
-        if (seat) seat.y += 0.4; else seat = _seat.set(rid.x - fx * 0.32, (rid.mesh ? rid.mesh.position.y : player.pos.y - player.eye) + 1.75, rid.z - fz * 0.32);
+        if (seat) { seat.y += 0.4; if (rid.mesh) { const my = rid.mesh.position.y, off = seat.y - my; rid._so = rid._so == null ? off : rid._so + (off - rid._so) * 0.22; seat.y = my + rid._so; } }      // the rider follows the horse's back, but not every jolt of it
+        else seat = _seat.set(rid.x - fx * 0.32, (rid.mesh ? rid.mesh.position.y : player.pos.y - player.eye) + 1.75, rid.z - fz * 0.32);
         const hip = B.Hips.getWorldPosition(_hip); G.position.x += seat.x - hip.x - fx * 0.05; G.position.y += seat.y - hip.y; G.position.z += seat.z - hip.z - fz * 0.05;
         G.updateMatrixWorld(true); continue;
       }

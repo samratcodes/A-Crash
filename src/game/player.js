@@ -339,7 +339,7 @@ export class Player {
     const moving = this.grounded && hSpeed > 0.6;
     this.bobAmp += ((moving ? clamp(hSpeed / 6.6, 0.25, 1) : 0) - this.bobAmp) * (1 - Math.exp(-dt * 8));
     this.bobT += dt * (6 + hSpeed * 0.9);
-    const bobY = Math.sin(this.bobT * 2) * 0.032 * this.bobAmp, bobX = Math.cos(this.bobT) * 0.022 * this.bobAmp;
+    const bobK = this.mount ? 0 : 1, bobY = Math.sin(this.bobT * 2) * 0.032 * this.bobAmp * bobK, bobX = Math.cos(this.bobT) * 0.022 * this.bobAmp * bobK;      // on horseback the view rides level: no footstep bob
     this.sprintAmt += ((wantRun && hSpeed > 4.5 ? 1 : 0) - this.sprintAmt) * (1 - Math.exp(-dt * 5));
     this.fov = this.baseFov + 7 * this.sprintAmt + (this.mode === 'fly' ? 3 * Math.min(1, hSpeed / 40) : 0) + (this.mount ? 10 * Math.min(1, Math.max(0, (hSpeed - 7) / 8)) : 0);   // a racing gallop widens the view
     { const zt = this.zoomFov > 0 ? 1 : 0; this.zoomK += (zt - this.zoomK) * (1 - Math.exp(-dt * 14)); if (this.zoomK > 0.002) this.fov = this.fov + (this.zoomFov - this.fov) * this.zoomK; }
@@ -349,9 +349,9 @@ export class Player {
     cam.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
     // third person: the camera pulls back over the right shoulder (and never goes under the ground)
     this.thirdK = (this.thirdK || 0) + ((this.third ? 1 : 0) - (this.thirdK || 0)) * Math.min(1, dt * 7);
-    if (this.thirdK > 0.01) { const k = this.thirdK, cp = Math.cos(this.pitch), fx = -Math.sin(this.yaw) * cp, fy = Math.sin(this.pitch), fz = -Math.cos(this.yaw) * cp; const gal = this.mount ? Math.min(1, Math.max(0, (hSpeed - 7) / 7)) : 0; let B = (this.mount ? 6.2 + 1.2 * gal : 3.7) * k; if (this.structures && this.structures.collide) { const q = { x: 0, z: 0 }; for (let d = 0.6; d <= 3.7 * k + 0.01; d += 0.35) { q.x = pos.x - fx * d; q.z = pos.z - fz * d; const qx = q.x, qz = q.z; this.structures.collide(q, 0.3, pos.y - fy * d - 0.6); if (Math.abs(q.x - qx) + Math.abs(q.z - qz) > 0.02) { B = Math.max(0.3, d - 0.5); break; } } } const sh = this.mount ? 0 : 0.55, up = this.mount ? 1.35 - 0.35 * gal : 0.45, ph = this.mount ? (this.mount.ph || 0) : 0, bob = this.mount ? Math.sin(ph * Math.PI * 4) * (0.05 + 0.1 * gal) * k : 0;
+    if (this.thirdK > 0.01) { const k = this.thirdK, cp = Math.cos(this.pitch), fx = -Math.sin(this.yaw) * cp, fy = Math.sin(this.pitch), fz = -Math.cos(this.yaw) * cp; const gal = this.mount ? Math.min(1, Math.max(0, (hSpeed - 7) / 7)) : 0; let B = (this.mount ? 6.2 + 1.2 * gal : 3.7) * k; if (this.structures && this.structures.collide) { const q = { x: 0, z: 0 }; for (let d = 0.6; d <= 3.7 * k + 0.01; d += 0.35) { q.x = pos.x - fx * d; q.z = pos.z - fz * d; const qx = q.x, qz = q.z; this.structures.collide(q, 0.3, pos.y - fy * d - 0.6); if (Math.abs(q.x - qx) + Math.abs(q.z - qz) > 0.02) { B = Math.max(0.3, d - 0.5); break; } } } const sh = this.mount ? 0 : 0.55, up = this.mount ? 1.35 - 0.35 * gal : 0.45, ph = this.mount ? (this.mount.ph || 0) : 0, bob = this.mount ? Math.sin(ph * Math.PI * 4) * (0.018 + 0.03 * gal) * k : 0;
       cam.position.x += -fx * B + Math.cos(this.yaw) * sh * k; cam.position.y += -fy * B + up * k + bob; cam.position.z += -fz * B - Math.sin(this.yaw) * sh * k;
-      if (this.mount) { cam.rotateX(-0.2 * k); cam.rotateZ(Math.sin(ph * Math.PI * 2) * 0.012 * gal * k); } if (this.groundAt) { const gy = this.groundAt(cam.position.x, cam.position.z) + 0.35; if (cam.position.y < gy) cam.position.y = gy; } }
+      if (this.mount) { cam.rotateX(-0.2 * k); cam.rotateZ(Math.sin(ph * Math.PI * 2) * 0.004 * gal * k); } if (this.groundAt) { const gy = this.groundAt(cam.position.x, cam.position.z) + 0.35; if (cam.position.y < gy) cam.position.y = gy; } }
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
     const dark = (this.night || 0) > 0.45; if (!dark) this.flashOff = false;                 // the torch comes on by itself when night falls (F switches it off)
     const tgt = this.flash || (dark && !this.flashOff) ? 38 : 0; this.spot.intensity += (tgt - this.spot.intensity) * (1 - Math.exp(-dt * 20));

@@ -230,7 +230,8 @@ export class ModelBody {
   play(role, instant) {
     if (role === this.cur) return;
     const next = role && this.actions[role], prev = this.curAct, fade = instant ? 0 : (this.cur === 'rest' || role === 'rest' ? 0.7 : this.cfg.fade);
-    if (next) { next.enabled = true; next.reset(); next.setEffectiveWeight(1); if (!next.timeScale) next.timeScale = 1; if (fade > 0) next.fadeIn(fade); next.play(); }
+    const GAIT = { walk: 1, run: 1, gallop: 1 }, sync = next && prev && prev !== next && GAIT[role] && GAIT[this.cur] ? prev.time / (prev.getClip().duration || 1) : -1;
+    if (next) { next.enabled = true; next.reset(); if (sync >= 0) next.time = sync * next.getClip().duration; next.setEffectiveWeight(1); if (!next.timeScale) next.timeScale = 1; if (fade > 0) next.fadeIn(fade); next.play(); }      // walk to trot to gallop: the new stride picks up where the old one was, no stutter
     if (prev && prev !== next) { if (fade > 0) prev.fadeOut(fade); else prev.stop(); }
     this.cur = role; this.curAct = next || null;
   }
@@ -261,10 +262,11 @@ export class ModelBody {
     else if ((a.state === 'attack' || (a.state === 'maul' && (a.maulT || 0) > 0.45)) && A.attack) role = 'attack';
     else if (a.dispT > 0 && A.alert) role = 'alert';                                   // the threat display: up on its hind legs, roaring
     else if (a.state === 'feed' && (A.graze || A.attack)) { role = A.graze ? 'graze' : 'attack'; rate = 0.6; }
+    else if (a.kind === 'horse' && (a.lift || 0) > 0.06 && A.idle) { role = 'idle'; rate = 0.1; }      // in the air the legs stop running: they hold the jump (horseJump), nothing else
     else if (sp > 0.3) {
-      const galV = this.cfg.gallopSpeed || runV * 1.7;
-      if (A.gallop && A.run && sp > (runV + galV) / 2) { role = 'gallop'; rate = sp / galV; }
-      else if (sp > split && A.run) { role = 'run'; rate = sp / runV; }
+      const galV = this.cfg.gallopSpeed || runV * 1.7, c = this.cur, gT = (runV + galV) / 2 * (c === 'gallop' ? 0.9 : 1.08), rT = split * (c === 'run' || c === 'gallop' ? 0.88 : 1.1);      // a gait is kept until the pace has clearly changed, so it does not flicker between two at the boundary
+      if (A.gallop && A.run && sp > gT) { role = 'gallop'; rate = sp / galV; }
+      else if (sp > rT && A.run) { role = 'run'; rate = sp / runV; }
       else if (A.walk) { role = 'walk'; rate = sp / walkV; }
       else if (A.run) { role = 'run'; rate = sp / runV; }
       else role = A.idle ? 'idle' : null;
