@@ -194,7 +194,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
   let hbar = null; try { hbar = document.createElement('div'); hbar.id = 'horsebar'; hbar.innerHTML = '<span>HORSE</span><i><u></u></i>'; hbar.style.display = 'none'; document.body.appendChild(hbar); } catch (e) { /* no DOM */ }
   const mount = (a) => {
     if (lead === a) lead = null; a.led = false; a.ridden = true; a.wasPenned = a.penned; a.penned = false; player.mount = a; player.pos.x = a.x; player.pos.z = a.z; player.vel.set(0, 0, 0);
-    R.h = a.h; R.v = 0; R.last = a; R.mT = performance.now(); a.whistle = false; R.third = !!player.third; player.third = true; R.yawSet = player.yaw; R.hold = 0; player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: 0 };
+    R.h = a.h; R.v = 0; R.last = a; R.mT = performance.now(); a.whistle = false; R.third = !!player.third; player.third = true; player.yaw = Math.atan2(-Math.cos(R.h), -Math.sin(R.h)); player.pitch = -0.12; R.yawSet = player.yaw; R.hold = 0; player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: 0 };
     if (audio.call) audio.call('whinny', 3, 0); say('Riding: W S pace, A D or the mouse to steer, Shift gallop, Space jump, V view, Enter get down. Z whistles it back to you.', 6400);
   };
   const dismount = () => {
