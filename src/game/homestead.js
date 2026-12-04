@@ -164,8 +164,21 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
   { const ix = []; for (let r = 0; r < 2; r++) for (let i = 0; i < RN - 1; i++) { const a = r * RN * 2 + i * 2; ix.push(a, a + 1, a + 2, a + 1, a + 3, a + 2); } ropeGeo.setIndex(ix); }
   // ---- the jumping field: six show-jump fences in a ring on the meadow beside the homestead. Ride at one and press Space: clear it for coins,
   // clear the next for more (the run counts up), clip a rail and the run is over. Something to do with a fast horse besides getting somewhere.
-  const jumps = [];
-  { const cx = hs.x + 46, cz = hs.z - 44, white = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.7 }), blue = new THREE.MeshStandardMaterial({ color: 0x2f6fb5, roughness: 0.6 }), red = new THREE.MeshStandardMaterial({ color: 0xc23b2e, roughness: 0.6 });
+  const jumps = []; let jumpField = null;
+  { // find it a home: the flattest open ground within a short ride, clear of the buildings, the lake and the landmarks
+    let cx = hs.x + 46, cz = hs.z - 44, bestS = 1e9;
+    const keep = [[hs.x, hs.z, 48]]; for (const k in world.pois || {}) { const q = world.pois[k]; if (q && q.x != null) keep.push([q.x, q.z, 55]); } for (const e of world.extras || []) keep.push([e.x, e.z, 40]);
+    for (let ring = 60; ring <= 130; ring += 14) for (let a2 = 0; a2 < 6.28; a2 += 0.35) {
+      const x0 = hs.x + Math.cos(a2) * ring, z0 = hs.z + Math.sin(a2) * ring; let lo = 1e9, hi = -1e9, ok = true;
+      for (const [kx, kz, kr] of keep) if (Math.hypot(x0 - kx, z0 - kz) < kr + 22) { ok = false; break; }
+      if (!ok) continue;
+      for (let i = 0; i < 12; i++) { const an = i / 12 * 6.283, y = groundH(x0 + Math.cos(an) * 23, z0 + Math.sin(an) * 23); lo = Math.min(lo, y); hi = Math.max(hi, y); }
+      const yc = groundH(x0, z0); lo = Math.min(lo, yc); hi = Math.max(hi, yc);
+      if (lo < 2.5) continue; const sc = (hi - lo) + ring * 0.02; if (sc < bestS) { bestS = sc; cx = x0; cz = z0; }
+    }
+    jumpField = { x: cx, z: cz };
+    { const g = new THREE.Group(); g.position.set(cx, groundH(cx, cz), cz); root.add(g); sign(g, 'JUMPING FIELD', 0, 0, 2.3); }
+    const white = new THREE.MeshStandardMaterial({ color: 0xf2efe6, roughness: 0.7 }), blue = new THREE.MeshStandardMaterial({ color: 0x2f6fb5, roughness: 0.6 }), red = new THREE.MeshStandardMaterial({ color: 0xc23b2e, roughness: 0.6 });
     for (let i = 0; i < 6; i++) {
       const an = i / 6 * Math.PI * 2 + 0.3, x = cx + Math.cos(an) * 21, z = cz + Math.sin(an) * 21, gy = groundH(x, z); if (gy < 1.2) continue;
       const hgt = 1.0 + (i % 3) * 0.25, half = 2.3, g = new THREE.Group(); g.position.set(x, gy, z); g.rotation.y = -an; root.add(g);            // the rails lie along the radius, so the ring is ridden round and round
@@ -222,6 +235,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
     if (lead === a) lead = null; a.led = false; a.ridden = true; a.wasPenned = a.penned; a.penned = false; player.mount = a; player.pos.x = a.x; player.pos.z = a.z; player.vel.set(0, 0, 0);
     R.h = a.h; R.v = 0; R.last = a; R.mT = performance.now(); a.whistle = false; R.third = !!player.third; player.third = true; player.yaw = Math.atan2(-Math.cos(R.h), -Math.sin(R.h)); player.pitch = -0.12; R.yawSet = player.yaw; R.hold = 0; player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: 0 };
     if (audio.call) audio.call('whinny', 3, 0); say('Riding: W S pace, A D or the mouse to steer, Shift gallop, Space jump (higher the faster you go), C rear up, V view, Enter get down. Z whistles it back to you.', 6400);
+    if (jumpField) setTimeout(() => { if (!player.mount) return; const dx = jumpField.x - player.pos.x, dz = jumpField.z - player.pos.z, d = Math.hypot(dx, dz), dir = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(((Math.atan2(dx, -dz) + 6.2832) % 6.2832) / 0.7854) % 8]; say('There is a jumping field ' + Math.round(d / 10) * 10 + ' m to the ' + dir + ': six fences, coins for every clean jump.', 5200); }, 7000);
   };
   const dismount = () => {
     { const fx2 = document.getElementById('gallopFx'); if (fx2) { fx2.style.opacity = '0'; fx2.dataset.o = 0; } } R.gal = false;
