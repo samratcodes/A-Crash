@@ -353,10 +353,6 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           else if (R.v > 0.6) { let dl = Math.atan2(-Math.cos(player.yaw), -Math.sin(player.yaw)) - R.h; dl = Math.atan2(Math.sin(dl), Math.cos(dl)); const mx = rate * dt; R.h += Math.max(-mx, Math.min(mx, dl)); R.steerK = Math.max(-1, Math.min(1, dl * 2)); }
           player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: R.v };
           H.rideM = (H.rideM || 0) + real * dt; m.x = px; m.z = pz; m.circ.x = px; m.circ.z = pz; m.speed = real; m.h = R.h; m.hpT = 0.08; m.lean = -(st || (R.v > 0.6 ? R.steerK || 0 : 0)) * pace * 0.24;
-          // C: at a stand or a walk it rears up on its hind legs and screams. No use at all, and the best thing about owning a horse
-          if (on('KeyC') && !R.rearT && Math.abs(R.v) < 3 && onGround) { R.rearT = 1.5; R.v = 0; if (audio.call) audio.call('whinny', 2, 0); }
-          if (R.rearT > 0) { R.rearT = Math.max(0, R.rearT - dt); R.v *= Math.pow(0.02, dt); m.rearing = R.rearT; } else m.rearing = 0;
-          jumpCourse(px, pz, lift, R, dt);
           // jumping: the horse leaves the ground with you, and lands with a thump
           // Space: it gathers itself for an instant, then leaps. The faster it is going the higher and longer it flies, and while it is in the air
           // gravity eases off so the arc is long and smooth, like a show-jumper over a fence
@@ -365,6 +361,10 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           if (R.gather > 0) { R.gather -= dt; m.jp = (m.jp || 0) + (-0.12 - (m.jp || 0)) * Math.min(1, dt * 20); if (R.gather <= 0) { R.gather = 0; player.vel.y = 6.6 + Math.min(16.5, Math.abs(R.v)) * 0.2; player.grounded = false; R.jumping = true; R.peak = 0; if (audio.call) audio.call('snort', 2, 0); if (weapons.impact) weapons.impact(px - Math.cos(R.h) * 1.2, groundH(px, pz) + 0.1, pz - Math.sin(R.h) * 1.2, 1.4); } }
           if (R.jumping) { if (!onGround || player.vel.y > 0.5) { player.vel.y += 8.2 * dt; R.peak = Math.max(R.peak, player.pos.y - player.eye - groundH(px, pz)); } else { R.jumping = false; if (R.peak > 1.6) { R.v = Math.min(16.5, R.v + 1.2); } } }
           const lift = Math.max(0, player.pos.y - player.eye - groundH(px, pz)); m.lift = lift > 0.08 ? lift : 0;
+          // C: at a stand or a walk it rears up on its hind legs and screams. No use at all, and the best thing about owning a horse
+          if (on('KeyC') && !R.rearT && Math.abs(R.v) < 3 && lift < 0.1) { R.rearT = 1.5; R.v = 0; if (audio.call) audio.call('whinny', 2, 0); }
+          if (R.rearT > 0) { R.rearT = Math.max(0, R.rearT - dt); R.v *= Math.pow(0.02, dt); m.rearing = R.rearT; } else m.rearing = 0;
+          jumpCourse(px, pz, lift, R, dt);
           m.jv = m.lift ? player.vel.y : 0; if (!R.gather) m.jp = (m.jp || 0) + ((m.lift > 0.12 ? Math.max(-0.42, Math.min(0.6, player.vel.y * 0.085)) : 0) - (m.jp || 0)) * Math.min(1, dt * 6.5);      // nose up as it takes off, level over the top, nose down coming in to land
           if (lift > 0.35) R.air = true; else if (R.air) { R.air = false; if (audio.thud) audio.thud(0.9); game.shakeT = Math.max(game.shakeT || 0, 0.18); if (weapons.impact) weapons.impact(px, groundH(px, pz) + 0.1, pz, 1.6); }
           // hoofbeats in time with the pace, and dust kicked up at a gallop
