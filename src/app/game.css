@@ -671,3 +671,8 @@ body.cine #gallopFx{display:none}
 #stam{flex:1;height:6px;border-radius:3px;background:#000a;border:1px solid #ffffff26;overflow:hidden}
 #stam i{display:block;height:100%;width:80%;background:linear-gradient(180deg,#f1c96a,#c99432);transition:width .5s,background .3s}
 #stam.full i{background:linear-gradient(180deg,#b9ec7a,#6fbf3a)}#stam.low i{background:linear-gradient(180deg,#ff8a78,#e5483a);animation:hpLow 1s infinite}
+
+#stNum{font:700 10px system-ui;min-width:20px;text-align:left;opacity:.85;text-shadow:0 1px 3px #000}
+#foodHint{margin-top:3px;font:500 10px system-ui;letter-spacing:.02em;color:#e9e4d6;opacity:.82;text-align:center;text-shadow:0 1px 3px #000;white-space:nowrap}
+#foodHint kbd{font:700 9px system-ui;background:#0009;border:1px solid #ffffff3a;border-radius:3px;padding:0 4px;margin-right:2px}
+#foodHint b{color:#f1c96a}#foodHint.warn{color:#ffb4a8;opacity:1}

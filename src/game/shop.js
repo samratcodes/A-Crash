@@ -75,7 +75,10 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
     burn(dt, running) {
       H.stam = Math.max(0, H.stam - dt * (running ? 0.13 : 0.055)); stT -= dt;
       const tr = out.stamTier(); if (tr !== stTier) { if (tr < stTier) ui.toast(tr === 0 ? 'You are starving: slow on your feet, weak in the arms. Eat a ration (X).' : 'The meal is wearing off. You are back to normal pace.', 3600); else if (tr === 2) ui.toast('Well fed: you run faster and shove harder.', 2600); stTier = tr; }
-      if (stT <= 0) { stT = 0.5; const b = $('stBar'), w = $('stam'); if (b) { b.style.width = H.stam.toFixed(0) + '%'; w.classList.toggle('low', tr === 0); w.classList.toggle('full', tr === 2); } }
+      if (stT <= 0) { stT = 0.5; const b = $('stBar'), w = $('stam'); if (b) { b.style.width = H.stam.toFixed(0) + '%'; w.classList.toggle('low', tr === 0); w.classList.toggle('full', tr === 2); }
+        const n = $('stNum'), fh = $('foodHint'); if (n) n.textContent = H.stam.toFixed(0);
+        if (fh) { const key = H.food + '|' + H.meat + '|' + tr; if (fh.dataset.k !== key) { fh.dataset.k = key; fh.classList.toggle('warn', tr === 0);
+          fh.innerHTML = H.food > 0 ? '<kbd>X</kbd> eat a ration <b>' + H.food + '</b> &nbsp;·&nbsp; <kbd>Tab</kbd> open bag' : H.meat > 0 ? '<kbd>X</kbd> eat raw meat <b>' + H.meat + '</b> &nbsp;·&nbsp; <kbd>Tab</kbd> open bag' : 'No food: hunt for meat, cook it at the homestead fire &nbsp;·&nbsp; <kbd>Tab</kbd> bag'; } } }
     },
     get coins() { return S.coins; }, home: H, station: () => station,
     add(n, why) {
@@ -93,7 +96,7 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
       else if (!quiet) ui.toast('+' + n + ' ' + RES[k], 1500);
       return m;
     },
-    eat() { if (H.food <= 0) { ui.toast('No rations. Cook meat at the fire in the homestead.', 2400); return false; } if (H.stam >= 97) { ui.toast('You are not hungry', 1600); return false; } H.food -= 1; feed(35); if (audio.pickup) audio.pickup(); ui.toast('Ate a ration  +35 stamina', 1600); weapons.markDirty && weapons.markDirty(); return true; },
+    eat() { if (H.food <= 0) { if (H.meat > 0 && H.stam < 97) { H.meat -= 1; feed(14); if (audio.pickup) audio.pickup(); ui.toast('Ate raw meat  +14 stamina. Cooked at the homestead fire it gives +35.', 2600); weapons.markDirty && weapons.markDirty(); stT = 0; return true; } ui.toast(H.meat > 0 ? 'You are not hungry' : 'No food. Hunt an animal for meat, then press X, or cook it at the homestead fire.', 3000); return false; } if (H.stam >= 97) { ui.toast('You are not hungry', 1600); return false; } H.food -= 1; feed(35); if (audio.pickup) audio.pickup(); ui.toast('Ate a ration  +35 stamina', 1600); stT = 0; weapons.markDirty && weapons.markDirty(); return true; },
     open(at) { if (!el) return; station = STATIONS[at] ? at : 'locker'; render(); el.classList.add('on'); out.isOpen = true; },
     close() { if (!el) return; el.classList.remove('on'); out.isOpen = false; },
     toggle() { out.isOpen ? out.close() : out.open(station); },

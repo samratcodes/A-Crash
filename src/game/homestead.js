@@ -328,6 +328,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: R.v };
           H.rideM = (H.rideM || 0) + real * dt; m.x = px; m.z = pz; m.circ.x = px; m.circ.z = pz; m.speed = real; m.h = R.h; m.hpT = 0.08; m.lean = -(st || (R.v > 0.6 ? R.steerK || 0 : 0)) * pace * 0.24;
           // jumping: the horse leaves the ground with you, and lands with a thump
+          R.jcd = (R.jcd || 0) - dt; if (on('Space') && R.jcd <= 0 && player.pos.y - player.eye - groundH(px, pz) < 0.12 && player.vel.y < 1) { R.jcd = 0.9; player.vel.y = 7.6; player.grounded = false; if (audio.call) audio.call('snort', 2, 0); }       // Space: it gathers itself and jumps, even from a standstill
           const lift = Math.max(0, player.pos.y - player.eye - groundH(px, pz)); m.lift = lift > 0.08 ? lift : 0;
           if (lift > 0.35) R.air = true; else if (R.air) { R.air = false; if (audio.thud) audio.thud(0.9); game.shakeT = Math.max(game.shakeT || 0, 0.18); if (weapons.impact) weapons.impact(px, groundH(px, pz) + 0.1, pz, 1.6); }
           // hoofbeats in time with the pace, and dust kicked up at a gallop
