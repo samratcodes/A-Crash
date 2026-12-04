@@ -676,3 +676,4 @@ body.cine #gallopFx{display:none}
 #foodHint{margin-top:3px;font:500 10px system-ui;letter-spacing:.02em;color:#e9e4d6;opacity:.82;text-align:center;text-shadow:0 1px 3px #000;white-space:nowrap}
 #foodHint kbd{font:700 9px system-ui;background:#0009;border:1px solid #ffffff3a;border-radius:3px;padding:0 4px;margin-right:2px}
 #foodHint b{color:#f1c96a}#foodHint.warn{color:#ffb4a8;opacity:1}
+@media (max-width:560px){#vitals{flex-wrap:wrap;justify-content:center;row-gap:4px}#hpWrap{order:-1;flex:1 1 100%;min-width:190px}#foodHint{white-space:normal;line-height:1.5}}
