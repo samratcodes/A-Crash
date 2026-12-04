@@ -248,7 +248,10 @@ export class ModelBody {
       for (const [b, key] of this.limp) { const v = D[key]; if (v) b.rotateX(v * e * (a.limpK == null ? 1 : a.limpK)); }
       return; }
     if (a.dead) role = 'death';
-    else if (a.state === 'attack' && A.attack) role = 'attack';
+    else if (a.state === 'attack' && a.leap && A.run && (a.windup || 0) < 0.92) { role = 'run'; rate = 1.25; }                 // the spring itself is a stretched gallop stride; the bite comes on landing
+    else if ((a.state === 'attack' || (a.state === 'maul' && (a.maulT || 0) > 0.45)) && A.attack) role = 'attack';
+    else if (a.dispT > 0 && A.alert) role = 'alert';                                   // the threat display: up on its hind legs, roaring
+    else if (a.state === 'feed' && (A.graze || A.attack)) { role = A.graze ? 'graze' : 'attack'; rate = 0.6; }
     else if (sp > 0.3) {
       const galV = this.cfg.gallopSpeed || runV * 1.7;
       if (A.gallop && A.run && sp > (runV + galV) / 2) { role = 'gallop'; rate = sp / galV; }
@@ -264,7 +267,7 @@ export class ModelBody {
     const act = this.curAct;
     if (act) {
       let want = role === 'walk' && !A.idle && sp <= 0.3 ? 0 : Math.min(2.6, Math.max(0.35, rate));
-      if (role === 'attack') want = Math.min(3, Math.max(0.7, act.getClip().duration / 0.8));      // the strike lands when the game says it does
+      if (role === 'attack') want = a.state === 'feed' ? 0.5 : Math.min(1.9, Math.max(0.8, act.getClip().duration / 1.3));      // the strike lands when the game says it does
       act.timeScale += (want - act.timeScale) * Math.min(1, dt * 8);
     }
     // far creatures animate at a lower rate

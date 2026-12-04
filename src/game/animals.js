@@ -55,10 +55,11 @@ export function makeAnimals(scene, ctx) {
     };
     a.kx = 0; a.kz = 0; a.mass = MASS[kind] || 1;
     a.push = (vx, vz) => { const k = 1 / a.mass; a.kx += vx * k; a.kz += vz * k; const sp = Math.hypot(a.kx, a.kz); if (sp > 26) { a.kx *= 26 / sp; a.kz *= 26 / sp; } a.speed *= 0.55; };
-    a.damage = (dmg, fx, fz, head) => {
+    a.damage = (dmg, fx, fz, head, beast) => {
       if (a.dead) return; a.hp -= dmg; a.hurtT = 1;
       const d = Math.hypot(a.x - fx, a.z - fz) || 1;
-      if (a.hp <= 0) { a.dead = true; a.deadT = 0; a.state = 'dead'; audio.call(kind === 'cow' ? 'moo2' : kind === 'horse' ? 'snort' : kind === 'elephant' ? 'trumpet' : 'growl', d, 0); if (out.onKilled) out.onKilled(a); return; }
+      if (a.hp <= 0) { a.dead = true; a.deadT = 0; a.state = 'dead'; audio.call(kind === 'cow' ? 'moo2' : kind === 'horse' ? 'snort' : kind === 'elephant' ? 'trumpet' : 'growl', d, 0); if (out.onKilled && !beast) out.onKilled(a); return; }
+      if (beast) return;
       if (cfg.kind === 'tame') { a.state = 'flee'; a.st = 7; a.tx = a.x + (a.x - fx) / d * 60; a.tz = a.z + (a.z - fz) / d * 60; if (rs() < 0.6) audio.call(kind === 'cow' ? 'moo' : 'whinny', d, 0); }
       else if (a.state !== 'chase' && a.state !== 'charge' && a.state !== 'attack') { a.state = kind === 'elephant' ? 'charge' : 'chase'; a.stam = cfg.stamina + 4; a.warned = false; audio.call(cfg.snd, d, 0); if (a.pack) for (const o of a.pack) if (o !== a && !o.dead && o.state !== 'attack') { o.state = 'chase'; o.stam = o.cfg.stamina; o.warned = false; } }
     };
@@ -80,8 +81,8 @@ export function makeAnimals(scene, ctx) {
     const ownAtk = animatedModel && a.model.actions.attack;       // a model with its own attack animation does not also get tipped up by code
     const rp = ownAtk ? 0 : a.kind === 'bear' ? 0.75 : a.kind === 'tiger' || a.kind === 'wolf' ? 0.25 : 0.15; if (!ownAtk) m.position.y += (a.kind === 'bear' ? 0.55 : 0.2) * a.rear;
     if (a.fall > 0) m.position.y += a.height * 0.28 * a.fall; if (a.dead && a.buckle) m.position.y -= a.height * 0.16 * a.buckle * (1 - a.fall);
-    if (a.hop) m.position.y += a.hop;
-    m.rotation.set(a.roll + a.fall * 1.5, -a.h, a.pitch + (a.rear || 0) * rp - (a.dead && a.buckle ? 0.2 * a.buckle * (1 - a.fall) : 0), 'YZX');
+    if (a.hop) m.position.y += a.hop; if (a.dead && a.sink) m.position.y -= a.sink * a.height * 1.1;
+    m.rotation.set(a.roll + a.fall * 1.5, -a.h, a.pitch + (ownAtk && a.kind === 'bear' ? Math.min(0, a.rear || 0) * 1.1 : (a.rear || 0) * rp) - (a.dead && a.buckle ? 0.2 * a.buckle * (1 - a.fall) : 0), 'YZX');
     // a body with a skeleton comes to rest ON the ground it fell on: its spine settles a flank's thickness above the grass, wherever it rolled to
     if (a.dead && animatedModel && a.model.core && a.model.core.length && a.fall > 0.02 && !(a.dist > 150)) { m.updateMatrixWorld(true); let mc = 1e9; for (const p of a.model.core) { const e = p.b.matrixWorld.elements; mc = Math.min(mc, e[13] - groundH(e[12], e[14])); } if (mc < 1e8) m.position.y -= (mc - a.height * 0.15) * Math.min(1, a.fall * 1.6); }
   }
@@ -93,6 +94,45 @@ export function makeAnimals(scene, ctx) {
       if (okLand(x, z, a.cfg.r) && (a.cfg.kind === 'tame' || ctrlAt(x, z, 0) > 0.25)) { a.tx = x; a.tz = z; return true; }
     }
     a.tx = a.home.x; a.tz = a.home.z; return false;
+  }
+  // ---- the island eats, too: a tiger or a bear that sees a cow or a horse in the open stalks it, runs it down, pulls it over and feeds.
+  // Animals shut in the cattle shed, on your rope or under your saddle are safe. Come too close and it turns on you instead.
+  function huntPrey(a, dt, dP, alive, t) {
+    const cfg = a.cfg;
+    if (a.prey) {
+      const q = a.prey;
+      if (a.state !== 'hunt' && a.state !== 'maul' && a.state !== 'feed') { a.prey = null; return false; }           // something else took its mind off it (it was shot)
+      if (alive && dP < cfg.aggro * (a.state === 'feed' ? 0.55 : 0.4) && a.state !== 'maul') { a.prey = null; a.hungry = 60; a.state = 'alert'; a.alertT = 0; a.warned = false; a.hop = 0; return false; }
+      const ex = q.x - a.x, ez = q.z - a.z, dd = Math.hypot(ex, ez) || 0.01, ang = Math.atan2(ez, ex), reach = frontOf(a) + (q.cfg.r || 0.8) * 0.6;
+      if (a.state === 'hunt') {
+        if (q.dead || q.ridden || q.penned || q.led || dd > 95 || (a.huntT -= dt) < 0 || a.stuck > 3) { a.prey = null; a.state = 'idle'; a.st = 6; a.hungry = 45; a.stuck = 0; return true; }
+        if (dd < 24 && q.state !== 'flee') { q.state = 'flee'; q.st = 7; q.tx = q.x + ex / dd * 55; q.tz = q.z + ez / dd * 55; audio.call(q.kind === 'cow' ? 'moo2' : 'whinny', q.dist || 30, 0); }
+        const stalk = dd > 28; steer(a, dt, ang, stalk ? cfg.walk * 1.7 : cfg.run * 1.08, 1); a.hpT = stalk ? -0.25 : 0.1;
+        if (dd < reach + (a.kind === 'tiger' ? 4.2 : 0.8)) { a.state = 'maul'; a.maulT = 0; a.biteT = 0.5; a.leapD = Math.max(0, dd - reach); audio.call(cfg.snd, a.dist, 0); }
+        return true;
+      }
+      if (a.state === 'maul') {
+        a.maulT += dt; const AIR = 0.45, fly = a.maulT < AIR;
+        if (dd > reach) { const v = Math.min(dd - reach, (fly ? a.leapD / AIR + 2 : cfg.run) * dt); a.x += ex / dd * v; a.z += ez / dd * v; a.circ.x = a.x; a.circ.z = a.z; }
+        let dh = ang - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += clamp(dh, -cfg.turn * 2 * dt, cfg.turn * 2 * dt); a.speed = 0;
+        a.hop = fly && a.kind === 'tiger' ? Math.sin(a.maulT / AIR * Math.PI) * 0.7 : 0; a.rear += ((fly ? 0.45 : a.kind === 'bear' ? 0.25 + 0.2 * Math.sin(t * 9) : -0.12) - a.rear) * Math.min(1, dt * 10); a.hpT = -0.3;
+        if (!q.dead && !fly) { q.pinned = 0.5; a.biteT -= dt; if (a.biteT <= 0) { a.biteT = 0.6; q.damage(a.kind === 'bear' ? 40 : 34, a.x, a.z, false, true); audio.call(q.dead ? (q.kind === 'cow' ? 'moo2' : 'snort') : 'growl', a.dist, 0); } }
+        if (q.dead) { a.state = 'feed'; a.feedT = 16 + rs() * 12; a.hop = 0; q.pinned = 0; }
+        else if (a.maulT > 9) { a.prey = null; a.state = 'idle'; a.st = 5; a.hungry = 30; a.hop = 0; }
+        return true;
+      }
+      // feeding: head down over the kill; then it wanders off, full, and does not hunt again for a good while
+      a.speed *= Math.pow(0.01, dt); a.hpT = -0.9; a.rear += (0 - a.rear) * Math.min(1, dt * 6); a.feedT -= dt;
+      if (a.feedT <= 0 || dd > 8) { a.prey = null; a.state = 'idle'; a.st = 6; a.hungry = 160 + rs() * 140; }
+      return true;
+    }
+    a.hungry = (a.hungry == null ? 6 + rs() * 25 : a.hungry) - dt;
+    if (a.hungry > 0 || (a.state !== 'idle' && a.state !== 'roam' && a.state !== 'rest')) return false;
+    a.hungry = 2.5;
+    let best = null, bd = 60;
+    for (const q of list) { if (q.cfg.kind !== 'tame' || q.dead || q.ridden || q.penned || q.led || q.dormant) continue; const dq = Math.hypot(q.x - a.x, q.z - a.z); if (dq < bd) { bd = dq; best = q; } }
+    if (!best) return false;
+    a.prey = best; a.state = 'hunt'; a.huntT = 26; a.warned = false; a.stuck = 0; return true;
   }
   function steer(a, dt, desiredH, speed, turnMul = 1) {
     let dh = desiredH - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
@@ -176,7 +216,8 @@ export function makeAnimals(scene, ctx) {
       if (a.dead) {
         a.deadT += dt; { const t = a.deadT, u = Math.min(1, Math.max(0, (t - 0.3) / 0.7)); a.buckle = Math.min(1, t / 0.4); a.fall = t > 1 ? 1 - 0.05 * Math.exp(-(t - 1) * 5) * Math.abs(Math.cos((t - 1) * 13)) : u * u; } a.speed = 0; a.amp *= 0.9; a.hpT = -0.3; a.mesh.castShadow = false;
         if (a.deadT > 80 && d > 120 && a.mesh.visible) a.mesh.visible = false;
-        if (a.deadT > 240 && d > 160 && !a.guard) { a.dead = false; a.buckle = 0; a.hp = a.max; a.fall = 0; a.state = 'idle'; a.x = a.home.x; a.z = a.home.z; a.mesh.visible = out.visible; a.deadT = 0; a.dormant = false; }
+        if (a.deadT > 150 && a.mesh.visible) { a.sink = Math.min(1, (a.sink || 0) + dt / 7); if (a.sink >= 1) a.mesh.visible = false; }       // nobody came for it: the island takes it back
+        if (a.deadT > 240 && d > 160 && !a.guard) { a.dead = false; a.buckle = 0; a.sink = 0; a.hp = a.max; a.fall = 0; a.state = 'idle'; a.x = a.home.x; a.z = a.home.z; a.mesh.visible = out.visible; a.deadT = 0; a.dormant = false; }
         knock(a, dt); place(a, dt); applyUniforms(a, t, dt); continue;
       }
       // knocked off its feet (shoved by the player): it slides, goes down on its side, lies there a moment, then gets back up
@@ -196,6 +237,7 @@ export function makeAnimals(scene, ctx) {
       if (cfg.kind === 'tame') {
         // cows and horses: graze, wander, glance at the player, drift away when someone charges at them
         if (a.ridden) { gait(a, dt); place(a, dt); applyUniforms(a, t, dt); nearest = Math.min(nearest, 99); continue; }   // the rider drives it (homestead.js)
+        if (a.pinned > 0) { a.pinned -= dt; a.speed *= Math.pow(0.004, dt); a.roll = Math.sin(t * 17) * 0.05; gait(a, dt); place(a, dt); applyUniforms(a, t, dt); continue; } else if (a.roll && !a.fall) a.roll *= 0.8;
         const scare = !a.led && !a.penned && d < 7 && tgt.speed > 5.5;
         if (scare && a.state !== 'flee') { a.state = 'flee'; a.st = 2.5; a.tx = a.x - dx / d * 25; a.tz = a.z - dz / d * 25; if (a.kind === 'horse' && d < 14) audio.call('whinny', d, camR.x * dx / d + camR.z * dz / d); }
         if (a.led) {
@@ -221,6 +263,7 @@ export function makeAnimals(scene, ctx) {
         const detect = cfg.detect * (tgt.crouch > 0.5 ? 0.55 : 1) * (tgt.speed > 5.5 ? 1.25 : 1) * (tgt.inVehicle ? 1.35 : 1), aggro = cfg.aggro * (tgt.crouch > 0.5 ? 0.7 : 1) * (tgt.inVehicle ? 1.25 : 1);
         hunters += a.state === 'chase' || a.state === 'charge' || a.state === 'attack' ? 1 : 0;
         const alive = !flags.dead;
+        if ((a.kind === 'tiger' || a.kind === 'bear') && !a.guard && huntPrey(a, dt, d, alive, t)) { knock(a, dt); gait(a, dt); place(a, dt); applyUniforms(a, t, dt); continue; }
         switch (a.state) {
           case 'idle': case 'rest':
             a.speed *= Math.pow(0.02, dt); a.hpT = a.kind === 'elephant' ? 0.0 : -0.3; if (a.kind === 'bear') a.hpT = -0.6;
@@ -287,7 +330,7 @@ export function makeAnimals(scene, ctx) {
           }
           case 'attack': {
             if (a.leap) {                                                                   // crouch, spring, land on you
-              const CR = a.kind === 'tiger' ? 0.42 : 0.22, AIR = a.kind === 'tiger' ? 0.5 : 0.32, HOP = a.kind === 'tiger' ? 1.25 : 0.5; a.windup += dt;
+              const CR = a.kind === 'tiger' ? 0.42 : 0.22, AIR = a.kind === 'tiger' ? 0.5 : 0.32, HOP = a.kind === 'tiger' ? 0.8 : 0.4; a.windup += dt;
               let dh = toward - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += clamp(dh, -cfg.turn * 2 * dt, cfg.turn * 2 * dt);
               if (a.windup < CR) { a.speed *= Math.pow(0.001, dt); a.rear += (-0.45 - a.rear) * Math.min(1, dt * 14); a.hop = -0.12 * a.height * Math.min(1, a.windup / CR); }
               else if (a.windup < CR + AIR) {
@@ -297,14 +340,14 @@ export function makeAnimals(scene, ctx) {
               } else {
                 a.hop = 0; a.rear += (0 - a.rear) * Math.min(1, dt * 10); a.speed *= Math.pow(0.001, dt);
                 if (!a.hitDone) { a.hitDone = true; if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 2.0 && out.hurt) out.hurt(cfg.dmg * (a.kind === 'tiger' ? 1.25 : 1), a.x, a.z, a.kind); audio.call('growl', d, 0); }
-                if (a.windup > CR + AIR + 0.45) { a.state = 'chase'; a.cd = cfg.cd; a.leap = 0; }
+                if (a.windup > CR + AIR + 0.7) { a.state = 'chase'; a.cd = cfg.cd; a.leap = 0; }
               }
               break;
             }
             a.speed *= Math.pow(0.001, dt); a.windup += dt;
             let dh = toward - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += clamp(dh, -cfg.turn * 1.5 * dt, cfg.turn * 1.5 * dt);
-            const w = a.windup / (a.kind === 'elephant' ? 0.7 : 0.4);
-            if (a.kind === 'bear') a.rear += (1.0 * Math.min(1, w) - a.rear) * Math.min(1, dt * 12);
+            const w = a.windup / (a.kind === 'elephant' ? 0.7 : a.kind === 'bear' ? 0.62 : 0.4);
+            if (a.kind === 'bear') { a.rear += ((w < 0.78 ? 1.0 : -0.25) - a.rear) * Math.min(1, dt * (w < 0.78 ? 9 : 22)); if (w > 0.78 && w < 1.05 && d > frontOf(a) * 0.5) { const p = { x: a.x + Math.cos(a.h) * 5 * dt, z: a.z + Math.sin(a.h) * 5 * dt }; grid.resolve(p, cfg.r, a.y); a.x = p.x; a.z = p.z; a.circ.x = a.x; a.circ.z = a.z; } }       // up on its hind legs, then the whole weight comes down and forward
             else if (a.kind === 'tiger' || a.kind === 'wolf') { a.hpT = 0.0; a.rear += (0.7 * Math.min(1, w) - a.rear) * Math.min(1, dt * 12); }
             else { a.rear += (0.6 * Math.min(1, w) - a.rear) * Math.min(1, dt * 10); a.trunk += (1.0 - a.trunk) * Math.min(1, dt * 8); }
             if (w >= 1 && !a.hitDone) {

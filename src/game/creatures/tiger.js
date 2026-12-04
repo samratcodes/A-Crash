@@ -98,7 +98,7 @@ export default {
     size: 0.86,           // the file's rest pose is crouched: this gives a back about 1 m high and 2.2 m nose to rump, a big male
     yaw: 90,
     // it only lies down while you are far away; near you it stands (the walk pose, held still) instead of popping up from the ground
-    anim: { idle: null, rest: 'Idle_Lie Prone', walk: 'Walk', run: 'Run', attack: 'Attack' },
+    anim: { idle: null, rest: 'Idle_Lie Prone', walk: 'Walk', run: 'Run', attack: 'Attack', graze: 'Eat' },
     walkSpeed: 1.5, runSpeed: 9.5,
     brightness: 1.15,
   },
