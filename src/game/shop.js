@@ -67,15 +67,15 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
     }).join('');
     const hc = $('shopCoins'); if (hc) hc.textContent = S.coins;
   };
-  let stT = 0, stTier = 1;
+  let stT = 0, stTier = 1, stP = 0;
   const out = {
     /** stamina comes from food: 2 = well fed (70 and up), 1 = fine, 0 = hungry (under 30) */
     stamTier: () => (H.stam >= 70 ? 2 : H.stam < 30 ? 0 : 1), get stam() { return H.stam; },
     /** it burns down with time, twice as fast at a run; called once a frame while the game is live */
     burn(dt, running) {
-      H.stam = Math.max(0, H.stam - dt * (running ? 0.13 : 0.055)); stT -= dt;
+      H.stam = Math.max(0, H.stam - dt * (running ? 0.13 : 0.055)); { const now = performance.now(); if (now - stP > 350) { stP = now; stT = 0; } }      // the bar repaints on the wall clock, so it keeps up even when game time is slowed
       const tr = out.stamTier(); if (tr !== stTier) { if (tr < stTier) ui.toast(tr === 0 ? 'You are starving: slow on your feet, weak in the arms. Eat a ration (X).' : 'The meal is wearing off. You are back to normal pace.', 3600); else if (tr === 2) ui.toast('Well fed: you run faster and shove harder.', 2600); stTier = tr; }
-      if (stT <= 0) { stT = 0.5; const b = $('stBar'), w = $('stam'); if (b) { b.style.width = H.stam.toFixed(0) + '%'; w.classList.toggle('low', tr === 0); w.classList.toggle('full', tr === 2); }
+      if (stT <= 0) { stT = 1; const b = $('stBar'), w = $('stam'); if (b) { b.style.width = H.stam.toFixed(0) + '%'; w.classList.toggle('low', tr === 0); w.classList.toggle('full', tr === 2); }
         const n = $('stNum'), fh = $('foodHint'); if (n) n.textContent = H.stam.toFixed(0);
         if (fh) { const key = H.food + '|' + H.meat + '|' + tr; if (fh.dataset.k !== key) { fh.dataset.k = key; fh.classList.toggle('warn', tr === 0);
           fh.innerHTML = H.food > 0 ? '<kbd>X</kbd> eat a ration <b>' + H.food + '</b> &nbsp;·&nbsp; <kbd>Tab</kbd> open bag' : H.meat > 0 ? '<kbd>X</kbd> eat raw meat <b>' + H.meat + '</b> &nbsp;·&nbsp; <kbd>Tab</kbd> open bag' : 'No food: hunt for meat, cook it at the homestead fire &nbsp;·&nbsp; <kbd>Tab</kbd> bag'; } } }
