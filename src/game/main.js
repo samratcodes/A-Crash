@@ -326,13 +326,14 @@ async function boot() {
       if (a && NH.hunterOut) {
         if (a.dead) { NH.hunterOut = false; if (stv) { stv.vars.hunterDead = 1; game.story.save && game.story.save(); } shop.add(150, 'the Night Hunter'); radio.say('It is down. Whatever that thing was, Captain, it will not hunt again.', 6000); }
         else if (nk < 0.3 || dimension.dim || !stv) { animals.remove(a); NH.hunterOut = false; }
-        else { a.guard.x = player.pos.x; a.guard.z = player.pos.z; }
+        else { a.guard.x = player.pos.x; a.guard.z = player.pos.z; NH.push = (NH.push || 0) - dt;      // it does not wait to be noticed: every so often it comes in again
+          if (on && NH.push <= 0 && (a.state === 'idle' || a.state === 'roam' || a.state === 'alert' || a.state === 'rest')) { NH.push = 16; a.state = 'chase'; a.stam = 14; a.cd = 0; a.warned = false; } }
       } else if (stv && !stv.vars.hunterDead && on && (stv.vars.day || 1) >= 2) {
         NH.hT = (NH.hT == null ? 45 : NH.hT) - dt;
         if (NH.hT <= 0) {
           NH.hT = 1e9; const bx = player.pos.x + Math.sin(player.yaw) * 58, bz = player.pos.z + Math.cos(player.yaw) * 58;
           if (groundH(bx, bz) > 1.5) {
-            const O = { r: 30, leash: 500, hp: 520, scale: 1.45, cfg: { dmg: 30, run: 10.8, aggro: 75, detect: 110, lose: 240 } };
+            const O = { r: 30, leash: 500, hp: 520, scale: 1.45, cfg: { dmg: 30, run: 10.8, aggro: 34, detect: 110, lose: 240, stamina: 14 } };
             if (!a) NH.hunter = animals.spawnGuard('tiger', bx, bz, O);
             else { a.dead = false; a.deadT = 0; a.fall = 0; a.buckle = 0; a.sink = 0; a.hp = a.max; a.x = bx; a.z = bz; a.circ.x = bx; a.circ.z = bz; a.state = 'idle'; a.st = 1; a.cd = 0; a.mesh.visible = true; a.guard = { x: bx, z: bz, r: 30, leash: 500 }; }
             if (NH.hunter) { NH.hunterOut = true; NH.hunter.hungry = 1e9; if (!stv.vars.hunterSeen) { stv.vars.hunterSeen = 1; radio.say('Captain, something big is moving behind you. Bigger than the others. It only comes out at night.', 7000); } else ui.toast('You are being hunted again.', 3000); }
