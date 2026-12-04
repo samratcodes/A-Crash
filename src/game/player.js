@@ -277,7 +277,7 @@ export class Player {
         const tx = dx0 * sp, tz = dz0 * sp;
         const a = (1 - Math.exp(-dt * (rd ? 7 : this.mount ? 2.4 : this.grounded ? 11 : 1.6))) * (this.stun > 0 ? 0.18 : 1);
         this.vel.x += (tx - this.vel.x) * a; this.vel.z += (tz - this.vel.z) * a;
-        if (this.grounded && (wantJump) && !crouching) { this.vel.y = (this.mount ? 7.6 : 5.4) * (this.depth > 0.4 ? 0.8 : 1); this.grounded = false; }
+        if (this.grounded && (wantJump) && !crouching && !this.mount) { this.vel.y = 5.4 * (this.depth > 0.4 ? 0.8 : 1); this.grounded = false; }
         this.vel.y -= 17 * dt;
         // horizontal move in sub-steps
         const dist = Math.hypot(this.vel.x, this.vel.z) * dt, n = Math.max(1, Math.ceil(dist / 0.22));

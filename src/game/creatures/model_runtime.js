@@ -239,13 +239,19 @@ export class ModelBody {
     this.root.visible = a.dist < 330 && frustum.intersectsSphere(tmpS);
     this.setShadow(!!a.mesh.castShadow);
     if (!this.mixer || !this.root.visible) return;
+    // bones turned by hand last frame go back to where the animation left them first: the mixer only rewrites a bone when its value
+    // changes, so without this a hand-posed bone on a still frame would keep turning, round and round
+    if (this.posed && this.posed.length) { for (const b of this.posed) b.quaternion.copy(b.userData.q0); this.posed.length = 0; }
     const walkV = this.cfg.walkSpeed || st.walk || 1.5, runV = this.cfg.runSpeed || st.run || 6, split = (walkV + runV) / 2;
     let role, rate = 1;
     if (a.dead && !A.death) {                                   // no death clip: the legs give way, it goes over on its side and lies slack
       if (this.curAct) this.curAct.timeScale = 0; this.mixer.update(0);
       if (this.limp === undefined) { this.limp = []; this.root.traverse((n) => { const m = n.isBone && /^(Front|Hind)_(Upper|Lower|Cannon)_[LR]$|^Neck\d$|^Head$|^Jaw$/.exec(n.name); if (m) this.limp.push([n, m[1] ? m[1] + m[2] : n.name.replace(/\d/, '')]); }); }
       const k = Math.min(1, (a.deadT || 0) / 0.9), e = k * k * (3 - 2 * k), D = (typeof window !== 'undefined' && window.__limp) || LIMP;
-      for (const [b, key] of this.limp) { const v = D[key]; if (v) b.rotateX(v * e * (a.limpK == null ? 1 : a.limpK)); }
+      // it goes down, kicks weakly for a few seconds, and is still
+      const dT = a.deadT || 0, thr = dT > 0.8 && dT < 5.5 ? Math.min(1, (dT - 0.8) * 2) * Math.max(0, 1 - (dT - 0.8) / 4.7) : 0;
+      let li = 0;
+      for (const [b, key] of this.limp) { const v = D[key]; if (!v) continue; li++; const kick = thr && /Lower|Cannon/.test(key) ? Math.sin(dT * (5.5 + (li % 3)) + li * 1.7) * 0.22 * thr : thr && key === 'Neck' ? Math.sin(dT * 2.3) * 0.05 * thr : 0; this.turn(b, v * e * (a.limpK == null ? 1 : a.limpK) + kick); }
       return; }
     if (a.dead) role = 'death';
     else if (a.state === 'attack' && a.leap && A.run && (a.windup || 0) < 0.92) { role = 'run'; rate = 1.25; }                 // the spring itself is a stretched gallop stride; the bite comes on landing
@@ -274,7 +280,8 @@ export class ModelBody {
     this.acc += dt; const step = a.dist < 70 ? 1 : a.dist < 160 ? 2 : 4;
     if (a.kind === 'bear' && !this.bb) { this.bb = {}; this.root.traverse((n) => { if (n.isBone) this.bb[n.name] = n; }); }
     const stand = a.kind === 'bear' && (a.rear || 0) > 0.02 && !a.dead;
-    if (stand || ++this.tick % step === 0) { this.mixer.update(this.acc); this.acc = 0; if (stand) this.bearStand(a); }
+    const air = a.kind === 'horse' && (a.lift || 0) > 0.06 && !a.dead;
+    if (stand || air || ++this.tick % step === 0) { this.mixer.update(this.acc); this.acc = 0; } if (stand) this.bearStand(a); if (air) this.horseJump(a);
     if (this.core.length && a.dist < 90 && dt > 0) this.recentre(a, dt);
     if (this.tick % 24 === 3 && this.parts.length && a.dist < 90) this.measure(a);
   }
@@ -287,14 +294,28 @@ export class ModelBody {
   }
   /** a bear up on its hind legs: the body is tipped up by animals.js; here the hind legs stay planted under it, the forelegs come up with the paws
    *  spread to strike, and the head looks down at what it is about to hit */
+  /** turn a bone about its own X on top of the animation, remembering where it was so the next frame starts clean */
+  turn(b, x, z) { if (!this.posed) this.posed = []; if (!b.userData.q0) b.userData.q0 = b.quaternion.clone(); if (this.posed.indexOf(b) < 0) { b.userData.q0.copy(b.quaternion); this.posed.push(b); } if (x) b.rotateX(x); if (z) b.rotateZ(z); }
+  /** a horse in the air: forelegs folded under the chest, hind legs trailing, the neck stretched out */
+  horseJump(a) {
+    if (!this.hb) { this.hb = {}; this.root.traverse((n) => { if (n.isBone) this.hb[n.name] = n; }); }
+    const B = this.hb, k = Math.min(1, (a.lift || 0) / 0.5), e = k * k * (3 - 2 * k), up = Math.max(-1, Math.min(1, (a.jv || 0) / 6));
+    for (const sd of ['L', 'R']) {
+      const f = 1 + 0.25 * up;
+      if (B['Front_Upper_' + sd]) this.turn(B['Front_Upper_' + sd], -0.5 * e * f); if (B['Front_Lower_' + sd]) this.turn(B['Front_Lower_' + sd], 1.25 * e * f); if (B['Front_Cannon_' + sd]) this.turn(B['Front_Cannon_' + sd], -0.8 * e * f);
+      const h = 0.5 - 0.5 * up;      // hind legs: stretched out behind on the way up, gathered under on the way down
+      if (B['Hind_Upper_' + sd]) this.turn(B['Hind_Upper_' + sd], (0.3 * h - 0.25 * (1 - h)) * e); if (B['Hind_Lower_' + sd]) this.turn(B['Hind_Lower_' + sd], (-0.7 * h + 0.15 * (1 - h)) * e); if (B['Hind_Cannon_' + sd]) this.turn(B['Hind_Cannon_' + sd], 0.5 * h * e);
+    }
+    for (const n of ['Neck1', 'Neck2', 'Neck3']) if (B[n]) this.turn(B[n], -0.07 * e);
+  }
   bearStand(a) {
     if (!this.bb) { this.bb = {}; this.root.traverse((n) => { if (n.isBone) this.bb[n.name] = n; }); }
     const B = this.bb, P = { hind: 0.1, front: -0.9, fore: 0.35, neck: 0.4 }, k = Math.min(1, a.rear), e = k * k * (3 - 2 * k), t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
     for (const sd of ['L', 'R']) { const sg = sd === 'L' ? 1 : -1;
-      if (B['Hind_Upper_' + sd]) B['Hind_Upper_' + sd].rotateX((P.hind == null ? 0.95 : P.hind) * e);
-      if (B['Front_Upper_' + sd]) { B['Front_Upper_' + sd].rotateX((P.front == null ? -0.9 : P.front) * e + sg * 0.12 * Math.sin(t * 7) * e); B['Front_Upper_' + sd].rotateZ(sg * 0.25 * e); }
-      if (B['Front_Lower_' + sd]) B['Front_Lower_' + sd].rotateX((P.fore == null ? 0.5 : P.fore) * e); }
-    if (B.Neck1) B.Neck1.rotateX((P.neck == null ? 0.35 : P.neck) * e); if (B.Head) B.Head.rotateX((P.neck == null ? 0.35 : P.neck) * 0.8 * e); if (B.Jaw) B.Jaw.rotateX(0.3 * e);
+      if (B['Hind_Upper_' + sd]) this.turn(B['Hind_Upper_' + sd], (P.hind == null ? 0.95 : P.hind) * e);
+      if (B['Front_Upper_' + sd]) this.turn(B['Front_Upper_' + sd], (P.front == null ? -0.9 : P.front) * e + sg * 0.12 * Math.sin(t * 7) * e, sg * 0.25 * e);
+      if (B['Front_Lower_' + sd]) this.turn(B['Front_Lower_' + sd], (P.fore == null ? 0.5 : P.fore) * e); }
+    if (B.Neck1) this.turn(B.Neck1, (P.neck == null ? 0.35 : P.neck) * e); if (B.Head) this.turn(B.Head, (P.neck == null ? 0.35 : P.neck) * 0.8 * e); if (B.Jaw) this.turn(B.Jaw, 0.3 * e);
   }
   /** the real size of the posed animal, from its skeleton (the file's rest pose is often turned or folded differently) */
   measure(a) {

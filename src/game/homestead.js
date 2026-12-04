@@ -199,7 +199,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
   };
   const dismount = () => {
     { const fx2 = document.getElementById('gallopFx'); if (fx2) { fx2.style.opacity = '0'; fx2.dataset.o = 0; } } R.gal = false;
-    const a = player.mount; if (!a) return; player.mount = null; player.ride = null; a.ridden = false; a.speed = 0; a.lean = 0; a.lift = 0; player.third = R.third; if (hbar) hbar.style.display = 'none';
+    const a = player.mount; if (!a) return; player.mount = null; player.ride = null; a.ridden = false; a.speed = 0; a.lean = 0; a.lift = 0; a.jp = 0; a.jv = 0; player.third = R.third; if (hbar) hbar.style.display = 'none';
     const sx = -Math.sin(a.h), sz = Math.cos(a.h); player.pos.x = a.x + sx * 1.5; player.pos.z = a.z + sz * 1.5; player.vel.set(0, 0, 0);
     if (inPen(a.x, a.z)) penIt(a); else { a.home = { x: a.x, z: a.z, r: 10 }; a.state = 'idle'; a.st = 6; }
   };
@@ -328,8 +328,9 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: R.v };
           H.rideM = (H.rideM || 0) + real * dt; m.x = px; m.z = pz; m.circ.x = px; m.circ.z = pz; m.speed = real; m.h = R.h; m.hpT = 0.08; m.lean = -(st || (R.v > 0.6 ? R.steerK || 0 : 0)) * pace * 0.24;
           // jumping: the horse leaves the ground with you, and lands with a thump
-          R.jcd = (R.jcd || 0) - dt; if (on('Space') && R.jcd <= 0 && player.pos.y - player.eye - groundH(px, pz) < 0.12 && player.vel.y < 1) { R.jcd = 0.9; player.vel.y = 7.6; player.grounded = false; if (audio.call) audio.call('snort', 2, 0); }       // Space: it gathers itself and jumps, even from a standstill
+          R.jcd = (R.jcd || 0) - dt; if (on('Space') && R.jcd <= 0 && player.pos.y - player.eye - groundH(px, pz) < 0.12 && player.vel.y < 1) { R.jcd = 0.9; player.vel.y = 5.6 + Math.min(16.5, Math.abs(R.v)) * 0.24; player.grounded = false; if (audio.call) audio.call('snort', 2, 0); }      // the faster it is going, the higher and longer it flies: a hop from a stand, a real leap at a gallop       // Space: it gathers itself and jumps, even from a standstill
           const lift = Math.max(0, player.pos.y - player.eye - groundH(px, pz)); m.lift = lift > 0.08 ? lift : 0;
+          m.jv = m.lift ? player.vel.y : 0; m.jp = (m.jp || 0) + ((m.lift > 0.15 ? Math.max(-0.3, Math.min(0.38, player.vel.y * 0.055)) : 0) - (m.jp || 0)) * Math.min(1, dt * 9);      // nose up as it takes off, level over the top, nose down coming in to land
           if (lift > 0.35) R.air = true; else if (R.air) { R.air = false; if (audio.thud) audio.thud(0.9); game.shakeT = Math.max(game.shakeT || 0, 0.18); if (weapons.impact) weapons.impact(px, groundH(px, pz) + 0.1, pz, 1.6); }
           // hoofbeats in time with the pace, and dust kicked up at a gallop
           // hoofbeats in time with the stride: a two-beat trot, and at a gallop the rolling three-beat drum of a racehorse
