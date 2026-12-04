@@ -327,7 +327,7 @@ async function boot() {
         if (a.dead) { NH.hunterOut = false; if (stv) { stv.vars.hunterDead = 1; game.story.save && game.story.save(); } shop.add(150, 'the Night Hunter'); radio.say('It is down. Whatever that thing was, Captain, it will not hunt again.', 6000); }
         else if (nk < 0.3 || dimension.dim || !stv) { animals.remove(a); NH.hunterOut = false; }
         else { a.guard.x = player.pos.x; a.guard.z = player.pos.z; NH.push = (NH.push || 0) - dt;      // it does not wait to be noticed: every so often it comes in again
-          if (on && NH.push <= 0 && (a.state === 'idle' || a.state === 'roam' || a.state === 'alert' || a.state === 'rest')) { NH.push = 16; a.state = 'chase'; a.stam = 14; a.cd = 0; a.warned = false; } }
+          if (on && NH.push <= 0 && (a.state === 'idle' || a.state === 'roam' || a.state === 'alert' || a.state === 'rest')) { NH.push = 26; a.state = 'chase'; a.stam = 14; a.cd = 0; a.warned = false; } }
       } else if (stv && !stv.vars.hunterDead && on && (stv.vars.day || 1) >= 2) {
         NH.hT = (NH.hT == null ? 45 : NH.hT) - dt;
         if (NH.hT <= 0) {
