@@ -73,7 +73,7 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
     stamTier: () => (H.stam >= 70 ? 2 : H.stam < 30 ? 0 : 1), get stam() { return H.stam; },
     /** it burns down with time, twice as fast at a run; called once a frame while the game is live */
     burn(dt, running) {
-      H.stam = Math.max(0, H.stam - dt * (running ? 0.24 : 0.105)); stT -= dt;
+      H.stam = Math.max(0, H.stam - dt * (running ? 0.13 : 0.055)); stT -= dt;
       const tr = out.stamTier(); if (tr !== stTier) { if (tr < stTier) ui.toast(tr === 0 ? 'You are starving: slow on your feet, weak in the arms. Eat a ration (X).' : 'The meal is wearing off. You are back to normal pace.', 3600); else if (tr === 2) ui.toast('Well fed: you run faster and shove harder.', 2600); stTier = tr; }
       if (stT <= 0) { stT = 0.5; const b = $('stBar'), w = $('stam'); if (b) { b.style.width = H.stam.toFixed(0) + '%'; w.classList.toggle('low', tr === 0); w.classList.toggle('full', tr === 2); } }
     },

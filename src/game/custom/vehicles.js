@@ -44,10 +44,10 @@ export const VEHICLE_MODELS = {
   // ---------------------------------------------------------------- the car (the jeep)
     car: {
     ...BASE,
-    file: 'cicada_-_retro_cartoon_car.glb',
-    fit: 'height',
-    scale: 1.15,
-    yaw: 90,
+    //file: 'cicada_-_retro_cartoon_car.glb',      // (a cartoon car: the built-in jeep is the realistic one)
+    //fit: 'height',
+    //scale: 1.15,
+    //yaw: 90,
   },
   // ---------------------------------------------------------------- the dirt bike
     bike: {
