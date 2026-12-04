@@ -332,7 +332,7 @@ async function boot() {
         if (NH.hT <= 0) {
           NH.hT = 1e9; const bx = player.pos.x + Math.sin(player.yaw) * 58, bz = player.pos.z + Math.cos(player.yaw) * 58;
           if (groundH(bx, bz) > 1.5) {
-            const O = { r: 30, leash: 500, hp: 520, scale: 1.45, cfg: { dmg: 30, run: 10.8, aggro: 75, lose: 240 } };
+            const O = { r: 30, leash: 500, hp: 520, scale: 1.45, cfg: { dmg: 30, run: 10.8, aggro: 75, detect: 110, lose: 240 } };
             if (!a) NH.hunter = animals.spawnGuard('tiger', bx, bz, O);
             else { a.dead = false; a.deadT = 0; a.fall = 0; a.buckle = 0; a.sink = 0; a.hp = a.max; a.x = bx; a.z = bz; a.circ.x = bx; a.circ.z = bz; a.state = 'idle'; a.st = 1; a.cd = 0; a.mesh.visible = true; a.guard = { x: bx, z: bz, r: 30, leash: 500 }; }
             if (NH.hunter) { NH.hunterOut = true; NH.hunter.hungry = 1e9; if (!stv.vars.hunterSeen) { stv.vars.hunterSeen = 1; radio.say('Captain, something big is moving behind you. Bigger than the others. It only comes out at night.', 7000); } else ui.toast('You are being hunted again.', 3000); }
@@ -668,8 +668,9 @@ async function boot() {
     weapons.hideView = (player.thirdK || 0) > 0.5 || !!game.cine || !!game.filmOn || !!game.wakeHold;
     const g = avatar.g; if (!g) return;
     const bikeV = player.seated && player.seated.kind === 'bike' && vehicles.thirdCam() ? player.seated : null;
-    const on = (!player.seated || bikeV) && !game.cine && !game.filmOn && state !== 'ready' && player.mode !== 'fly' && player.mode !== 'swim' && !(player.thirdK > 0.02 && player.thirdK < 0.5) && !game.dead;
-    const third = (player.thirdK || 0) > 0.5 || !!bikeV, mode = !on ? 'off' : third ? 'third' : 'first';
+    const carV = player.seated && (player.seated.kind === 'jeep' || player.seated.kind === 'truck') && player.seated.driver && vehicles.thirdCam() ? player.seated : null;
+    const on = (!player.seated || bikeV || carV) && !game.cine && !game.filmOn && state !== 'ready' && player.mode !== 'fly' && player.mode !== 'swim' && !(player.thirdK > 0.02 && player.thirdK < 0.5) && !game.dead;
+    const third = (player.thirdK || 0) > 0.5 || !!bikeV || !!carV, mode = !on ? 'off' : third ? 'third' : 'first';
     if (mode !== avatar.mode) { avatar.mode = mode; g.visible = mode !== 'off'; g.traverse((n) => { if (n.isMesh && n.userData.mat) n.material = mode === 'first' ? n.userData.ghost : n.userData.mat; }); }
     const look = mode === 'first' && (player.crouch || 0) < 0.15 && !player.mount;      // the body you see when you look down
     if (avatar.v) avatar.v.visible = look;
@@ -680,6 +681,17 @@ async function boot() {
       const G = R.g, B = R.B; if (!G.visible) continue; const back = G === avatar.v ? 0.24 : 0;
       G.position.set(player.pos.x - (rid ? Math.cos(rid.h) * 0.32 : 0) + Math.sin(player.yaw) * back, player.pos.y - player.eye + (rid ? 0.86 : 0), player.pos.z - (rid ? Math.sin(rid.h) * 0.32 : 0) + Math.cos(player.yaw) * back); G.rotation.set(0, rid ? -rid.h + Math.PI / 2 : player.yaw + Math.PI, 0); G.updateMatrixWorld(true);
       for (const k in R.base) B[k].quaternion.copy(R.base[k]);
+      if (carV) {
+        // at the wheel of the jeep or the truck: the same man, sat where the stand-in driver was modelled, arms out to the wheel
+        const F = carV.grp, bb = carV.driver.geometry.boundingBox; F.updateWorldMatrix(true, false);
+        F.getWorldQuaternion(_bq); G.quaternion.copy(_bq).multiply(_ry90); F.getWorldPosition(G.position); G.updateMatrixWorld(true);
+        _bf.set(1, 0, 0).applyQuaternion(_bq); _bl.set(0, 0, -1).applyQuaternion(_bq);
+        turn(B.Spine, _bl.x, _bl.y, _bl.z, 0.06);
+        for (const [side, sg] of [['Left', 1], ['Right', -1]]) { turn(B[side + 'UpLeg'], _bl.x, _bl.y, _bl.z, -1.42); turn(B[side + 'UpLeg'], _bf.x, _bf.y, _bf.z, sg * 0.1); turn(B[side + 'Leg'], _bl.x, _bl.y, _bl.z, 1.05); turn(B[side + 'Arm'], _bl.x, _bl.y, _bl.z, -1.0); turn(B[side + 'Arm'], 0, 1, 0, sg * -0.18); turn(B[side + 'ForeArm'], _bl.x, _bl.y, _bl.z, -0.45); }
+        G.updateMatrixWorld(true);
+        _seat.set((bb.min.x + bb.max.x) / 2 - 0.08, bb.min.y + 0.14, (bb.min.z + bb.max.z) / 2); F.localToWorld(_seat); B.Hips.getWorldPosition(_hip); G.position.add(_seat).sub(_hip); G.updateMatrixWorld(true);
+        continue;
+      }
       if (bikeV) {
         // on the dirt bike: the same man, hips on the seat, hands on the grips, boots on the pegs, leaning with the bike
         const F = bikeV.rider || bikeV.grp, SG = bikeV.steerG || bikeV.grp; bikeV.grp.updateWorldMatrix(true, true);

@@ -473,13 +473,13 @@ export function makeVehicles(scene, ctx) {
     if (kind === 'jeep') {
       grp.add(mesh(jeepM.chassis, matBody)); const gl = mesh(jeepM.glass, matGlass, false); gl.renderOrder = 3; grp.add(gl);
       v.lampM = lampMat(); v.tailM = tailMat(); grp.add(mesh(jeepM.lamp, v.lampM, false), mesh(jeepM.tail, v.tailM, false));
-      v.driver = mesh(jeepM.driver, matBody); v.driver.visible = false; grp.add(v.driver);
+      v.driver = mesh(jeepM.driver, matBody); v.driver.visible = false; grp.add(v.driver); v.driver.layers.set(7); v.driver.geometry.computeBoundingBox();      // the stand-in driver is never drawn: the survivor himself takes the seat (main.js)
       v.vis.wheels = wheelsOnHolders(jeepM.wheel);
       v.vis.camH = 1.15; v.vis.camD = 6.4; v.vis.hl = pool.add(0xfff1d4, 30, 1.5, grp, 3.4, 0.35, 0); v.vis.hl.dynamic = true;
     } else if (kind === 'truck') {
       grp.add(mesh(truckM.chassis, matBody)); const gl = mesh(truckM.glass, matGlass, false); gl.renderOrder = 3; grp.add(gl);
       v.lampM = lampMat(); v.tailM = tailMat(); grp.add(mesh(truckM.lamp, v.lampM, false), mesh(truckM.tail, v.tailM, false));
-      v.driver = mesh(truckM.driver, matBody); v.driver.visible = false; grp.add(v.driver);
+      v.driver = mesh(truckM.driver, matBody); v.driver.visible = false; grp.add(v.driver); v.driver.layers.set(7); v.driver.geometry.computeBoundingBox();      // the stand-in driver is never drawn: the survivor himself takes the seat (main.js)
       v.vis.wheels = wheelsOnHolders(truckM.wheel);
       // axles, differentials, coil-over shocks and trailing links: pieces that stretch and swing with the suspension
       const part = (geo) => { const m = mesh(geo, matBody); grp.add(m); return m; };
