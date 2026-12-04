@@ -310,7 +310,7 @@ export function bind(a, def, variant = 0) {
     const key = def.id + '|' + file; let tpl = templates.get(key);
     if (!tpl) { tpl = makeTemplate(gltf, m, { length: a.sp.len, height: def.height || a.sp.height || a.sp.len * 0.7 }); templates.set(key, tpl); }
     const body = instantiate(tpl);
-    a.mesh.add(body.root); a.mat.visible = false; a.model = body;
+    a.mesh.add(body.root); a.mat.visible = false; a.model = body; if (!tpl.warmed && globalThis.__warmObj) { tpl.warmed = true; const v = body.root.visible; body.root.visible = true; globalThis.__warmObj(body.root); body.root.visible = v; }
     a.ext = { fr: tpl.size.x * 0.5, bk: -tpl.size.x * 0.5, wid: tpl.size.z, h: tpl.size.y };                 // the real size of what is on screen (creature units, before a.scale)
     if (body.parts.length && a.bound) { const k = a.scale || 1; a.bound = { y: tpl.size.y * 0.5 * k, r: Math.max(tpl.size.x, tpl.size.y) * 0.8 * k }; }
     setStatus(def.id, { state: 'using', file, clips: tpl.clipNames, roles: tpl.roleNames, notes: tpl.notes, sizeMetres: tpl.size.toArray().map((v) => +v.toFixed(2)) });

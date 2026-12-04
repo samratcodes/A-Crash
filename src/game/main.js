@@ -237,7 +237,7 @@ async function boot() {
   const combat = { slowT: 0, slowCd: 0, pushCd: 0, scale: 1, target: null, bar: null, barT: 0, hsT: 0 };
   let weapons_onHit = null, howlCool = 0; const _hp = new THREE.Vector3();
   const facing = (a, maxD, cosMin) => { const dx = a.x - player.pos.x, dz = a.z - player.pos.z, d = Math.hypot(dx, dz); if (d > maxD) return false; if (d < 1.6) return true; return (-Math.sin(player.yaw) * dx - Math.cos(player.yaw) * dz) / d > cosMin; };
-  const onAttack = (a) => { if (game.dead || game.cine || player.seated || state !== 'playing') return; combat.target = a; if (combat.slowCd <= 0) { combat.slowT = 1.5; combat.slowCd = 5; } };
+  const onAttack = (a) => { if (game.dead || game.cine || player.seated || state !== 'playing') return; combat.target = a; if (combat.slowCd <= 0) { combat.slowT = 0.7; combat.slowCd = 14; } };
   animals.onAttack = onAttack; dinos.onAttack = onAttack;
   function shove() {
     if (game.dead || game.cine || player.seated || player.mount || combat.pushCd > 0) return;
@@ -300,6 +300,9 @@ async function boot() {
   const homestead = makeHomestead(scene, { world, groundH, player, animals, weapons, shop, ui, audio, structures, game, $ }); game.homestead = homestead;
   __T('homestead');
   game.sleep = () => { sky.setHours(7); };
+  // a model that finishes loading after the game has started gets its shaders built and its textures sent to the graphics card at once,
+  // off-screen, so the first time a bear or a tiger walks into view the game does not stall
+  globalThis.__warmObj = (root) => { try { root.traverse((n) => { if (!n.isMesh) return; for (const m of [].concat(n.material)) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) if (m && m[k]) renderer.initTexture(m[k]); }); if (renderer.compileAsync) renderer.compileAsync(root, camera, scene).catch(() => {}); else renderer.compile(root, camera, scene); } catch (e) { /* it will compile when first seen instead */ } };
   // ---- night: after dark the dead do not keep to their graveyards. They rise wherever you are, more of them each night you have
   // lived through, and only a roof stops them: the cabin, the lighthouse, or the house you built. Overwatch calls it at dusk.
   const nightZone = wraiths.addZone({ x: 0, z: 0, r: 80, night: true }, 7); nightZone.off = true;
@@ -719,7 +722,7 @@ async function boot() {
       }
       if (el && show !== combat.barOn) { combat.barOn = show; el.classList.toggle('on', show); } }
     { const near = combat.target && !combat.target.dead && Math.hypot(combat.target.x - player.pos.x, combat.target.z - player.pos.z) < 9, on = ((combat.slowT > 0 && near) || combat.hsT > 0) && !game.dead && state === 'playing';
-      combat.scale += ((on ? 0.28 : 1) - combat.scale) * Math.min(1, dt * (on ? 14 : 6));
+      combat.scale += ((on ? 0.62 : 1) - combat.scale) * Math.min(1, dt * (on ? 14 : 6));
       if (on !== combat.on) { combat.on = on; document.body.classList.toggle('slowmo', on); }
       const push = on && combat.slowT > 0 && near; if (push !== combat.push) { combat.push = push; document.body.classList.toggle('strike', push); } }      // the push hint only when something is striking at you, not for a headshot's slow beat
     const sdt = state === 'playing' || worldFilm.on ? dt * combat.scale : 0;

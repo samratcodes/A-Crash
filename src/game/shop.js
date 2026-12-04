@@ -63,7 +63,7 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
       if (it.at !== station) return '';
       const ok = it.can(), afford = S.coins >= it.price && hasNeed(it), c = cost(it);
       const small = ok ? it.note : it.ammo ? (S.ammo[it.ammo] >= AMMO[it.ammo].cap ? 'Pouch full' : 'No gun for this') : (it.why || 'Already carried');
-      return `<button data-i="${i}" ${ok && afford ? '' : 'disabled'} class="${ok ? '' : 'na'}" title="${it.name}: ${it.note}">${pic(it)}<span><b>${it.name}</b><small>${small}${ok && (c.length > 1 || !it.price) ? ' · needs ' + c.slice(it.price ? 1 : 0).join(', ') : ''}</small></span><em>${it.price || 'free'}</em></button>`;
+      return `<button data-i="${i}" ${ok && afford ? '' : 'disabled'} class="${ok ? '' : 'na'}" title="${it.name}: ${it.note}">${pic(it)}<span><b>${it.name}</b><small>${small}${ok && c.slice(it.price ? 1 : 0).length ? ' · needs ' + c.slice(it.price ? 1 : 0).join(', ') : ''}</small></span><em>${it.price || 'free'}</em></button>`;
     }).join('');
     const hc = $('shopCoins'); if (hc) hc.textContent = S.coins;
   };

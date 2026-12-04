@@ -29,7 +29,7 @@ function attachModel(w, scene, asset) {
       a.reset(); a.fadeIn(fade).play(); if (M.cur) M.cur.fadeOut(fade); M.cur = a;
     } };
   holder.scale.setScalar(M.size);
-  w.model = M; w.fig.root.visible = false;
+  w.model = M; w.fig.root.visible = false; if (!globalThis.__zWarm && globalThis.__warmObj) { globalThis.__zWarm = 1; globalThis.__warmObj(holder); }
 }
 
 
