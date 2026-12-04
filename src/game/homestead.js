@@ -358,7 +358,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           // gravity eases off so the arc is long and smooth, like a show-jumper over a fence
           R.jcd = (R.jcd || 0) - dt; const onGround = player.pos.y - player.eye - groundH(px, pz) < 0.12;
           if (on('Space') && R.jcd <= 0 && onGround && player.vel.y < 1 && !R.gather) { R.jcd = 1.1; R.gather = 0.13; }
-          if (R.gather > 0) { R.gather -= dt; m.jp = (m.jp || 0) + (-0.12 - (m.jp || 0)) * Math.min(1, dt * 20); if (R.gather <= 0) { R.gather = 0; player.vel.y = 6.6 + Math.min(16.5, Math.abs(R.v)) * 0.2; player.grounded = false; R.jumping = true; R.peak = 0; if (audio.call) audio.call('snort', 2, 0); if (weapons.impact) weapons.impact(px - Math.cos(R.h) * 1.2, groundH(px, pz) + 0.1, pz - Math.sin(R.h) * 1.2, 1.4); } }
+          if (R.gather > 0) { R.gather -= dt; m.jp = (m.jp || 0) + (-0.12 - (m.jp || 0)) * Math.min(1, dt * 20); if (R.gather <= 0) { R.gather = 0; player.vel.y = 5.0 + Math.min(16.5, Math.abs(R.v)) * 0.14; player.grounded = false; R.jumping = true; R.peak = 0; if (audio.call) audio.call('snort', 2, 0); if (weapons.impact) weapons.impact(px - Math.cos(R.h) * 1.2, groundH(px, pz) + 0.1, pz - Math.sin(R.h) * 1.2, 1.4); } }
           if (R.jumping) { if (!onGround || player.vel.y > 0.5) { player.vel.y += 8.2 * dt; R.peak = Math.max(R.peak, player.pos.y - player.eye - groundH(px, pz)); } else { R.jumping = false; if (R.peak > 1.6) { R.v = Math.min(16.5, R.v + 1.2); } } }
           const lift = Math.max(0, player.pos.y - player.eye - groundH(px, pz)); m.lift = lift > 0.08 ? lift : 0;
           // C: at a stand or a walk it rears up on its hind legs and screams. No use at all, and the best thing about owning a horse
