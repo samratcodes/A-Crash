@@ -79,9 +79,11 @@ export function makeAnimals(scene, ctx) {
     if (a.ridden && a.lift > 0) m.position.y += a.lift;                 // off the ground with its rider when it jumps
     const ownAtk = animatedModel && a.model.actions.attack;       // a model with its own attack animation does not also get tipped up by code
     const rp = ownAtk ? 0 : a.kind === 'bear' ? 0.75 : a.kind === 'tiger' || a.kind === 'wolf' ? 0.25 : 0.15; if (!ownAtk) m.position.y += (a.kind === 'bear' ? 0.55 : 0.2) * a.rear;
-    if (a.fall > 0) m.position.y += a.height * 0.28 * a.fall;
+    if (a.fall > 0) m.position.y += a.height * 0.28 * a.fall; if (a.dead && a.buckle) m.position.y -= a.height * 0.16 * a.buckle * (1 - a.fall);
     if (a.hop) m.position.y += a.hop;
-    m.rotation.set(a.roll + a.fall * 1.5, -a.h, a.pitch + (a.rear || 0) * rp, 'YZX');
+    m.rotation.set(a.roll + a.fall * 1.5, -a.h, a.pitch + (a.rear || 0) * rp - (a.dead && a.buckle ? 0.2 * a.buckle * (1 - a.fall) : 0), 'YZX');
+    // a body with a skeleton comes to rest ON the ground it fell on: its spine settles a flank's thickness above the grass, wherever it rolled to
+    if (a.dead && animatedModel && a.model.core && a.model.core.length && a.fall > 0.02 && !(a.dist > 150)) { m.updateMatrixWorld(true); let mc = 1e9; for (const p of a.model.core) { const e = p.b.matrixWorld.elements; mc = Math.min(mc, e[13] - groundH(e[12], e[14])); } if (mc < 1e8) m.position.y -= (mc - a.height * 0.15) * Math.min(1, a.fall * 1.6); }
   }
   // random walkable target around the home point
   function pickTarget(a, maxR) {
@@ -172,9 +174,9 @@ export function makeAnimals(scene, ctx) {
     for (const a of list) {
       const dx = tgt.x - a.x, dz = tgt.z - a.z, d = Math.hypot(dx, dz); a.dist = d;
       if (a.dead) {
-        a.deadT += dt; a.fall = Math.min(1, a.fall + dt * 1.1); a.speed = 0; a.amp *= 0.9; a.hpT = -0.3; a.mesh.castShadow = false;
+        a.deadT += dt; { const t = a.deadT, u = Math.min(1, Math.max(0, (t - 0.3) / 0.7)); a.buckle = Math.min(1, t / 0.4); a.fall = t > 1 ? 1 - 0.05 * Math.exp(-(t - 1) * 5) * Math.abs(Math.cos((t - 1) * 13)) : u * u; } a.speed = 0; a.amp *= 0.9; a.hpT = -0.3; a.mesh.castShadow = false;
         if (a.deadT > 80 && d > 120 && a.mesh.visible) a.mesh.visible = false;
-        if (a.deadT > 240 && d > 160 && !a.guard) { a.dead = false; a.hp = a.max; a.fall = 0; a.state = 'idle'; a.x = a.home.x; a.z = a.home.z; a.mesh.visible = out.visible; a.deadT = 0; a.dormant = false; }
+        if (a.deadT > 240 && d > 160 && !a.guard) { a.dead = false; a.buckle = 0; a.hp = a.max; a.fall = 0; a.state = 'idle'; a.x = a.home.x; a.z = a.home.z; a.mesh.visible = out.visible; a.deadT = 0; a.dormant = false; }
         knock(a, dt); place(a, dt); applyUniforms(a, t, dt); continue;
       }
       // knocked off its feet (shoved by the player): it slides, goes down on its side, lies there a moment, then gets back up

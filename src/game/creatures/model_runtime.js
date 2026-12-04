@@ -89,6 +89,7 @@ export async function parseBuffer(buf) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- clips
+const LIMP = { FrontUpper: -0.26, FrontLower: 0.65, FrontCannon: -0.42, HindUpper: 0.22, HindLower: -0.5, HindCannon: 0.36, Neck: -0.1, Head: -0.15, Jaw: 0.25 };
 export const ROLES = ['idle', 'rest', 'walk', 'run', 'gallop', 'graze', 'alert', 'attack', 'death'];
 const AUTO = {      // tested in this order; a clip is only given to one role
   death: /death|dying|\bdie\b|dead|collaps|knock/i,
@@ -240,7 +241,12 @@ export class ModelBody {
     if (!this.mixer || !this.root.visible) return;
     const walkV = this.cfg.walkSpeed || st.walk || 1.5, runV = this.cfg.runSpeed || st.run || 6, split = (walkV + runV) / 2;
     let role, rate = 1;
-    if (a.dead && !A.death) { if (this.curAct) this.curAct.timeScale = 0; this.mixer.update(0); return; }      // no death clip: freeze in the last pose (the body topples over by itself)
+    if (a.dead && !A.death) {                                   // no death clip: the legs give way, it goes over on its side and lies slack
+      if (this.curAct) this.curAct.timeScale = 0; this.mixer.update(0);
+      if (this.limp === undefined) { this.limp = []; this.root.traverse((n) => { const m = n.isBone && /^(Front|Hind)_(Upper|Lower|Cannon)_[LR]$|^Neck\d$|^Head$|^Jaw$/.exec(n.name); if (m) this.limp.push([n, m[1] ? m[1] + m[2] : n.name.replace(/\d/, '')]); }); }
+      const k = Math.min(1, (a.deadT || 0) / 0.9), e = k * k * (3 - 2 * k), D = (typeof window !== 'undefined' && window.__limp) || LIMP;
+      for (const [b, key] of this.limp) { const v = D[key]; if (v) b.rotateX(v * e * (a.limpK == null ? 1 : a.limpK)); }
+      return; }
     if (a.dead) role = 'death';
     else if (a.state === 'attack' && A.attack) role = 'attack';
     else if (sp > 0.3) {

@@ -666,3 +666,8 @@ body.cine #hud>#cut,body.cine #hud>#cut *{visibility:visible!important}
   animation:gallopFx .35s linear infinite}
 @keyframes gallopFx{from{transform:rotate(0deg) scale(1)}50%{transform:rotate(.6deg) scale(1.03)}to{transform:rotate(0deg) scale(1)}}
 body.cine #gallopFx{display:none}
+
+.strow{margin-top:4px}.strow .stl{font:700 9px system-ui;letter-spacing:.12em;min-width:30px;text-align:right;opacity:.75;text-shadow:0 1px 3px #000}
+#stam{flex:1;height:6px;border-radius:3px;background:#000a;border:1px solid #ffffff26;overflow:hidden}
+#stam i{display:block;height:100%;width:80%;background:linear-gradient(180deg,#f1c96a,#c99432);transition:width .5s,background .3s}
+#stam.full i{background:linear-gradient(180deg,#b9ec7a,#6fbf3a)}#stam.low i{background:linear-gradient(180deg,#ff8a78,#e5483a);animation:hpLow 1s infinite}

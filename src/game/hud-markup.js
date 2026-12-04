@@ -60,7 +60,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
     <div id="wrow"><div id="slots"></div><div id="wpn" class="hidden"><div id="wMode"></div><div id="wName"></div><div id="wAmmo"></div></div></div>
     <div id="vitals">
       <button class="sup none" id="supM" title="Medkit (M)"><svg viewBox="0 0 24 24" fill="currentColor"><path d="M9 3h6v6h6v6h-6v6H9v-6H3V9h6z"/></svg><kbd>M</kbd><b id="nM">0</b></button>
-      <div id="hpWrap"><div id="armor"><span id="armorNum"></span><div class="at"><i id="armorBar"></i></div></div><div class="hrow"><span id="hpNum">100</span><div id="hp"><i id="hpBar"></i></div></div></div>
+      <div id="hpWrap"><div id="armor"><span id="armorNum"></span><div class="at"><i id="armorBar"></i></div></div><div class="hrow"><span id="hpNum">100</span><div id="hp"><i id="hpBar"></i></div></div><div class="hrow strow" title="Stamina: eat to keep it up"><span class="stl">FOOD</span><div id="stam"><i id="stBar"></i></div></div></div>
       <button class="sup none" id="supB" title="Bandage (B)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="8.5" width="20" height="7" rx="3.5" transform="rotate(-35 12 12)"/><path d="M10 10.5l4 3M12.5 9.3l3 4.2" transform="rotate(-35 12 12)"/></svg><kbd>B</kbd><b id="nB">0</b></button>
     </div>
   </div>

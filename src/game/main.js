@@ -259,15 +259,18 @@ async function boot() {
       if (m > 5) {                                            // an elephant does not move: you do
         player.vel.x -= nx * 6; player.vel.z -= nz * 6; audio.thud(1.3); ui.toast('Too heavy. You bounce off it: move!'); return;
       }
-      const heavy = m > 2.2;                                 // a bear staggers back a step and loses its swing; lighter animals go down
-      best.push(nx * (heavy ? 8 : 16) * Math.sqrt(m), nz * (heavy ? 8 : 16) * Math.sqrt(m)); if (best.cfg && best.cfg.stamina) best.stam = best.cfg.stamina;
+      // a cow or a horse is five hundred kilos: it does not go down, it shies and trots off
+      if (best.cfg && best.cfg.kind === 'tame') { best.push(nx * 5 * Math.sqrt(m), nz * 5 * Math.sqrt(m)); best.state = 'flee'; best.st = 3; best.tx = best.x + nx * 22; best.tz = best.z + nz * 22; player.vel.x -= nx * 3.2; player.vel.z -= nz * 3.2; audio.thud(1.1); if (audio.call) audio.call(best.kind === 'cow' ? 'moo' : 'whinny', 3, 0); ui.toast(best.kind === 'cow' ? 'The cow shies away.' : 'The horse shies away.'); combat.pushCd = 1.2; return; }
+      const lunging = best.state === 'attack' || best.state === 'charge' || (best.leap || 0) > 0;
+      const heavy = m > 2.2 || (shop.stamTier() < 2 && m > 1.3 && !lunging);      // a big cat goes over only if you are strong or you catch it mid-spring                                 // a bear staggers back a step and loses its swing; lighter animals go down
+      const pk = [0.6, 1, 1.35][shop.stamTier()]; best.push(nx * (heavy ? 8 : 16) * Math.sqrt(m) * pk, nz * (heavy ? 8 : 16) * Math.sqrt(m) * pk); if (best.cfg && best.cfg.stamina) best.stam = best.cfg.stamina;
       if (best.state === 'attack' || best.state === 'chase' || best.state === 'charge') { best.state = 'chase'; best.windup = 0; best.hitDone = true; best.rear = 0; }
       best.speed = 0; best.leap = 0; best.hop = 0;
       if (heavy) { best.cd = Math.max(best.cd || 0, 1.8); best.wary = 1.4; }
-      else { best.cd = Math.max(best.cd || 0, 3.2); best.downT = 1.9; best.wary = 2.6; best.spin = (Math.random() < 0.5 ? -1 : 1) * 3.4; }    // it rolls as it slides, lies there, gets up slowly and circles before it tries again
+      else { best.cd = Math.max(best.cd || 0, 3.2 * pk); best.downT = 1.9 * pk; best.wary = 2.6; best.spin = (Math.random() < 0.5 ? -1 : 1) * (lunging ? 1.6 : 0.7); }    // it rolls as it slides, lies there, gets up slowly and circles before it tries again
       player.vel.x -= nx * 2.6; player.vel.z -= nz * 2.6;       // and you feel it too: the shove pushes you back half a step
       audio.thud(1.6); if (audio.call && best.cfg) setTimeout(() => audio.call(best.cfg.warn || 'growl', 3, 0), 90);
-      combat.pushCd = 1.6; combat.slowT = Math.max(combat.slowT, 0.5); ui.toast(heavy ? 'It staggers. Shoot!' : 'Knocked down. Shoot!');
+      combat.pushCd = 1.6; combat.slowT = Math.max(combat.slowT, 0.5); ui.toast(pk < 1 ? 'A weak shove: you are starving. Eat (X).' : heavy ? 'It staggers. Shoot!' : pk > 1 ? 'Thrown down hard. Shoot!' : 'Knocked down. Shoot!');
     }, 130);
   }
   const game = { pool, grid, groundH, structures, sites, renderer, scene, camera, sky, terrain, water, world, fields, grass, place, fauna, player, audio, animals, dinos, volcano, dinoWorld, ruins, pos: player.pos, dead: false, dimension: 0, mode: selMode };
@@ -286,7 +289,8 @@ async function boot() {
   const tgtCache = [];
   weapons.targets = () => { if (dimension.dim) return dinos.list; tgtCache.length = 0; for (const a of animals.list) tgtCache.push(a); for (const w of wraiths.list) tgtCache.push(w); return tgtCache; };
   let lastHead = false;
-  weapons.onKill = (e) => { if (homestead.onKill) homestead.onKill(e.kind); if (LOOT[e.kind]) { shop.gain('meat', LOOT[e.kind][0], true); shop.gain('hide', LOOT[e.kind][1], true); setTimeout(() => ui.toast('+' + LOOT[e.kind][0] + ' meat, +' + LOOT[e.kind][1] + ' hide', 2200), 1700); } if (shop) { const c = (KILL_COINS[e.kind] != null ? KILL_COINS[e.kind] : 15) + (lastHead ? 5 : 0); if (c) shop.add(c, lastHead ? 'headshot' : ''); } const nm = e.cfg && e.cfg.name ? e.cfg.name : e.kind[0].toUpperCase() + e.kind.slice(1); const gun = weapons.S.cur && weapons.WEAPONS[weapons.S.cur]; ui.feed('You', nm + (gun ? '  ·  ' + gun.name : '')); ui.toast(nm + ' down', 1600); story.onKill(e); };
+  weapons.onKill = (e) => { if (homestead.onKill) homestead.onKill(e.kind); if (LOOT[e.kind]) { shop.gain('meat', LOOT[e.kind][0], true); shop.gain('hide', LOOT[e.kind][1], true); setTimeout(() => ui.toast('+' + LOOT[e.kind][0] + ' meat, +' + LOOT[e.kind][1] + ' hide', 2200), 1700); } if (shop) { const c = (KILL_COINS[e.kind] != null ? KILL_COINS[e.kind] : 15) + (lastHead ? 5 : 0); const nightX = (game.nightK || 0) > 0.6 && !dimension.dim ? 2 : 1; if (c) shop.add(c * nightX, nightX > 1 ? 'night kill ×2' : lastHead ? 'headshot' : '');
+      { const S2 = weapons.S, gw = S2.cur && weapons.WEAPONS[S2.cur]; if (gw && gw.ammo && weapons.AMMO && weapons.AMMO[gw.ammo]) { const n = Math.max(1, Math.round(gw.mag * 0.3)); S2.ammo[gw.ammo] = Math.min(weapons.AMMO[gw.ammo].cap, S2.ammo[gw.ammo] + n); weapons.markDirty && weapons.markDirty(); setTimeout(() => ui.toast('+' + n + ' ' + weapons.AMMO[gw.ammo].name + ' rounds', 1500), 900); } } } const nm = e.cfg && e.cfg.name ? e.cfg.name : e.kind[0].toUpperCase() + e.kind.slice(1); const gun = weapons.S.cur && weapons.WEAPONS[weapons.S.cur]; ui.feed('You', nm + (gun ? '  ·  ' + gun.name : '')); ui.toast(nm + ' down', 1600); story.onKill(e); };
   weapons.onShot = () => { if (dimension.dim) dinos.gunshot(player.pos.x, player.pos.z); };
   const pickups = makePickups(scene, { weapons, audio, toast: (m, ms) => ui.toast(m, ms), structures, sites, ruins }); game.pickups = pickups;
   __T('pickups');
@@ -296,6 +300,18 @@ async function boot() {
   const homestead = makeHomestead(scene, { world, groundH, player, animals, weapons, shop, ui, audio, structures, game, $ }); game.homestead = homestead;
   __T('homestead');
   game.sleep = () => { sky.setHours(7); };
+  // ---- night: after dark the dead do not keep to their graveyards. They rise wherever you are, more of them each night you have
+  // lived through, and only a roof stops them: the cabin, the lighthouse, or the house you built. Overwatch calls it at dusk.
+  const nightZone = wraiths.addZone({ x: 0, z: 0, r: 80, night: true }, 7); nightZone.off = true;
+  const NH = { wasNight: false, told: 0 };
+  function nightHunt(dt) {
+    const nk = game.nightK || 0, H2 = shop.home, peace = !game.mood, safe = indoorsNow() || (homestead.indoors && homestead.indoors()) || !!heli.seated;
+    if (nk > 0.25 && !NH.wasNight && !dimension.dim) { NH.wasNight = true; H2.nights = (H2.nights || 0) + 1; if (!peace) radio.say('Sun is going down, Captain. After dark the dead walk the whole island. Get under a roof, or keep your back to a wall.', 7000); }
+    if (nk < 0.05 && NH.wasNight) { NH.wasNight = false; NH.shel = false; if (!peace && !dimension.dim) radio.say('Sunrise. You made it through night ' + (H2.nights || 1) + ', Captain.', 5000); }
+    const on = nk > 0.6 && !peace && !dimension.dim && !safe && !game.cine;
+    nightZone.x = player.pos.x; nightZone.z = player.pos.z; nightZone.cap = Math.min(7, 2 + (H2.nights || 1)); nightZone.off = !on;
+    if (nk > 0.6 && safe && !NH.shel && !peace) { NH.shel = true; ui.toast('Under a roof. They cannot reach you in here: wait for morning, or sleep.', 4200); } else if (!safe) NH.shel = false;
+  }
   const LOOT = { wolf: [1, 1], tiger: [2, 1], bear: [3, 1], elephant: [4, 1], cow: [3, 1], horse: [2, 1], raptor: [2, 1], trike: [4, 1], steg: [4, 1], trex: [6, 2] };
   const bag = makeInventory(game, { weapons, pickups, ui, audio, $ }); game.bag = bag; weapons.icon = (k) => bag.icon(k);
   __T('bag');
@@ -775,6 +791,7 @@ async function boot() {
     }
     $('rainfx').style.opacity = indoors ? 0 : clamp((wth - 0.5) * 1.4, 0, 0.6);
     updateAvatar(dt); shop.update(dt);
+    if (state === 'playing' && !game.dead && !game.cine) { shop.burn(dt, !player.seated && !player.mount && player.speed > 5); player.stamRun = [0.82, 1, 1.14][shop.stamTier()]; nightHunt(dt); }
     { const over = weapons.weight() > weapons.capacity() + 1e-6; player.loadMul = over ? 0.62 : 1; if (over && !game.overT && state === 'playing') { game.overT = 1; ui.toast('Your bag is over its limit (' + weapons.weight().toFixed(0) + ' / ' + weapons.capacity() + ' kg): you walk slowly and cannot run. Press Tab to drop something.', 5200); } else if (!over) game.overT = 0; }
     { const gt = game.mode === 'story' && !dimension.dim && story.gate ? story.gate() : null; beam.visible = !!gt && !game.cine; if (gt) { const open = story.st && story.st.put && story.st.put.every((q) => q); beam.position.set(gt.x, gt.y + 258, gt.z); const pu = 0.85 + 0.15 * Math.sin(t * (open ? 3 : 1.3)); beam.children[0].material.opacity = (open ? 0.6 : 0.34) * pu; beam.children[1].material.opacity = (open ? 0.2 : 0.1) * pu; const c = open ? 0xfff2c8 : 0xff8a4a; beam.children[0].material.color.setHex(c); beam.children[1].material.color.setHex(c); } }
     trail.update(dt, player, state === 'playing' && !game.cine && !game.dead && game.mode === 'story' && story.tracked ? story.tracked() : null);

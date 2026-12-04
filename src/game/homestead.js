@@ -216,6 +216,9 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
   shop.onBuild = (n) => { showHouse(); if (audio.thunk) audio.thunk(1); say(['', 'Foundation laid.', 'The walls are up.', 'The roof is on.', 'The house is finished. Sleep in the bed to rest until morning.'][n] || '', 3600); };
   weapons.onHome = sync; sync();
 
+  let chopHold = false;
+  const chop = () => { if (chopCd > 0) return; chopCd = 0.55; swing = 1; if (shop.gain('wood', 2, true)) { if (audio.thunk) audio.thunk(0.9); say('Wood ' + H.wood + (H.house < 4 ? '  ·  ' + Math.max(0, 6 - H.wood) + ' more for the next stage' : ''), 900); } };
+  addEventListener('keyup', (e) => { if (e.code === 'KeyE') chopHold = false; });
   addEventListener('keydown', (e) => {
     if (e.repeat) return;
     if (e.code === 'KeyE' && shop.isOpen) { game.resume && game.resume(); return; }
@@ -231,7 +234,9 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
     const t = cur, need = cur.key || 'E';
     if (key !== need) { if (need === 'Enter' && key === 'E') say(t.kind === 'dismount' ? 'Press Enter to get down' : 'Press Enter to ride', 1600); return; }
     if (key === 'Enter') e.preventDefault();
-    if (t.kind === 'station') { if (t.s.id === 'chop') { if (chopCd <= 0) { chopCd = 0.85; swing = 1; if (shop.gain('wood', 1, true)) { if (audio.thunk) audio.thunk(0.9); say('Wood ' + H.wood, 900); } } } else game.openShop(t.s.id); }
+    if (t.kind === 'station') { if (t.s.id === 'chop') { chopHold = true; chop(); }
+      else if (t.s.id === 'build') { if (H.wood >= 6) { H.wood -= 6; H.house += 1; weapons.markDirty && weapons.markDirty(); if (shop.onBuild) shop.onBuild(H.house); } else say('You need 6 wood for this stage and have ' + H.wood + '. Hold E at the chopping block.', 3200); }
+      else game.openShop(t.s.id); }
     else if (t.kind === 'rope') { H.rope = 1; coil.visible = false; if (audio.pickup) audio.pickup(); say('You took the rope. Rope a cow or a horse with E and lead it back to the shed.', 4200); weapons.markDirty && weapons.markDirty(); }
     else if (t.kind === 'bed') { const h = game.health; if (h) h.hp = h.max; if (game.sleep) game.sleep(); say('You slept until morning. Rested.', 3200); }
     else if (t.kind === 'door') return;                 // the door is pushed with Q (main.js shove)
@@ -252,9 +257,9 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
   if (!H.kills) H.kills = {}; if (!H.mdone) H.mdone = {};
   const nCamps = () => (H.camps || []).filter(Boolean).length, K = (k) => H.kills[k] || 0;
   const MISSIONS = [
-    { id: 'roof', tier: 1, name: 'A roof of your own', what: 'Chop wood at the block and build the house, all four stages', get: () => H.house, need: 4, coins: 80, kit: ['med'] },
+    { id: 'roof', tier: 1, name: 'A roof of your own', what: 'Hold E at the chopping block, then press E at the house plot: four stages, six wood each', get: () => H.house, need: 4, coins: 80, kit: ['med'] },
     { id: 'cow1', tier: 1, name: 'First animal home', what: 'Take the rope from the shed gate and lead a cow in', get: () => H.cows, need: 1, coins: 40 },
-    { id: 'meal', tier: 1, name: 'A hot meal', what: 'Hunt, then cook two rations at the fire', get: () => H.cooked || 0, need: 2, coins: 30, kit: ['bandage', 'bandage'] },
+    { id: 'meal', tier: 1, name: 'A hot meal', what: 'Hunt, then cook two rations at the fire (food keeps your stamina up)', get: () => H.cooked || 0, need: 2, coins: 30, kit: ['bandage', 'bandage'] },
     { id: 'herd', tier: 2, name: 'A herd', what: 'Three cows in the cattle shed', get: () => H.cows, need: 3, coins: 120 },
     { id: 'ride', tier: 2, name: 'Saddle up', what: 'Ride a horse for a kilometre and a half', get: () => Math.floor(H.rideM || 0), need: 1500, unit: ' m', coins: 100 },
     { id: 'vest', tier: 2, name: 'Hide and thread', what: 'Stitch a hide vest at the armourer’s bench', get: () => H.vests || 0, need: 1, coins: 60 },
@@ -292,7 +297,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
     near() { let b = null, bd = 1e9; for (const s of stations) { if (s.id === 'chop') continue; const d = Math.hypot(s.x - player.pos.x, s.z - player.pos.z); if (d < s.r + 0.8 && d < bd) { bd = d; b = s.id; } } return b; },
     update(dt, t) {
       missions(dt);
-      chopCd -= dt; const px = player.pos.x, pz = player.pos.z, far = Math.hypot(px - hs.x, pz - hs.z) > 260;
+      chopCd -= dt; if (chopHold) { if (cur && cur.kind === 'station' && cur.s.id === 'chop' && player.active) chop(); else chopHold = false; } const px = player.pos.x, pz = player.pos.z, far = Math.hypot(px - hs.x, pz - hs.z) > 260;
       if (fire) { fire.scale.set(1 + 0.12 * Math.sin(t * 17), 1 + 0.22 * Math.sin(t * 11.3 + 1), 1 + 0.12 * Math.sin(t * 13)); fire.rotation.y = t * 3; }
       { const lit = H.house >= 4, nt = player.night ? 1 : 0.35, inside = lit && inHouse(px, pz);
         if (houseLight) houseLight.intensity = lit ? (inside ? 16 : 9 * nt) * (0.94 + 0.06 * Math.sin(t * 9)) : 0; if (stoveLight) stoveLight.intensity = lit ? (7 + 2.5 * Math.sin(t * 12) * Math.sin(t * 5.3)) * (inside ? 1 : nt) : 0;
@@ -351,7 +356,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
         else if (m) { cur = { kind: 'dismount', key: 'Enter', quiet: Math.hypot(player.vel.x, player.vel.z) > 1.5 || (performance.now() - (R.mT || 0) > 7000 && !inPen(px, pz)) }; label = inPen(px, pz) ? 'Stable the horse' : 'Get down'; }
         else if (!far) {
           let bd = 1e9;
-          for (const s of stations) { if (s.off && s.off()) continue; const d = Math.hypot(s.x - px, s.z - pz); if (d < s.r && d < bd) { bd = d; cur = { kind: 'station', s }; label = s.id === 'chop' ? 'Chop wood  (' + H.wood + ')' : s.verb; } }
+          for (const s of stations) { if (s.off && s.off()) continue; const d = Math.hypot(s.x - px, s.z - pz); if (d < s.r && d < bd) { bd = d; cur = { kind: 'station', s }; label = s.id === 'chop' ? 'Hold to chop wood  (' + H.wood + ')' : s.id === 'build' ? ['Lay the foundation', 'Raise the walls', 'Put the roof on', 'Furnish the house'][H.house] + '  (wood ' + Math.min(H.wood, 6) + '/6)' : s.verb; } }
           if (!H.rope) { const d = Math.hypot(post.x - px, post.z - pz); if (d < 2.2 && d < bd) { bd = d; cur = { kind: 'rope' }; label = 'Take the rope'; } }
           if (H.house >= 4) { const d = Math.hypot(bed.x - px, bed.z - pz); if (d < 2.3 && d < bd) { bd = d; cur = { kind: 'bed' }; label = 'Sleep until morning'; } }
         }

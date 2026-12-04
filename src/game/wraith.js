@@ -80,7 +80,7 @@ export function makeWraiths(game) {
         if (w.dead) {
           if (w.model) { const M = w.model; if (w.corpse > 0) { w.corpse -= dt; M.mixer.update(dt); M.holder.position.y = w.y - Math.max(0, 1.5 - w.corpse) * 0.5; if (w.corpse <= 0) M.holder.visible = false; continue; } M.holder.visible = false; w.vis = 0; }
           else { w.vis = Math.max(0, w.vis - dt * 2); if (w.vis <= 0.01) w.fig.set(0); else w.fig.set(w.vis * 0.85); }
-          if (inside && (w.respawn -= dt) <= 0 && up < 4 && placeNear(w, z)) { up++; w.dead = false; w.hp = w.max; w.vis = 0; w.cd = 1.5; }
+          if (inside && (w.respawn -= dt) <= 0 && up < (z.cap || 4) && placeNear(w, z)) { up++; w.dead = false; w.hp = w.max; w.vis = 0; w.cd = 1.5; }
           continue;
         }
         act++;

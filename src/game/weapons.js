@@ -13,12 +13,12 @@ import { viewmodels } from './weapon_models.js';
 export { viewmodels };
 
 export const AMMO = {
-  p9: { name: '9mm', cap: 240, pick: 36, w: 0.03, pk: 'ammoP' },
-  r556: { name: '5.56', cap: 300, pick: 90, w: 0.04, pk: 'ammoR' },
-  g12: { name: '12 gauge', cap: 60, pick: 12, w: 0.12, pk: 'ammoS' },
-  m357: { name: '.357', cap: 42, pick: 12, w: 0.07, pk: 'ammoM' },
-  r762: { name: '7.62', cap: 40, pick: 10, w: 0.14, pk: 'ammoX' },
-  gren: { name: '40mm', cap: 16, pick: 6, w: 0.9, pk: 'ammoG' },
+  p9: { name: '9mm', cap: 480, pick: 36, w: 0.03, pk: 'ammoP' },
+  r556: { name: '5.56', cap: 600, pick: 90, w: 0.04, pk: 'ammoR' },
+  g12: { name: '12 gauge', cap: 120, pick: 12, w: 0.12, pk: 'ammoS' },
+  m357: { name: '.357', cap: 96, pick: 12, w: 0.07, pk: 'ammoM' },
+  r762: { name: '7.62', cap: 90, pick: 10, w: 0.14, pk: 'ammoX' },
+  gren: { name: '40mm', cap: 24, pick: 6, w: 0.9, pk: 'ammoG' },
 };
 export const AMMO_BY_PICKUP = Object.fromEntries(Object.entries(AMMO).map(([k, v]) => [v.pk, k]));
 export const WEAPONS = {
@@ -33,7 +33,7 @@ export const WEAPONS = {
 export const ORDER = ['pistol', 'rifle', 'smg', 'shotgun', 'sniper', 'revolver', 'launcher'];
 export const ITEM_WT = { med: 3, bandage: 1, armor: 6, relic: 1 };
 /** what the homestead's goods weigh in the bag, per piece (kg) */
-export const GOODS_WT = { wood: 1.5, meat: 1, hide: 1.5, food: 0.5 };
+export const GOODS_WT = { wood: 0, meat: 1, hide: 1.5, food: 0.5 };
 const lerp = (a, b, t) => a + (b - a) * t;
 const ease = (t) => t * t * (3 - 2 * t);
 const seg = (x, a, b) => clamp((x - a) / (b - a), 0, 1);          // 0..1 ramp between a and b
@@ -261,10 +261,12 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
     canTake(kind) {
       return !api.whyNot(kind);
     },
+    /** is this pickup ammunition for a gun you are carrying? (it is drawn in from further off) */
+    usesAmmo(kind) { const t = AMMO_BY_PICKUP[kind]; return !!t && Object.keys(WEAPONS).some((w) => WEAPONS[w].ammo === t && S.have[w]); },
     /** why an item cannot go in the bag: 'pouch' (that ammunition is at its limit), 'weight' (the bag is too heavy) or '' */
     whyNot(kind) {
       let w = ITEM_WT[kind] || GOODS_WT[kind] || 0; if (WEAPONS[kind]) w = S.have[kind] ? 0 : WEAPONS[kind].wt;
-      if (AMMO_BY_PICKUP[kind]) { const t = AMMO_BY_PICKUP[kind]; if (S.ammo[t] >= AMMO[t].cap) return 'pouch'; w = Math.min(AMMO[t].pick, AMMO[t].cap - S.ammo[t]) * AMMO[t].w; }
+      if (AMMO_BY_PICKUP[kind]) { const t = AMMO_BY_PICKUP[kind]; if (S.ammo[t] >= AMMO[t].cap) return 'pouch'; return ''; }      // ammunition always goes in: for a gun you hold or one you have yet to find
       return weight() + w <= S.cap + 1e-6 ? '' : 'weight';
     },
     /** where a gun goes when it is picked up: a free body slot of its kind, otherwise the backpack */
@@ -396,7 +398,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
       if (reloadT > 0) { if (w.shell && S.mag[kind] > 0) { reloadT = 0; ejected = true; } else return; }
       if (S.mag[kind] <= 0) { if (S.ammo[w.ammo] > 0) api.reload(); else { audio.dryFire(); fireT = 0.3; toast('Out of ammo'); } return; }
       { const pp = models[kind].userData.parts; if (pp.cyl) pp.cyl.userData.tgt = (pp.cyl.userData.tgt || 0) + Math.PI / 3; if (pp.drum) pp.drum.userData.tgt = (pp.drum.userData.tgt || 0) + Math.PI / 3; }
-      S.mag[kind]--; fireT = w.rate; cycT = cycMax = w.rate; ejected = false; kick = 1; flashT = w.shell || kind === 'launcher' ? 0.08 : 0.05; dirty = true; audio.gun(kind); if (api.onShot) api.onShot(kind, w);
+      S.mag[kind]--; fireT = w.rate; cycT = cycMax = w.rate; ejected = false; kick = 1; flashT = w.shell || kind === 'launcher' ? 0.08 : 0.05; dirty = true; audio.gun(kind); if (api.onShot) api.onShot(kind, w); if (S.mag[kind] <= 0 && S.ammo[w.ammo] > 0) setTimeout(() => { if (S.cur === kind && S.mag[kind] <= 0) api.reload(); }, 320);
       camera.updateMatrixWorld(); const o = new THREE.Vector3().setFromMatrixPosition(camera.matrixWorld), fwd = new THREE.Vector3(0, 0, -1).transformDirection(camera.matrixWorld);
       const sp0 = w.spread * (1 + clamp(api.moveSpeed / 6, 0, 1) * 1.6) * (1 - (1 - (w.ads == null ? 0.5 : w.ads)) * aimK * (kind === 'sniper' ? 0 : 1));
       const sniperAim = kind === 'sniper' ? lerp(1, 0.04, aimK) : 1, sp = sp0 * sniperAim;

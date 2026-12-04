@@ -167,7 +167,8 @@ export function makePickups(scene, ctx) {
         if (!vis) continue;
         it.mesh.rotation.y = t * 1.4 + it.ph; it.mesh.position.y = 0.6 + Math.sin(t * 2 + it.ph) * 0.08; it.beam.visible = d2 > 3.5 * 3.5 && d2 < 110 * 110;
         if (it.lock) { if (d2 > 3.4 * 3.4) it.lock = false; continue; }
-        if (d2 < 1.7 * 1.7 && Math.abs(pl.y - it.y) < 3.2 && pl.alive) {
+        const rr = weapons.usesAmmo && weapons.usesAmmo(it.kind) ? 5.2 : 1.7;
+        if (d2 < rr * rr && Math.abs(pl.y - it.y) < 3.2 && pl.alive) {
           if (!weapons.canTake(it.kind)) { if (t - fullT > 4) { fullT = t; toast(weapons.whyNot(it.kind) === 'pouch' ? 'Your pouch for that ammunition is full' : 'Your bag is too heavy (' + weapons.weight().toFixed(0) + ' / ' + weapons.capacity() + ' kg). Press Tab to drop something, or sew a bigger pack from hides at the homestead.'); } continue; }
           take(it);
         }

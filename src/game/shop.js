@@ -10,6 +10,8 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
   // what the homestead holds: raw materials, cooked food, how far the house has got, the rope, and what stands in the cattle shed
   if (!S.home) S.home = { wood: 0, meat: 0, hide: 0, food: 0, house: 0, rope: 0, cows: 0, horses: 0 };
   const H = S.home;
+  if (H.stam == null) { H.stam = 80; if (!H.food) H.food = 2; } if (H.cMed == null) { H.cMed = 0; H.cBand = 0; } if (H.nights == null) H.nights = 0;
+  const feed = (n) => { H.stam = Math.min(100, H.stam + n); };
   const el = $('coinsPanel'), list = $('shopList'), pill = $('pillC'), num = $('cN'), pop = $('coinPop');
   const heal = (n) => { const h = game.health; if (h) h.hp = Math.min(h.max, h.hp + n); };
   const HOUSE = ['Lay the foundation', 'Raise the walls', 'Put the roof on', 'Furnish it: a bed and a stove'];
@@ -17,20 +19,25 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
   const STATIONS = {
     locker: { title: 'Supply locker', sub: 'Ammunition and firearms. Coins come from what you put down and from the animals you bring in.' },
     armour: { title: 'Armourer’s bench', sub: 'Hides become armour here. Wild animals leave a hide when they fall.' },
-    medic: { title: 'Medicine table', sub: 'Dressings and medkits, made up while you wait.' },
-    cook: { title: 'Cooking fire', sub: 'Cook the meat you bring back. A ration puts 30 health back: press X to eat one.' },
+    medic: { title: 'Medicine table', sub: 'Dressings and medkits, made up while you wait. The chest under the table keeps what you do not want to carry: put medicine in, take it out when you need it.' },
+    cook: { title: 'Cooking fire', sub: 'Cook the meat you bring back. Food is strength, not medicine: a ration fills your stamina (press X to eat one). Well fed you run faster and shove harder; hungry, you are slow and weak.' },
     build: { title: 'House plot', sub: 'Chop wood at the block, then build here, a stage at a time: six logs a stage, no coin needed. A finished house gives you a bed.' },
   };
   const ITEMS = [
     { at: 'medic', id: 'med', name: 'Medkit', note: 'Heals 70 HP', price: 40, can: () => true, give: () => weapons.give('med', true) },
     { at: 'medic', id: 'bandage', name: 'Bandages ×2', note: 'Stops bleeding, +25 HP each', price: 15, can: () => true, give: () => { weapons.give('bandage', true); weapons.give('bandage', true); } },
     { at: 'medic', id: 'patch', name: 'Patch me up now', note: 'Back to full health on the spot', price: 25, can: () => game.health && game.health.hp < game.health.max - 1, why: 'Already at full health', give: () => heal(999) },
+    { at: 'medic', id: 'putMed', name: 'Store a medkit', get note() { return 'In the chest: ' + H.cMed + ' · carrying ' + S.med; }, price: 0, can: () => S.med > 0, why: 'You carry no medkits', give: () => { S.med -= 1; H.cMed += 1; } },
+    { at: 'medic', id: 'getMed', name: 'Take a medkit', get note() { return 'In the chest: ' + H.cMed + ' · carrying ' + S.med; }, price: 0, can: () => H.cMed > 0 && weapons.canTake('med'), get why() { return H.cMed > 0 ? 'Your bag is too heavy' : 'The chest holds no medkits'; }, give: () => { H.cMed -= 1; weapons.give('med', true); } },
+    { at: 'medic', id: 'putBand', name: 'Store a bandage', get note() { return 'In the chest: ' + H.cBand + ' · carrying ' + S.bandage; }, price: 0, can: () => S.bandage > 0, why: 'You carry no bandages', give: () => { S.bandage -= 1; H.cBand += 1; } },
+    { at: 'medic', id: 'getBand', name: 'Take a bandage', get note() { return 'In the chest: ' + H.cBand + ' · carrying ' + S.bandage; }, price: 0, can: () => H.cBand > 0 && weapons.canTake('bandage'), get why() { return H.cBand > 0 ? 'Your bag is too heavy' : 'The chest holds no bandages'; }, give: () => { H.cBand -= 1; weapons.give('bandage', true); } },
     { at: 'armour', id: 'armor', name: 'Stitch a hide vest', note: 'A fresh vest', price: 15, need: { hide: 2 }, can: () => true, give: () => { weapons.give('armor', true); H.vests = (H.vests || 0) + 1; } },
     { at: 'armour', id: 'armorBuy', name: 'Steel-plate vest', note: 'No hides needed', price: 70, can: () => true, give: () => weapons.give('armor', true) },
     { at: 'armour', id: 'pack', name: 'Bigger pack', note: 'Carry 25 more', price: 30, need: { hide: 3 }, can: () => (S.cap || 110) < 210, why: 'Pack is as big as it gets', give: () => { S.cap = (S.cap || 90) + 25; } },
     { at: 'cook', id: 'roast', name: 'Roast meat', note: 'One ration', price: 0, need: { meat: 1 }, can: () => H.food < 12, why: 'Larder is full', give: () => { H.food += 1; H.cooked = (H.cooked || 0) + 1; } },
     { at: 'cook', id: 'stew', name: 'Big stew', note: 'Three rations', price: 10, need: { meat: 2 }, can: () => H.food < 10, why: 'Larder is full', give: () => { H.food += 3; H.cooked = (H.cooked || 0) + 3; } },
-    { at: 'cook', id: 'eat', name: 'Eat by the fire', note: '+30 health now', price: 0, need: { food: 1 }, can: () => game.health && game.health.hp < game.health.max - 1, why: 'Not hungry', give: () => heal(30) },
+    { at: 'cook', id: 'eat', name: 'Eat by the fire', note: '+35 stamina now', price: 0, need: { food: 1 }, can: () => H.stam < 97, why: 'Not hungry', give: () => feed(35) },
+    { at: 'cook', id: 'tins', name: 'Tinned rations ×2', note: 'Dropped by Overwatch', price: 15, can: () => H.food < 11, why: 'Larder is full', give: () => { H.food += 2; } },
     { at: 'build', id: 'house', get name() { return H.house >= 4 ? 'The house stands' : HOUSE[H.house]; }, get note() { return H.house >= 4 ? 'The house is finished' : 'Stage ' + (H.house + 1) + ' of 4'; }, price: 0, need: { wood: 6 }, can: () => H.house < 4, why: 'Finished. The bed inside is yours', give: () => { H.house += 1; if (out.onBuild) out.onBuild(H.house); } },
     ...Object.keys(AMMO).map((k) => ({ at: 'locker', id: 'ammo_' + k, name: AMMO[k].name + ' rounds ×' + AMMO[k].pick, note: 'For ' + Object.keys(WEAPONS).filter((w) => WEAPONS[w].ammo === k).map((w) => WEAPONS[w].name).join(', '),
       price: { p9: 10, r556: 20, g12: 15, m357: 18, r762: 25, gren: 45 }[k] || 20, ammo: k,
@@ -60,7 +67,16 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
     }).join('');
     const hc = $('shopCoins'); if (hc) hc.textContent = S.coins;
   };
+  let stT = 0, stTier = 1;
   const out = {
+    /** stamina comes from food: 2 = well fed (70 and up), 1 = fine, 0 = hungry (under 30) */
+    stamTier: () => (H.stam >= 70 ? 2 : H.stam < 30 ? 0 : 1), get stam() { return H.stam; },
+    /** it burns down with time, twice as fast at a run; called once a frame while the game is live */
+    burn(dt, running) {
+      H.stam = Math.max(0, H.stam - dt * (running ? 0.24 : 0.105)); stT -= dt;
+      const tr = out.stamTier(); if (tr !== stTier) { if (tr < stTier) ui.toast(tr === 0 ? 'You are starving: slow on your feet, weak in the arms. Eat a ration (X).' : 'The meal is wearing off. You are back to normal pace.', 3600); else if (tr === 2) ui.toast('Well fed: you run faster and shove harder.', 2600); stTier = tr; }
+      if (stT <= 0) { stT = 0.5; const b = $('stBar'), w = $('stam'); if (b) { b.style.width = H.stam.toFixed(0) + '%'; w.classList.toggle('low', tr === 0); w.classList.toggle('full', tr === 2); } }
+    },
     get coins() { return S.coins; }, home: H, station: () => station,
     add(n, why) {
       if (!n) return; const first = !S.coinTip; S.coins += n; paint();
@@ -77,7 +93,7 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
       else if (!quiet) ui.toast('+' + n + ' ' + RES[k], 1500);
       return m;
     },
-    eat() { if (H.food <= 0) { ui.toast('No rations. Cook meat at the fire in the homestead.', 2400); return false; } const h = game.health; if (h && h.hp >= h.max - 1) { ui.toast('You are not hungry', 1600); return false; } H.food -= 1; heal(30); if (audio.pickup) audio.pickup(); ui.toast('Ate a ration  +30', 1600); weapons.markDirty && weapons.markDirty(); return true; },
+    eat() { if (H.food <= 0) { ui.toast('No rations. Cook meat at the fire in the homestead.', 2400); return false; } if (H.stam >= 97) { ui.toast('You are not hungry', 1600); return false; } H.food -= 1; feed(35); if (audio.pickup) audio.pickup(); ui.toast('Ate a ration  +35 stamina', 1600); weapons.markDirty && weapons.markDirty(); return true; },
     open(at) { if (!el) return; station = STATIONS[at] ? at : 'locker'; render(); el.classList.add('on'); out.isOpen = true; },
     close() { if (!el) return; el.classList.remove('on'); out.isOpen = false; },
     toggle() { out.isOpen ? out.close() : out.open(station); },
