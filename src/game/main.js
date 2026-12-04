@@ -407,6 +407,7 @@ async function boot() {
   }
   function respawn() {
     game.dead = false; health.hp = health.max; health.inv = 2; health.hinted = false; $('dead').classList.remove('show');
+    shop.revive();       // you come round rested: stamina back to a working level and at least one ration in the bag, so death never leaves you starving with no way to eat
     const rs = story.respawnSpot();
     if (rs) { game.tele(rs.x, rs.z, rs.dim, 0); wraiths.reset(); animals.calm(); ui.say('You come to, a little way from where you fell.', 3200); weapons.onDeath(); return; }
     if (dimension.dim) { dimension.setDim(0, true); game.forceTerrain = 1; for (const f of fields) f.update(cab.x, cab.z, true); }

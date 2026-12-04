@@ -79,10 +79,12 @@ export function makeAnimals(scene, ctx) {
     const m = a.mesh; m.position.set(a.x, a.y - 0.02 + (animatedModel ? 0 : Math.sin(a.ph * TAU * 2) * 0.012 * a.amp), a.z);
     if (a.ridden && a.lift > 0) m.position.y += a.lift;                 // off the ground with its rider when it jumps
     const ownAtk = animatedModel && a.model.actions.attack;       // a model with its own attack animation does not also get tipped up by code
-    const rp = ownAtk ? 0 : a.kind === 'bear' ? 0.75 : a.kind === 'tiger' || a.kind === 'wolf' ? 0.25 : 0.15; if (!ownAtk) m.position.y += (a.kind === 'bear' ? 0.55 : 0.2) * a.rear; else if (a.kind === 'bear' && a.rear > 0) m.position.y += 0.36 * a.rear;
+    const rp = ownAtk ? 0 : a.kind === 'bear' ? 0.75 : a.kind === 'tiger' || a.kind === 'wolf' ? 0.25 : 0.15; if (!ownAtk) m.position.y += (a.kind === 'bear' ? 0.55 : 0.2) * a.rear;
     if (a.fall > 0) m.position.y += a.height * 0.28 * a.fall; if (a.dead && a.buckle) m.position.y -= a.height * 0.16 * a.buckle * (1 - a.fall);
     if (a.hop) m.position.y += a.hop; if (a.dead && a.sink) m.position.y -= a.sink * a.height * 1.1;
-    m.rotation.set(a.roll + a.fall * 1.5, -a.h, a.pitch + (ownAtk && a.kind === 'bear' ? ((a.rear || 0) < 0 ? a.rear * 1.1 : a.rear * 0.5) : (a.rear || 0) * rp) - (a.dead && a.buckle ? 0.2 * a.buckle * (1 - a.fall) : 0), 'YZX');
+    m.rotation.set(a.roll + a.fall * 1.5, -a.h, a.pitch + (ownAtk && a.kind === 'bear' ? ((a.rear || 0) < 0 ? a.rear * 1.1 : a.rear * BEARP.pitch) : (a.rear || 0) * rp) - (a.dead && a.buckle ? 0.2 * a.buckle * (1 - a.fall) : 0), 'YZX');
+    // a rearing bear stands ON its hind paws: wherever the tilt put them, the body is set down so they touch the ground
+    if (a.kind === 'bear' && a.rear > 0.02 && !a.dead && animatedModel && a.model.bb) { m.updateMatrixWorld(true); let lo = 1e9; for (const n of ['Hind_Paw_L', 'Hind_Paw_R']) { const b = a.model.bb[n]; if (b) { const e = b.matrixWorld.elements; lo = Math.min(lo, e[13] - groundH(e[12], e[14])); } } if (lo < 1e8) m.position.y -= (lo - 0.12 * (a.scale || 1)) * Math.min(1, a.rear * 3); }
     // a body with a skeleton comes to rest ON the ground it fell on: its spine settles a flank's thickness above the grass, wherever it rolled to
     if (a.dead && animatedModel && a.model.core && a.model.core.length && a.fall > 0.02 && !(a.dist > 150)) { m.updateMatrixWorld(true); let mc = 1e9; for (const p of a.model.core) { const e = p.b.matrixWorld.elements; mc = Math.min(mc, e[13] - groundH(e[12], e[14])); } if (mc < 1e8) m.position.y -= (mc - a.height * 0.15) * Math.min(1, a.fall * 1.6); }
   }
@@ -134,6 +136,7 @@ export function makeAnimals(scene, ctx) {
     if (!best) return false;
     a.prey = best; a.state = 'hunt'; a.huntT = 26; a.warned = false; a.stuck = 0; return true;
   }
+  const BEARP = { pitch: 1.05 };
   function steer(a, dt, desiredH, speed, turnMul = 1) {
     let dh = desiredH - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh));
     const mt = a.cfg.turn * turnMul * dt; a.h += clamp(dh, -mt, mt);

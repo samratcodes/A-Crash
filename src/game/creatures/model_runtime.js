@@ -272,7 +272,9 @@ export class ModelBody {
     }
     // far creatures animate at a lower rate
     this.acc += dt; const step = a.dist < 70 ? 1 : a.dist < 160 ? 2 : 4;
-    if (++this.tick % step === 0) { this.mixer.update(this.acc); this.acc = 0; }
+    if (a.kind === 'bear' && !this.bb) { this.bb = {}; this.root.traverse((n) => { if (n.isBone) this.bb[n.name] = n; }); }
+    const stand = a.kind === 'bear' && (a.rear || 0) > 0.02 && !a.dead;
+    if (stand || ++this.tick % step === 0) { this.mixer.update(this.acc); this.acc = 0; if (stand) this.bearStand(a); }
     if (this.core.length && a.dist < 90 && dt > 0) this.recentre(a, dt);
     if (this.tick % 24 === 3 && this.parts.length && a.dist < 90) this.measure(a);
   }
@@ -282,6 +284,17 @@ export class ModelBody {
     for (const p of this.core) { const e = p.b.matrixWorld.elements, dx = e[12] - o[12], dz = e[14] - o[14]; al += dx * c + dz * s; sd += -dx * s + dz * c; }
     al /= this.core.length; sd /= this.core.length; if (!(Math.abs(al) < 6 && Math.abs(sd) < 6)) return;
     const g = Math.min(1, dt * 5); this.root.position.x -= al / k * g; this.root.position.z -= sd / k * g;
+  }
+  /** a bear up on its hind legs: the body is tipped up by animals.js; here the hind legs stay planted under it, the forelegs come up with the paws
+   *  spread to strike, and the head looks down at what it is about to hit */
+  bearStand(a) {
+    if (!this.bb) { this.bb = {}; this.root.traverse((n) => { if (n.isBone) this.bb[n.name] = n; }); }
+    const B = this.bb, P = { hind: 0.1, front: -0.9, fore: 0.35, neck: 0.4 }, k = Math.min(1, a.rear), e = k * k * (3 - 2 * k), t = (typeof performance !== 'undefined' ? performance.now() : 0) / 1000;
+    for (const sd of ['L', 'R']) { const sg = sd === 'L' ? 1 : -1;
+      if (B['Hind_Upper_' + sd]) B['Hind_Upper_' + sd].rotateX((P.hind == null ? 0.95 : P.hind) * e);
+      if (B['Front_Upper_' + sd]) { B['Front_Upper_' + sd].rotateX((P.front == null ? -0.9 : P.front) * e + sg * 0.12 * Math.sin(t * 7) * e); B['Front_Upper_' + sd].rotateZ(sg * 0.25 * e); }
+      if (B['Front_Lower_' + sd]) B['Front_Lower_' + sd].rotateX((P.fore == null ? 0.5 : P.fore) * e); }
+    if (B.Neck1) B.Neck1.rotateX((P.neck == null ? 0.35 : P.neck) * e); if (B.Head) B.Head.rotateX((P.neck == null ? 0.35 : P.neck) * 0.8 * e); if (B.Jaw) B.Jaw.rotateX(0.3 * e);
   }
   /** the real size of the posed animal, from its skeleton (the file's rest pose is often turned or folded differently) */
   measure(a) {

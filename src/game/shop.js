@@ -80,6 +80,7 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
         if (fh) { const key = H.food + '|' + H.meat + '|' + tr; if (fh.dataset.k !== key) { fh.dataset.k = key; fh.classList.toggle('warn', tr === 0);
           fh.innerHTML = H.food > 0 ? '<kbd>X</kbd> eat a ration <b>' + H.food + '</b> &nbsp;·&nbsp; <kbd>Tab</kbd> open bag' : H.meat > 0 ? '<kbd>X</kbd> eat raw meat <b>' + H.meat + '</b> &nbsp;·&nbsp; <kbd>Tab</kbd> open bag' : 'No food: hunt for meat, cook it at the homestead fire &nbsp;·&nbsp; <kbd>Tab</kbd> bag'; } } }
     },
+    revive() { H.stam = Math.max(H.stam, 65); if (H.food < 1) H.food = 1; stT = 0; stTier = out.stamTier(); weapons.markDirty && weapons.markDirty(); const fh = $('foodHint'); if (fh) fh.dataset.k = ''; },
     get coins() { return S.coins; }, home: H, station: () => station,
     add(n, why) {
       if (!n) return; const first = !S.coinTip; S.coins += n; paint();
