@@ -233,7 +233,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
   let hbar = null; try { hbar = document.createElement('div'); hbar.id = 'horsebar'; hbar.innerHTML = '<span>HORSE</span><i><u></u></i>'; hbar.style.display = 'none'; document.body.appendChild(hbar); } catch (e) { /* no DOM */ }
   const mount = (a) => {
     if (lead === a) lead = null; a.led = false; a.ridden = true; a.wasPenned = a.penned; a.penned = false; player.mount = a; player.pos.x = a.x; player.pos.z = a.z; player.vel.set(0, 0, 0);
-    R.h = a.h; R.v = 0; R.last = a; R.mT = performance.now(); a.whistle = false; R.third = !!player.third; player.third = true; player.yaw = Math.atan2(-Math.cos(R.h), -Math.sin(R.h)); player.pitch = -0.12; R.yawSet = player.yaw; R.hold = 0; player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: 0 };
+    R.h = a.h; R.v = 0; R.jumping = false; R.gather = 0; R.air = false; R.rearT = 0; R.jcd = 0; R.jbuf = 0; R.off = false; R.spHeld = true; R.last = a; R.mT = performance.now(); a.whistle = false; R.third = !!player.third; player.third = true; player.yaw = Math.atan2(-Math.cos(R.h), -Math.sin(R.h)); player.pitch = -0.12; R.yawSet = player.yaw; R.hold = 0; player.ride = { dx: Math.cos(R.h), dz: Math.sin(R.h), speed: 0 };
     if (audio.call) audio.call('whinny', 3, 0); say('Riding: W S pace, A D or the mouse to steer, Shift gallop, Space jump (higher the faster you go), C rear up, V view, Enter get down. Z whistles it back to you.', 6400);
     if (jumpField) setTimeout(() => { if (!player.mount) return; const dx = jumpField.x - player.pos.x, dz = jumpField.z - player.pos.z, d = Math.hypot(dx, dz), dir = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'][Math.round(((Math.atan2(dx, -dz) + 6.2832) % 6.2832) / 0.7854) % 8]; say('There is a jumping field ' + Math.round(d / 10) * 10 + ' m to the ' + dir + ': six fences, coins for every clean jump.', 5200); }, 7000);
   };
@@ -280,7 +280,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
     else if (t.kind === 'rope') { H.rope = 1; coil.visible = false; if (audio.pickup) audio.pickup(); say('You took the rope. Rope a cow or a horse with E and lead it back to the shed.', 4200); weapons.markDirty && weapons.markDirty(); }
     else if (t.kind === 'bed') { const h = game.health; if (h) h.hp = h.max; if (game.sleep) game.sleep(); say('You slept until morning. Rested.', 3200); }
     else if (t.kind === 'door') return;                 // the door is pushed with Q (main.js shove)
-    else if (t.kind === 'dismount') dismount();
+    else if (t.kind === 'dismount') { if (Math.abs(R.v) > 3 || R.jumping || !player.grounded) { if (!R.off) say('Whoa. Pulling up.', 1300); R.off = true; } else dismount(); }
     else if (t.kind === 'camp') { const c = t.c; H.camps[c.i] = 1; c.lid.rotation.z = -1.1; shop.add(40 + c.i * 10, 'strongbox'); shop.gain('wood', 4, true); shop.gain('food', 2, true); if (audio.pickup) audio.pickup(); say('An old strongbox: coins, firewood and two tins of food.', 3600); weapons.markDirty && weapons.markDirty(); }
     else if (t.kind === 'animal') {
       const a = t.a;
@@ -347,13 +347,14 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
       // riding: the horse goes where you go
       const m = player.mount;
       if (m) {
-        if (m.dead || player.mode === 'swim' || game.dead) dismount();
+        if (m.dead || player.mode === 'swim' || game.dead || (R.off && Math.abs(R.v) < 1.2 && player.grounded && !R.jumping)) { R.off = false; dismount(); }
         else {
-          const K = player.keys, on = (c) => K && K.has(c), thr = (on('KeyW') || on('ArrowUp') ? 1 : 0) - (on('KeyS') || on('ArrowDown') ? 1 : 0), st = (on('KeyD') ? 1 : 0) - (on('KeyA') ? 1 : 0), wantGallop = on('ShiftLeft') || on('ShiftRight');
+          const K = player.keys, on = (c) => K && K.has(c), thr0 = (on('KeyW') || on('ArrowUp') ? 1 : 0) - (on('KeyS') || on('ArrowDown') ? 1 : 0), thr = R.off && thr0 <= 0 ? (R.v > 0.5 ? -1 : 0) : thr0, st = (on('KeyD') ? 1 : 0) - (on('KeyA') ? 1 : 0), wantGallop = on('ShiftLeft') || on('ShiftRight');
           // wind: a gallop spends it, anything slower gives it back; a blown horse will not gallop again until it has some breath
           if (wantGallop && !R.blown && R.v > 8) R.st = Math.max(0, R.st - dt / 26); else R.st = Math.min(1, R.st + dt / (Math.abs(R.v) < 3 ? 9 : 16));
           if (R.st <= 0 && !R.blown) { R.blown = true; say('Your horse is blown. Let it walk a while.', 2600); if (audio.call) audio.call('whinny', 6, 0); } else if (R.blown && R.st > 0.35) R.blown = false;
-          const gr0 = groundH(px, pz), grade = Math.abs(gr0 - groundH(px + Math.cos(R.h) * 3, pz + Math.sin(R.h) * 3)) / 3, steep = Math.max(0, Math.min(1, (grade - 0.42) / 0.5));
+          if (R.off && thr0 > 0) R.off = false;
+          const gr0 = groundH(px, pz), grade = Math.abs(gr0 - groundH(px + Math.cos(R.h) * 3, pz + Math.sin(R.h) * 3)) / 3, steep = player.grounded ? (R.steepL = Math.max(0, Math.min(1, (grade - 0.42) / 0.5))) : (R.steepL || 0);
           const galOn = wantGallop && !R.blown && thr > 0, top = (galOn ? 16.5 : 7.2) * (1 - 0.6 * steep);
           if (galOn && !R.gal) { R.gal = true; if (audio.call) audio.call(Math.random() < 0.5 ? 'whinny' : 'snort', 2, 0); } else if (!galOn && R.gal && R.v < 9) R.gal = false;   // the kick: it rears into a gallop
           if (hbar) { hbar.style.display = ''; hbar.firstChild.nextSibling.firstChild.style.width = Math.round(R.st * 100) + '%'; hbar.classList.toggle('low', R.blown); }
@@ -373,10 +374,11 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           // Space: it gathers itself for an instant, then leaps. The faster it is going the higher and longer it flies, and while it is in the air
           // gravity eases off so the arc is long and smooth, like a show-jumper over a fence
           R.jcd = (R.jcd || 0) - dt; const onGround = player.pos.y - player.eye - groundH(px, pz) < 0.3;
-          if (on('Space') && R.jcd <= 0 && onGround && !R.jumping && !R.gather) { R.jcd = 1.1; R.gather = 0.13; }
+          { const sp = on('Space'); if (sp && !R.spHeld) R.jbuf = 0.3; R.spHeld = sp; R.jbuf = Math.max(0, (R.jbuf || 0) - dt); }
+          if (R.jbuf > 0 && R.jcd <= 0 && onGround && !R.jumping && !R.gather && !R.off) { R.jbuf = 0; R.jcd = 0.3; R.gather = 0.13; }
           if (R.gather > 0) { R.gather -= dt; m.jp = (m.jp || 0) + (-0.07 - (m.jp || 0)) * Math.min(1, dt * 10); if (R.gather <= 0) { R.gather = 0; player.vel.y = 6.2 + Math.min(16.5, Math.abs(R.v)) * 0.2; R.jy0 = player.pos.y; R.jtop = 0; player.grounded = false; R.jumping = true; R.jt = 0; R.peak = 0; if (audio.call) audio.call('snort', 2, 0); if (weapons.impact) weapons.impact(px - Math.cos(R.h) * 1.2, groundH(px, pz) + 0.1, pz - Math.sin(R.h) * 1.2, 1.4); } }
           player.jumpCam = !!R.jumping && R.jt > 0.02 && Math.abs(R.v) > 2 && player.pos.y > (R.jy0 || 0) - 1.2;
-          if (R.jumping) { R.jt = (R.jt || 0) + dt; R.jtop = Math.max(R.jtop || 0, player.pos.y - (R.jy0 || player.pos.y)); if (!onGround || R.jt < 0.25) { if (player.pos.y > (R.jy0 || 0) - 0.6) player.vel.y += 8.2 * dt; R.peak = Math.max(R.peak, player.pos.y - player.eye - groundH(px, pz)); } else { R.jumping = false; if (R.peak > 1.6) { R.v = Math.min(16.5, R.v + 1.2); } const top = R.jtop || 0; if (top > 2.2) { const rec = top > (H.bestJump || 0) + 0.05; if (rec) { H.bestJump = +top.toFixed(2); weapons.markDirty && weapons.markDirty(); } say((rec ? 'New record!  ' : 'Big air  ') + top.toFixed(1) + ' m' + (rec || !H.bestJump ? '' : '   (best ' + H.bestJump.toFixed(1) + ' m)'), 1900); if (weapons.impact) for (let i = 0; i < 3; i++) weapons.impact(px + (Math.random() - 0.5) * 1.6, groundH(px, pz) + 0.1, pz + (Math.random() - 0.5) * 1.6, 1.6); } } }
+          if (R.jumping) { R.jt = (R.jt || 0) + dt; R.jtop = Math.max(R.jtop || 0, player.pos.y - (R.jy0 || player.pos.y)); if (!onGround || R.jt < 0.25) { if (player.pos.y > (R.jy0 || 0) - 0.6) player.vel.y += 8.2 * dt; R.peak = Math.max(R.peak, player.pos.y - player.eye - groundH(px, pz)); } else { R.jumping = false; R.jcd = 0.2; if (R.peak > 1.6) { R.v = Math.min(16.5, R.v + 1.2); } const top = R.jtop || 0; if (top > 2.2) { const rec = top > (H.bestJump || 0) + 0.05; if (rec) { H.bestJump = +top.toFixed(2); weapons.markDirty && weapons.markDirty(); } say((rec ? 'New record!  ' : 'Big air  ') + top.toFixed(1) + ' m' + (rec || !H.bestJump ? '' : '   (best ' + H.bestJump.toFixed(1) + ' m)'), 1900); if (weapons.impact) for (let i = 0; i < 3; i++) weapons.impact(px + (Math.random() - 0.5) * 1.6, groundH(px, pz) + 0.1, pz + (Math.random() - 0.5) * 1.6, 1.6); } } }
           const lift = Math.max(0, player.pos.y - player.eye - groundH(px, pz)); m.lift = lift > 0.08 ? lift : 0; m.airborne = !!R.jumping || lift > 1.0;
           // C: at a stand or a walk it rears up on its hind legs and screams. No use at all, and the best thing about owning a horse
           if (on('KeyC') && !R.rearT && Math.abs(R.v) < 3 && lift < 0.1) { R.rearT = 1.5; R.v = 0; if (audio.call) audio.call('whinny', 2, 0); }
