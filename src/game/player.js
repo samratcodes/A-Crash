@@ -348,6 +348,7 @@ export class Player {
     this.roll += (-st * 0.012 - this.roll) * (1 - Math.exp(-dt * 6));
     const cam = this.camera;
     cam.position.set(pos.x + rx * bobX, pos.y + bobY, pos.z + rz * bobX);
+    if (this.mount && this.ride && (this.thirdK || 0) < 0.99) { const f = 1 - (this.thirdK || 0); cam.position.x += this.ride.dx * 0.3 * f; cam.position.z += this.ride.dz * 0.3 * f; cam.position.y += 0.5 * f; }   // first person in the saddle: sit tall enough to see over the horse's neck
     cam.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
     // third person: the camera pulls back over the right shoulder (and never goes under the ground)
     this.thirdK = (this.thirdK || 0) + ((this.third ? 1 : 0) - (this.thirdK || 0)) * Math.min(1, dt * 7);
