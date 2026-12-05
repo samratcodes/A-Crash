@@ -73,11 +73,11 @@ export function makeAnimals(scene, ctx) {
     const c = Math.cos(a.h), s = Math.sin(a.h), L = a.sp.len * 0.32 * a.scale, Wd = a.sp.wid * 0.5 * a.scale;
     const hF = groundH(a.x + c * L, a.z + s * L), hB = groundH(a.x - c * L, a.z - s * L), hL = groundH(a.x - s * Wd, a.z + c * Wd), hR = groundH(a.x + s * Wd, a.z - c * Wd);
     const k = dt > 0 ? Math.min(1, dt * 8) : 1;
-    a.pitch += (Math.atan2(hF - hB, L * 2) - a.pitch) * k; a.roll += (-Math.atan2(hL - hR, Wd * 2) + (a.ridden ? a.lean || 0 : 0) - a.roll) * k;
+    a.pitch += (Math.atan2(hF - hB, L * 2) * (a.ridden && a.airborne ? 0.25 : 1) - a.pitch) * k; a.roll += (-Math.atan2(hL - hR, Wd * 2) + (a.ridden ? a.lean || 0 : 0) - a.roll) * k;
     a.y += ((hF + hB + hL + hR) / 4 - a.y) * k;
     const animatedModel = a.model && a.model.animated;     // an imported model with its own animation clips: no procedural bounce
     const m = a.mesh; m.position.set(a.x, a.y - 0.02 + (animatedModel ? 0 : Math.sin(a.ph * TAU * 2) * 0.012 * a.amp), a.z);
-    if (a.ridden && a.lift > 0) m.position.y += a.lift;                 // off the ground with its rider when it jumps
+    if (a.ridden && a.lift > 0) m.position.y += a.lift; if (a.ridden && a.squat) m.position.y -= a.squat;                 // off the ground with its rider when it jumps
     const ownAtk = animatedModel && a.model.actions.attack;       // a model with its own attack animation does not also get tipped up by code
     const rp = ownAtk ? 0 : a.kind === 'bear' ? 0.75 : a.kind === 'tiger' || a.kind === 'wolf' ? 0.25 : 0.15; if (!ownAtk) m.position.y += (a.kind === 'bear' ? 0.55 : 0.2) * a.rear;
     if (a.fall > 0) m.position.y += a.height * 0.28 * a.fall; if (a.dead && a.buckle) m.position.y -= a.height * 0.16 * a.buckle * (1 - a.fall);

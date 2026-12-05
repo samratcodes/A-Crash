@@ -309,7 +309,8 @@ export class Player {
         const fl1 = this.structures.floorHeight(pos.x, pos.z, pos.y - this.eye);
         const ground1 = Math.max(g1, fl1);
         let feet = pos.y - this.eye + this.vel.y * dt;
-        if (this.grounded && this.vel.y <= 0 && feet - ground1 < 0.55 && feet > ground1 - 0.9) feet = ground1;   // stick to slopes / stairs
+        const stick = this.mount ? Math.max(0.55, 0.3 + hSpeed * dt * 2) : 0.55;
+        if (this.grounded && this.vel.y <= 0 && feet - ground1 < stick && feet > ground1 - 0.9) feet = ground1;   // stick to slopes / stairs
         if (feet <= ground1) {
           if (!this.grounded && this.vel.y < -4.5) this.onLand(-this.vel.y, this._surface(pos.x, pos.z, g1, fl1 > g1));
           if (!this.grounded && this.depth > 0.3 && this.vel.y < -2) this.onSplash(-this.vel.y);
@@ -355,6 +356,7 @@ export class Player {
       if (this.mount) { cam.rotateX(-0.2 * k); cam.rotateZ(Math.sin(ph * Math.PI * 2) * 0.004 * gal * k); }
       // the jump camera: as the horse leaves the ground the view swings out wide to one side and drops low, so you watch the whole leap
       // side-on (knees up, hind legs out behind), then it comes back in behind you as the hooves touch down
+      if (this.mount && this.rideDip) cam.position.y -= this.rideDip * 0.8 * this.thirdK;
       this.jumpCamK = (this.jumpCamK || 0) + ((this.mount && this.jumpCam ? 1 : 0) - (this.jumpCamK || 0)) * Math.min(1, dt * (this.jumpCam ? 4.5 : 3));
       if (this.mount && this.jumpCamK > 0.01) { const J = this.jumpCamK, e = J * J * (3 - 2 * J), a2 = this.yaw - 1.25 * e, d2 = B * (1 - 0.22 * e) + 1.2 * e, ox = Math.sin(a2) * d2, oz = Math.cos(a2) * d2;
         const tx = pos.x + ox, ty = pos.y + up * k - 1.5 * e, tz = pos.z + oz;
