@@ -89,7 +89,7 @@ export async function parseBuffer(buf) {
 }
 
 // ---------------------------------------------------------------------------------------------------------------- clips
-const HJ = { fu: -0.6, fl: -0.5, fc: 2.0, hu: 0.9, hl: 0, hc: 0, htu: -0.6, htl: 0, htc: 0, neck: -0.08 };      // forearm up and forward with the cannon folded back under it; hind legs straight out behind
+const HJ = { fu: -1.0, fl: -0.7, fc: 3.0, hu: 0.9, hl: 0, hc: 1.0, h1u: 0.6, h1l: 0.5, h1c: 0.6, htu: -0.6, htl: 0, htc: 0, neck: -0.14 };      // forearm up and forward with the cannon folded back under it; hind legs straight out behind
 const LIMP = { FrontUpper: -0.26, FrontLower: 0.65, FrontCannon: -0.42, HindUpper: 0.22, HindLower: -0.5, HindCannon: 0.36, Neck: -0.1, Head: -0.15, Jaw: 0.25 };
 export const ROLES = ['idle', 'rest', 'walk', 'run', 'gallop', 'graze', 'alert', 'attack', 'rear', 'death'];
 const AUTO = {      // tested in this order; a clip is only given to one role
@@ -306,14 +306,14 @@ export class ModelBody {
     if (!this.hb) { this.hb = {}; this.root.traverse((n) => { if (n.isBone) this.hb[n.name] = n; }); }
     // u: +1 driving up off the ground, 0 over the top, -1 coming down. Up: knees snatched up tight under the chest, hind legs driving out
     // straight behind. Over the top: everything tucked. Down: forelegs reach for the ground, hind legs folded up and out of the way.
-    const B = this.hb, P = HJ, k = Math.min(1, (a.lift || 0) / 0.45), e = k * k * (3 - 2 * k), u = Math.max(-1, Math.min(1, (a.jv || 0) / 5));
+    const B = this.hb, P = globalThis.__HJ || HJ, k = Math.min(1, (a.lift || 0) / 0.45), e = k * k * (3 - 2 * k), u = Math.max(-1, Math.min(1, (a.jv || 0) / 5));
     // forelegs stay snatched up tight from take-off right over the top, and only unfold to reach for the ground on the way down;
     // hind legs drive out straight behind off the ground, trail over the top, and fold up clear on the way down
-    const fold = u > -0.2 ? 1 : Math.max(0.15, 1 + (u + 0.2) * 1.06), back = Math.max(0, Math.min(1, 0.35 + 0.65 * u)), tuck = Math.max(0, Math.min(1, -u)) * 0.8;
+    const fold = u > -0.2 ? 1 : Math.max(0.15, 1 + (u + 0.2) * 1.06), back = Math.max(0, Math.min(1, 1 + u * 1.3)), w = Math.max(0, u), tuck = Math.max(0, Math.min(1, -u)) * 0.8;
     for (const sd of ['L', 'R']) {
       const ff = fold * (sd === 'L' ? 1 : 0.9);      // one knee a touch higher than the other, as they are in life
       if (B['Front_Upper_' + sd]) this.turn(B['Front_Upper_' + sd], P.fu * ff * e); if (B['Front_Lower_' + sd]) this.turn(B['Front_Lower_' + sd], P.fl * ff * e); if (B['Front_Cannon_' + sd]) this.turn(B['Front_Cannon_' + sd], P.fc * ff * e);
-      if (B['Hind_Upper_' + sd]) this.turn(B['Hind_Upper_' + sd], (P.hu * back + P.htu * tuck) * e); if (B['Hind_Lower_' + sd]) this.turn(B['Hind_Lower_' + sd], (P.hl * back + P.htl * tuck) * e); if (B['Hind_Cannon_' + sd]) this.turn(B['Hind_Cannon_' + sd], (P.hc * back + P.htc * tuck) * e);
+      if (B['Hind_Upper_' + sd]) this.turn(B['Hind_Upper_' + sd], ((P.hu + (P.h1u - P.hu) * w) * back + P.htu * tuck) * e); if (B['Hind_Lower_' + sd]) this.turn(B['Hind_Lower_' + sd], ((P.hl + (P.h1l - P.hl) * w) * back + P.htl * tuck) * e); if (B['Hind_Cannon_' + sd]) this.turn(B['Hind_Cannon_' + sd], ((P.hc + (P.h1c - P.hc) * w) * back + P.htc * tuck) * e);
     }
     for (const n of ['Neck1', 'Neck2', 'Neck3']) if (B[n]) this.turn(B[n], P.neck * e * (0.6 + 0.4 * u));
   }
