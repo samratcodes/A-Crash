@@ -358,8 +358,8 @@ export class Player {
       // the jump camera: as the horse leaves the ground the view swings out wide to one side and drops low, so you watch the whole leap
       // side-on (knees up, hind legs out behind), then it comes back in behind you as the hooves touch down
       if (this.mount && this.rideDip) cam.position.y -= this.rideDip * 0.8 * this.thirdK;
-      this.jumpCamK = (this.jumpCamK || 0) + ((this.mount && this.jumpCam ? 1 : 0) - (this.jumpCamK || 0)) * Math.min(1, dt * (this.jumpCam ? 4.5 : 3));
-      if (this.mount && this.jumpCamK > 0.01) { const J = this.jumpCamK, e = J * J * (3 - 2 * J), a2 = this.yaw - 1.25 * e, d2 = B * (1 - 0.22 * e) + 1.2 * e, ox = Math.sin(a2) * d2, oz = Math.cos(a2) * d2;
+      this.jumpCamK = (this.jumpCamK || 0) + ((this.mount && this.jumpCam ? 1 : 0) - (this.jumpCamK || 0)) * Math.min(1, dt * (this.jumpCam ? 3.2 : 1.8));
+      if (this.mount && this.jumpCamK > 0.01) { const J = this.jumpCamK, e = J * J * (3 - 2 * J), a2 = this.yaw - 0.9 * e, d2 = B * (1 - 0.22 * e) + 1.2 * e, ox = Math.sin(a2) * d2, oz = Math.cos(a2) * d2;
         const tx = pos.x + ox, ty = pos.y + up * k - 1.5 * e, tz = pos.z + oz;
         _jq.copy(cam.quaternion); cam.position.x += (tx - cam.position.x) * e; cam.position.y += (ty - cam.position.y) * e; cam.position.z += (tz - cam.position.z) * e;
         cam.lookAt(pos.x - fx * 1.2, pos.y - 0.9, pos.z - fz * 1.2); _jq2.copy(cam.quaternion); cam.quaternion.copy(_jq).slerp(_jq2, e); }
