@@ -257,7 +257,7 @@ export class ModelBody {
       for (const [b, key] of this.limp) { const v = D[key]; if (!v) continue; li++; const kick = thr && /Lower|Cannon/.test(key) ? Math.sin(dT * (5.5 + (li % 3)) + li * 1.7) * 0.22 * thr : thr && key === 'Neck' ? Math.sin(dT * 2.3) * 0.05 * thr : 0; this.turn(b, v * e * (a.limpK == null ? 1 : a.limpK) + kick); }
       return; }
     if (a.dead) role = 'death';
-    else if (a.state === 'attack' && a.leap && A.run && (a.windup || 0) < 0.92) { role = 'run'; rate = 1.25; }                 // the spring itself is a stretched gallop stride; the bite comes on landing
+    else if (a.state === 'attack' && a.leap && A.run && (a.windup || 0) < 0.92) { role = 'run'; rate = (a.windup || 0) < (a.kind === 'tiger' ? 0.42 : 0.22) ? 0.15 : 0.7; }                 // the spring itself is a stretched gallop stride; the bite comes on landing
     else if (a.rearing > 0 && A.rear) { role = 'rear'; }
     else if ((a.state === 'attack' || (a.state === 'maul' && (a.maulT || 0) > 0.45)) && A.attack) role = 'attack';
     else if (a.dispT > 0 && A.alert) role = 'alert';                                   // the threat display: up on its hind legs, roaring
