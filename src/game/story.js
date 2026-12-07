@@ -726,17 +726,18 @@ export function makeStory(game, ctx) {
           ];
           // the same minute is now SEEN: he lies where he was thrown, pushes himself up, gets to his feet and turns to the mountain. The camera stays
           // outside him until the last beat, when it settles into his eyes and hands over control.
-          const SHOTS2 = [{ at: 3.4 }, { at: 10.4 }, { at: 15.4 }]; for (let i = 0; i < 3; i++) SHOTS[i].at = SHOTS2[i].at;
+          const SHOTS2 = [{ at: 4.6 }, { at: 10.5 }, { at: 15.4 }]; for (let i = 0; i < 3; i++) SHOTS[i].at = SHOTS2[i].at;
           const p0 = { x: pl.pos.x, z: pl.pos.z }, gy0 = groundH(p0.x, p0.z), toP = Math.atan2(planeE.z - p0.z, planeE.x - p0.x), vx = (vol ? vol.x : p0.x + 200) - p0.x, vz = (vol ? vol.z : p0.z) - p0.z, vd = Math.hypot(vx, vz) || 1;
           const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); }, mix = (a, b, k) => a + (b - a) * k;
           const camAt = (tt) => {
             const ax = -Math.cos(toP), az = -Math.sin(toP), sx = -az, sz = ax;                       // away from the wreck, and to his side
-            const A = { x: p0.x + ax * mix(3.6, 2.9, sm(0, 9, tt)) + sx * mix(1.9, -0.6, sm(0, 10, tt)), y: gy0 + mix(0.42, 1.25, sm(3, 10, tt)), z: p0.z + az * mix(3.6, 2.9, sm(0, 9, tt)) + sz * mix(1.9, -0.6, sm(0, 10, tt)), lx: p0.x, ly: gy0 + mix(0.3, 1.25, sm(3.2, 10, tt)), lz: p0.z };
-            const ux = vx / vd, uz = vz / vd, B = { x: p0.x - ux * 3.3 - uz * 1.15, y: gy0 + 1.95, z: p0.z - uz * 3.3 + ux * 1.15, lx: p0.x + ux * 60 + uz * 6, ly: gy0 + 1.7 + Math.min(9, (vol && vol.h ? vol.h : 120) * 0.05), lz: p0.z + uz * 60 - ux * 6 };
+            const fx = Math.cos(toP), fz = Math.sin(toP), rise = sm(3.2, 9.8, tt), dS = mix(4.7, 4.0, sm(0, 10, tt)), dB = mix(2.7, 1.7, sm(0, 10, tt));
+            const A = { x: p0.x + sx * dS - fx * dB, y: gy0 + mix(0.7, 1.4, rise), z: p0.z + sz * dS - fz * dB, lx: p0.x - fx * 0.45 * (1 - rise), ly: gy0 + mix(0.3, 1.02, rise), lz: p0.z - fz * 0.45 * (1 - rise) };
+            const ux = vx / vd, uz = vz / vd, bd = mix(3.4, 2.8, sm(10.3, 15.6, tt)), B = { x: p0.x - ux * bd - uz * 1.15, y: gy0 + 2.2, z: p0.z - uz * bd + ux * 1.15, lx: p0.x + ux * 60 + uz * 6, ly: gy0 + 2.9, lz: p0.z + uz * 60 - ux * 6 };
             const ey = pl.pos.y, C = { x: p0.x, y: ey, z: p0.z, lx: p0.x + Math.cos(toP) * 30, ly: ey - 4, lz: p0.z + Math.sin(toP) * 30 };
-            const k1 = sm(10.0, 11.6, tt), k2 = sm(15.6, 19.0, tt), o = {};
+            const k1 = tt >= 10.3 ? 1 : 0, k2 = sm(15.6, 19.0, tt), o = {};
             for (const q of ['x', 'y', 'z', 'lx', 'ly', 'lz']) o[q] = mix(mix(A[q], B[q], k1), C[q], k2);
-            o.fov = mix(mix(46, 52, k1), 72, k2); o.fp = k2; return o;
+            o.fov = mix(mix(42, 50, k1), 72, k2); o.fp = k2; return o;
           };
           let t0 = performance.now(), cur = -1, snd = null, ended = false; game.wakeHold = true; pl.active = false; pl.keys && pl.keys.clear(); pl.pitch = -0.5; game.wakePose = 0; game.wakeCam = camAt(0); let rumbled = false; document.body.classList.add('wake'); { const b = $('bars'); b && b.classList.add('on'); }
           const fin = () => { if (ended) return; ended = true; game.wakeHold = false; game.wakeCam = null; game.wakePose = null; game.wakeLook = null; document.body.classList.remove('wake'); { const b = $('bars'); b && b.classList.remove('on'); } if (game.getState && game.getState() === 'playing') pl.active = true; removeEventListener('keydown', skip, true); done(); };
@@ -747,7 +748,7 @@ export function makeStory(game, ctx) {
             if (k !== cur && k >= 0) { cur = k; const s = SHOTS[k]; say(s.text, s.ms, 'think'); try { snd = new Audio('/audio/vo/' + s.clip + '.mp3'); snd.volume = 0.95; const pr = snd.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* no sound */ } }
             if (k >= 0) { const s = SHOTS[k], dx = s.x - pl.pos.x, dz = s.z - pl.pos.z, yw = Math.atan2(-dx, -dz), pt = Math.atan2(s.y - pl.pos.y, Math.hypot(dx, dz)); let dy = yw - pl.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const sp = Math.min(1, dt * 1.7); pl.yaw += dy * sp; pl.pitch += (Math.max(-0.5, Math.min(0.45, pt)) - pl.pitch) * sp; }
             else pl.pitch += (-0.15 - pl.pitch) * Math.min(1, dt * 0.8);                 // lids opening: his eyes come up off the grass
-            game.wakePose = tt < 3.2 ? 0 : tt < 6.2 ? 0.4 * sm(3.2, 6.2, tt) : tt < 8.6 ? 0.4 + 0.32 * sm(6.2, 8.6, tt) : 0.72 + 0.28 * sm(8.6, 10.6, tt);
+            game.wakePose = tt < 3.2 ? 0 : tt < 5.6 ? 0.4 * sm(3.2, 5.6, tt) : tt < 7.0 ? 0.4 : tt < 8.4 ? 0.4 + 0.32 * sm(7.0, 8.4, tt) : 0.72 + 0.28 * sm(8.4, 10.0, tt);
             { const lk = cur === 1 ? { x: p0.x + vx, z: p0.z + vz } : planeE; game.wakeLook = Math.atan2(-(lk.x - pl.pos.x), -(lk.z - pl.pos.z)); }
             game.wakeCam = camAt(tt);
             if (!rumbled && tt > 12.0) { rumbled = true; game.shakeT = Math.max(game.shakeT || 0, 0.5); if (audio.thunder) audio.thunder(); }      // the mountain answers him

@@ -705,9 +705,9 @@ async function boot() {
       for (const k in R.base) B[k].quaternion.copy(R.base[k]);
       if (game.wakePose != null && game.wakeCam) {
         // waking in the grass: on his back, then sitting up, then a crouch, then on his feet. Four poses, blended.
-        const k = game.wakePose, K = [[-0.84, 0, 0.12, -1.45, 0.15, 0.25], [-0.8, -1.25, 0.3, -0.32, -0.1, 0.5], [-0.39, -1.8, 1.5, 0.5, -0.4, -0.5], [0, 0, 0, 0, 0, 0]], T = [0, 0.4, 0.72, 1];
+        const k = game.wakePose, K = [[-0.84, 0, 0.12, -1.45, 0.15, 0.25], [-0.8, -1.25, 0.3, -0.32, -0.1, 0.5], [-0.31, -1.8, 1.5, 0.5, -0.4, -0.5], [0, 0, 0, 0, 0, 0]], T = [0, 0.4, 0.72, 1];
         let i = 0; while (i < 2 && k > T[i + 1]) i++; const u0 = clamp((k - T[i]) / (T[i + 1] - T[i]), 0, 1), u = u0 * u0 * (3 - 2 * u0), P = K[i].map((v, j) => v + (K[i + 1][j] - v) * u);
-        G.position.y += P[0]; G.updateMatrixWorld(true); G.getWorldQuaternion(_bq); _bl.set(1, 0, 0).applyQuaternion(_bq);
+        if (k < 0.98) P[3] += Math.sin(performance.now() / 1000 * 2.3) * 0.022 * (1 - k); G.position.y += P[0]; G.updateMatrixWorld(true); G.getWorldQuaternion(_bq); _bl.set(1, 0, 0).applyQuaternion(_bq);
         turn(B.Spine, _bl.x, _bl.y, _bl.z, P[3]); if (B.Neck) turn(B.Neck, _bl.x, _bl.y, _bl.z, P[4]);
         for (const [side, sg] of [['Left', 1], ['Right', -1]]) { turn(B[side + 'UpLeg'], _bl.x, _bl.y, _bl.z, P[1] * (sg > 0 ? 1 : 0.93)); turn(B[side + 'Leg'], _bl.x, _bl.y, _bl.z, P[2] * (sg > 0 ? 1 : 0.9)); turn(B[side + 'Arm'], _bl.x, _bl.y, _bl.z, P[5]); turn(B[side + 'ForeArm'], _bl.x, _bl.y, _bl.z, P[5] * 0.5); }
         if (game.wakeLook != null && k > 0.3) { let dy = game.wakeLook - player.yaw; dy = clamp(Math.atan2(Math.sin(dy), Math.cos(dy)), -1.1, 1.1) * clamp((k - 0.3) / 0.3, 0, 1); avatar.lookS = (avatar.lookS || 0) + (dy - (avatar.lookS || 0)) * Math.min(1, dt * 2.2); if (B.Neck) turn(B.Neck, 0, 1, 0, avatar.lookS * 0.55); if (B.Head) turn(B.Head, 0, 1, 0, avatar.lookS * 0.3); turn(B.Spine, 0, 1, 0, avatar.lookS * 0.15); }

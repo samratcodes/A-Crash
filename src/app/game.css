@@ -689,3 +689,4 @@ body.cine #gallopFx{display:none}
 #intro #tmood p{min-height:30px;margin:8px 0 0;font:12px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eceef2b0}
 
 body.wake #hud>*{visibility:hidden!important}body.wake #hud>#bars,body.wake #hud>#sub,body.wake #hud>#sub *{visibility:visible!important}body.wake #missions,body.wake #horsebar{display:none}
+body.wake #quest,body.wake #wp{display:none!important}
