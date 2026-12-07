@@ -15,6 +15,7 @@ export const TYPES = {
   sniper: { name: 'Sniper Rifle', col: 0xc8a0ff, msg: 'Sniper Rifle', snd: 'gun', gun: 1 },
   revolver: { name: 'Magnum Revolver', col: 0xff6a6a, msg: 'Magnum Revolver', snd: 'gun', gun: 1 },
   launcher: { name: 'Grenade Launcher', col: 0xff4a2a, msg: 'Grenade Launcher', snd: 'gun', gun: 1 },
+  egg: { name: 'Dinosaur egg', col: 0xf2e6b8, msg: 'Dinosaur egg', snd: 'item' },
   ammoP: { name: '9mm ammo', col: 0xffe066, msg: '9mm ammo +24', snd: 'item' },
   ammoR: { name: '5.56 ammo', col: 0xffe066, msg: '5.56 ammo +60', snd: 'item' },
   ammoS: { name: '12 gauge shells', col: 0xff9a7a, msg: '12 gauge shells +8', snd: 'item' },
@@ -57,6 +58,7 @@ export function buildModels() {
   M.ammoP = mergeGeometries([...crate(0x4a5a34, 0x2f3a20), ...[-0.15, 0, 0.15].map((x) => mk(cyl(0.035, 0.18, 8), 0xc99a3a, [x, 0.5, 0]))]);
   M.ammoR = mergeGeometries([...crate(0x55603a, 0x2f3a20), mk(box(0.5, 0.05, 0.3), 0xd9d36a, [0, 0.44, 0]), ...[-0.18, -0.06, 0.06, 0.18].map((x) => mk(cyl(0.03, 0.26, 8), 0xc99a3a, [x, 0.6, 0.06], [0.2, 0, 0]))]);
   M.med = mergeGeometries([mk(box(0.56, 0.36, 0.22), 0xf2f2ee, [0, 0.2, 0]), mk(box(0.34, 0.08, 0.235), 0xd8281f, [0, 0.2, 0]), mk(box(0.08, 0.3, 0.235), 0xd8281f, [0, 0.2, 0]), mk(box(0.26, 0.05, 0.05), 0x888888, [0, 0.42, 0])]);
+  { const eg = (x, z, r) => { const g = new THREE.SphereGeometry(0.15, 10, 8); g.scale(1, 1.32, 1); return mk(g, 0xe9dcc0, [x, 0.3, z], [r, 0, r * 0.6]); }; M.egg = mergeGeometries([...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => mk(box(0.34, 0.09, 0.1), i % 2 ? 0x5a4630 : 0x6e5638, [Math.cos(i * 0.785) * 0.36, 0.1, Math.sin(i * 0.785) * 0.36], [0, -i * 0.785 + 1.57, 0.2])), eg(-0.12, 0.06, 0.2), eg(0.14, 0.02, -0.25), eg(0, -0.14, 0.1)]); }
   M.bandage = mergeGeometries([mk(cyl(0.13, 0.2, 14), 0xf0ede4, [0, 0.14, 0], [Math.PI / 2, 0, 0]), mk(cyl(0.135, 0.07, 14), 0xd8281f, [0, 0.14, 0], [Math.PI / 2, 0, 0]), mk(box(0.1, 0.02, 0.5), 0xf5f2ea, [0.2, 0.02, 0])]);
   M.armor = mergeGeometries([mk(box(0.5, 0.58, 0.14), 0x2c4a63, [0, 0.4, 0]), mk(box(0.13, 0.16, 0.16), 0x2c4a63, [-0.17, 0.72, 0]), mk(box(0.13, 0.16, 0.16), 0x2c4a63, [0.17, 0.72, 0]), mk(box(0.34, 0.2, 0.05), 0x1b2e40, [0, 0.45, 0.095]), mk(box(0.5, 0.06, 0.16), 0x161c22, [0, 0.14, 0])]);
   M.relic = mergeGeometries([mk(new THREE.OctahedronGeometry(0.22, 0), 0xffc83a, [0, 0.45, 0]).applyMatrix4(new THREE.Matrix4().makeScale(0.8, 1.5, 0.8)), mk(new THREE.TorusGeometry(0.34, 0.025, 5, 20), 0xffe9a0, [0, 0.45, 0], [Math.PI / 2, 0, 0]), mk(box(0.3, 0.1, 0.3), 0x6b5a3a, [0, 0.05, 0])]);
@@ -118,6 +120,7 @@ export function makePickups(scene, ctx) {
       if (main) { const ex = v.x + Math.cos(a0 + 2.0) * v.Rb * 0.55, ez = v.z + Math.sin(a0 + 2.0) * v.Rb * 0.55; near(ex, ez, 'ammoR'); }
     }
     const dn = world.dino;
+    if (dn.nests) for (let i = 0; i < 6; i++) { const a = i * 1.047 + 0.4, r = 7 + (i % 3) * 6; near(dn.nests.x, dn.nests.z, 'egg', Math.cos(a) * r, Math.sin(a) * r); }      // the nesting ground: eggs are worth a lot, and taking one is heard
     if (dn.portal) {
       near(dn.portal.x, dn.portal.z, 'med', Math.cos(dn.portal.yaw + 1.2) * 6, Math.sin(dn.portal.yaw + 1.2) * 6); near(dn.portal.x, dn.portal.z, 'ammoP', Math.cos(dn.portal.yaw - 1.2) * 7, Math.sin(dn.portal.yaw - 1.2) * 7);
       const c = dn.camp; const o = (k, dx, dz) => near(c.x, c.z, k, dx, dz);
@@ -145,7 +148,7 @@ export function makePickups(scene, ctx) {
   scatter(MAIN.x, MAIN.z, 30, MAIN.R * 1.05, 16); scatter(DINO.x, DINO.z, 40, DINO.R * 1.05, 10);
   let tNow = 0, fullT = -9;
   function take(it) {
-    it.taken = true; it.g.visible = false; weapons.give(it.kind); const T = TYPES[it.kind]; audio.pickup(T.snd);
+    it.taken = true; it.g.visible = false; if (it.kind !== 'egg') weapons.give(it.kind); const T = TYPES[it.kind]; audio.pickup(T.snd);
     if (!T.gun) toast(T.msg);
     if (it.kind === 'relic') { const S = weapons.S; if (S.relics >= S.relicsTotal) toast('All golden relics collected! You are a true explorer.'); else toast(`Golden relic ${S.relics}/${S.relicsTotal}`); }
     if (ctx.onTake) ctx.onTake(it);

@@ -100,6 +100,9 @@ let armedNew = 0;
   d.addEventListener('fullscreenchange', label); d.addEventListener('webkitfullscreenchange', label);
 }
 bindUiSounds($('intro'));
+// the mode chooser on the title screen works before a game exists: it writes the setting, and a running game picks it up at once
+{ const tm = () => { const m = Number(Settings.get('mood', 1)); document.querySelectorAll('#segMoodT button').forEach((b) => { const on = Number(b.dataset.v) === m; b.classList.toggle('on', on); if (on) { const d = $('tmoodD'); if (d) d.textContent = b.title; } }); };
+  document.querySelectorAll('#segMoodT button').forEach((b) => b.addEventListener('click', (e) => { e.stopPropagation(); Settings.set('mood', Number(b.dataset.v)); tm(); if (window.__game && window.__game.applyMood) window.__game.applyMood(false); })); tm(); }
 // the title menu always has one selected item (Story Mode to begin with). Hovering an item or pressing up / down (or W / S) moves the
 // selection and it stays there when the pointer leaves; Enter opens whatever is selected. Escape closes a panel.
 const menuBtns = [...document.querySelectorAll('#tmenu button')];
@@ -240,7 +243,7 @@ async function boot() {
   const onAttack = (a) => { if (game.dead || game.cine || player.seated || state !== 'playing') return; combat.target = a; if (combat.slowCd <= 0) { combat.slowT = 0.7; combat.slowCd = 14; } };
   animals.onSlam = (a, pw) => { if (state !== 'playing') return; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d > 16) return; const k = pw * (1 - d / 16); game.shakeT = Math.max(game.shakeT || 0, 0.5 * k); audio.thud(0.5 + 0.7 * k); const fx = a.x + Math.cos(a.h) * 1.4, fz = a.z + Math.sin(a.h) * 1.4; if (weapons.impact) weapons.impact(fx, groundH(fx, fz) + 0.1, fz, 1.2 + pw); };
   animals.onRoar = (a) => { if (state !== 'playing') return; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < 18) game.shakeT = Math.max(game.shakeT || 0, 0.3 * (1 - d / 18)); };
-  animals.onAttack = onAttack; dinos.onAttack = onAttack;
+  animals.onAttack = onAttack; dinos.onAttack = onAttack; dinos.onSlam = animals.onSlam;
   function shove() {
     if (game.dead || game.cine || player.seated || player.mount || combat.pushCd > 0) return;
     // at the temple door the same push goes into the stone
@@ -294,7 +297,7 @@ async function boot() {
   weapons.onKill = (e) => { if (homestead.onKill) homestead.onKill(e.kind); if (LOOT[e.kind]) { shop.gain('meat', LOOT[e.kind][0], true); shop.gain('hide', LOOT[e.kind][1], true); setTimeout(() => ui.toast('+' + LOOT[e.kind][0] + ' meat, +' + LOOT[e.kind][1] + ' hide', 2200), 1700); } if (shop) { const c = (KILL_COINS[e.kind] != null ? KILL_COINS[e.kind] : 15) + (lastHead ? 5 : 0); const nightX = (game.nightK || 0) > 0.6 && !dimension.dim ? 2 : 1; if (c) shop.add(c * nightX, nightX > 1 ? 'night kill ×2' : lastHead ? 'headshot' : '');
       { const S2 = weapons.S, gw = S2.cur && weapons.WEAPONS[S2.cur]; if (gw && gw.ammo && weapons.AMMO && weapons.AMMO[gw.ammo]) { const n = Math.max(1, Math.round(gw.mag * 0.3)); S2.ammo[gw.ammo] = Math.min(weapons.AMMO[gw.ammo].cap, S2.ammo[gw.ammo] + n); weapons.markDirty && weapons.markDirty(); setTimeout(() => ui.toast('+' + n + ' ' + weapons.AMMO[gw.ammo].name + ' rounds', 1500), 900); } } } const nm = e.cfg && e.cfg.name ? e.cfg.name : e.kind[0].toUpperCase() + e.kind.slice(1); const gun = weapons.S.cur && weapons.WEAPONS[weapons.S.cur]; ui.feed('You', nm + (gun ? '  ·  ' + gun.name : '')); ui.toast(nm + ' down', 1600); story.onKill(e); };
   weapons.onShot = () => { if (dimension.dim) dinos.gunshot(player.pos.x, player.pos.z); };
-  const pickups = makePickups(scene, { weapons, audio, toast: (m, ms) => ui.toast(m, ms), structures, sites, ruins }); game.pickups = pickups;
+  const pickups = makePickups(scene, { weapons, audio, toast: (m, ms) => ui.toast(m, ms), structures, sites, ruins, onTake: (it) => { if (it.kind !== 'egg') return; if (game.shop && game.shop.add) game.shop.add(40, 'a dinosaur egg'); const n = dinos.rouse ? dinos.rouse(it.x, it.z) : 0; game.shakeT = Math.max(game.shakeT || 0, 0.2); ui.toast(n ? 'You took an egg. Something heard that. RUN!' : 'You took an egg. The nest is quiet... for now.', 3200); } }); game.pickups = pickups;
   __T('pickups');
   const shop = makeShop(game, { weapons, ui, audio, $ }); game.shop = shop;
   __T('shop');
@@ -322,7 +325,9 @@ async function boot() {
       if (NH.quake <= 0) { NH.quake = Math.max(28, 150 - day * 26) * (0.7 + Math.random() * 0.6); NH.rumble = 2.2 + Math.min(2, day * 0.4); if (audio.thunder) audio.thunder(); if (day >= 3 && Math.random() < 0.5) ui.toast('The ground shudders. The mountain is getting worse.', 2600); }
       if (NH.rumble > 0) { NH.rumble -= dt; game.shakeT = Math.max(game.shakeT || 0, Math.min(0.5, 0.1 + day * 0.035) * Math.min(1, NH.rumble)); }
     }
-    const on = nk > 0.6 && !peace && !dimension.dim && !safe && !game.cine;
+    const horror = game.mood === 2, storm = horror && sky.weather > 0.55;
+    const on = (nk > (horror ? 0.35 : 0.6) || storm) && !peace && !dimension.dim && !safe && !game.cine;
+    if (horror && !dimension.dim && !game.cine && (nk > 0.2 || storm)) { NH.moan = (NH.moan == null ? 6 : NH.moan) - dt; if (NH.moan <= 0) { NH.moan = 7 + Math.random() * 13; audio.call(Math.random() < 0.7 ? 'growl' : 'roar', 22 + Math.random() * 30, Math.random() * 2 - 1); } }      // nothing to see yet. Only to hear
     // ---- the Night Hunter: one great cat, half again the size of the others, that comes for you after dark and is gone by sunrise. Kill it once and it never returns.
     { const a = NH.hunter;
       if (a && NH.hunterOut) {
@@ -330,12 +335,12 @@ async function boot() {
         else if (nk < 0.3 || dimension.dim || !stv) { animals.remove(a); NH.hunterOut = false; }
         else { a.guard.x = player.pos.x; a.guard.z = player.pos.z; NH.push = (NH.push || 0) - dt;      // it does not wait to be noticed: every so often it comes in again
           if (on && NH.push <= 0 && (a.state === 'idle' || a.state === 'roam' || a.state === 'alert' || a.state === 'rest')) { NH.push = 26; a.state = 'chase'; a.stam = 14; a.cd = 0; a.warned = false; } }
-      } else if (stv && !stv.vars.hunterDead && on && (stv.vars.day || 1) >= 2) {
+      } else if (stv && !stv.vars.hunterDead && on && nk > 0.6 && (stv.vars.day || 1) >= (horror ? 1 : 2)) {
         NH.hT = (NH.hT == null ? 45 : NH.hT) - dt;
         if (NH.hT <= 0) {
           NH.hT = 1e9; const bx = player.pos.x + Math.sin(player.yaw) * 58, bz = player.pos.z + Math.cos(player.yaw) * 58;
           if (groundH(bx, bz) > 1.5) {
-            const O = { r: 30, leash: 500, hp: 520, scale: 1.45, cfg: { dmg: 30, run: 10.8, aggro: 34, detect: 110, lose: 240, stamina: 14 } };
+            const O = { r: 30, leash: 500, hp: horror ? 720 : 520, scale: horror ? 1.65 : 1.45, cfg: { dmg: 30, run: 10.8, aggro: 34, detect: 110, lose: 240, stamina: 14 } };
             if (!a) NH.hunter = animals.spawnGuard('tiger', bx, bz, O);
             else { a.dead = false; a.deadT = 0; a.fall = 0; a.buckle = 0; a.sink = 0; a.hp = a.max; a.x = bx; a.z = bz; a.circ.x = bx; a.circ.z = bz; a.state = 'idle'; a.st = 1; a.cd = 0; a.mesh.visible = true; a.guard = { x: bx, z: bz, r: 30, leash: 500 }; }
             if (NH.hunter) { NH.hunterOut = true; NH.hunter.hungry = 1e9; if (!stv.vars.hunterSeen) { stv.vars.hunterSeen = 1; radio.say('Captain, something big is moving behind you. Bigger than the others. It only comes out at night.', 7000); } else ui.toast('You are being hunted again.', 3000); }
@@ -343,7 +348,7 @@ async function boot() {
         }
       }
     }
-    nightZone.x = player.pos.x; nightZone.z = player.pos.z; nightZone.cap = Math.min(7, 2 + (H2.nights || 1)); nightZone.off = !on;
+    nightZone.x = player.pos.x; nightZone.z = player.pos.z; nightZone.cap = horror ? 7 : Math.min(7, 2 + (H2.nights || 1)); nightZone.off = !on;
     if (nk > 0.6 && safe && !NH.shel && !peace) { NH.shel = true; ui.toast('Under a roof. They cannot reach you in here: wait for morning, or sleep.', 4200); } else if (!safe) NH.shel = false;
   }
   const LOOT = { wolf: [1, 1], tiger: [2, 1], bear: [3, 1], elephant: [4, 1], cow: [3, 1], horse: [2, 1], raptor: [2, 1], trike: [4, 1], steg: [4, 1], trex: [6, 2] };
@@ -391,6 +396,7 @@ async function boot() {
     if (god) { health.inv = 0.6; health.flash = Math.max(health.flash, 0.25); audio.thud(0.7); }
     else {
       if (inVeh) dmg *= 0.55;
+      if (kind !== 'fall' && kind !== 'blast') dmg *= (game.diff ? game.diff.dmg : 1);
       dmg = weapons.absorb(dmg);
       health.hp = Math.max(0, health.hp - dmg); health.since = 0; health.inv = how ? 0.45 : 0.9; health.flash = 1;
       audio.hurt(clamp(dmg / 30, 0.35, 1.2));
@@ -402,7 +408,7 @@ async function boot() {
       if (how && !player.mount) {                         // a beast's blow is felt: the view is wrenched to the side it came from, and a pounce or a slam puts you on the ground
         const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw), side = (ax - player.pos.x) * rx + (az - player.pos.z) * rz > 0 ? 1 : -1, sw = how === 'swipeR' ? -1 : how === 'swipeL' ? 1 : -side;
         player.roll = (player.roll || 0) + sw * (how === 'slam' ? 0.3 : how === 'pounce' ? 0.26 : how === 'bite' ? 0.12 : 0.22);
-        if (how === 'slam' || how === 'pounce') { player.knockD = how === 'slam' ? 1.15 : 1.3; player.knockT = player.knockD; player.knockS = sw; player.stun = Math.max(player.stun || 0, 0.75); }
+        if ((how === 'slam' || how === 'pounce') && game.mood) { player.knockD = how === 'slam' ? 1.15 : kind === 'raptor' ? 0.8 : 1.3; player.knockT = player.knockD; player.knockS = sw; player.stun = Math.max(player.stun || 0, 0.75); }
         game.shakeT = Math.max(game.shakeT || 0, how === 'slam' ? 0.75 : how === 'pounce' ? 0.6 : 0.45); combat.slowT = Math.max(combat.slowT, how === 'bite' ? 0.2 : 0.4);
       }
     }
@@ -603,10 +609,16 @@ async function boot() {
   // Horror = no music at all, darker light and thicker haze, nature sounds, the drone, and the haunt events.
   const applyMood = (say) => {
     const m = Number(Settings.get('mood', 1)); game.mood = m;
+    // the three modes are not only a mix of sound: each one changes how hard you are hit, how far the animals notice you, how they press an attack, how much it rains and what walks at night
+    const D = game.diff = [{ name: 'Peace', dmg: 0.55, sense: 0.5, fury: 0, rain: 0.35, wSpeed: 0.85 }, { name: 'Normal', dmg: 1, sense: 1, fury: 1, rain: 1, wSpeed: 1 }, { name: 'Horror', dmg: 1.35, sense: 1.35, fury: 2, rain: 2.8, wSpeed: 1.28 }][m] || { dmg: 1, sense: 1, fury: 1, rain: 1, wSpeed: 1 };
+    animals.sense = dinos.sense = D.sense; animals.fury = dinos.fury = D.fury; sky.moodRain = D.rain; wraiths.speedK = D.wSpeed; document.body.dataset.mood = m;
+    if (say && m === 2 && sky.weatherTarget < 0.3) sky.setWeather(0.85);
+    for (const id of ['segMood', 'segMoodT']) document.querySelectorAll('#' + id + ' button').forEach((b) => b.classList.toggle('on', Number(b.dataset.v) === m));
+    { const b = document.querySelector('#segMoodT button[data-v="' + m + '"]'), dd = document.getElementById('tmoodD'); if (b && dd) dd.textContent = b.title; }
     audio.setMusic(m < 2 && Settings.get('music', 1) === 1); audio.setAmbient(m === 2 || Settings.get('ambient', 0) === 1);
     sky.moodExpo = m === 0 ? 1.1 : m === 2 ? 0.66 : 1; sky.moodFog = m === 2 ? 1.7 : 1;
     haunt.setLevel(m === 2 ? 1 : m === 0 ? 0 : Number(Settings.get('horror', 0)));
-    if (say) ui.toast(['Peaceful mode: calm music, nothing scary', 'Medium mode: music, tension when predators are near', 'Horror mode: no music. Listen.'][m] || '', 2600);
+    if (say) ui.toast(['Peace: calm music, clear skies, animals keep their distance and hit softly. Nothing walks at night.', 'Normal: music, real danger. Predators press their attacks and the dead walk after dark.', 'Horror: no music. Storms, thick dark, the dead come faster and earlier, and everything hits harder. Listen.'][m] || '', 4200);
   };
   game.applyMood = applyMood;
   segOn('segMood', (v) => { Settings.set('mood', v); applyMood(true); });

@@ -49,7 +49,7 @@ export function makeDinos(scene, ctx) {
     a.push = (vx, vz) => { const k = 1 / a.mass; a.kx += vx * k; a.kz += vz * k; const sp = Math.hypot(a.kx, a.kz); if (sp > 20) { a.kx *= 20 / sp; a.kz *= 20 / sp; } a.speed *= 0.7; };
     a.damage = (dmg, fx, fz, head) => {
       if (a.dead) return; a.hp -= dmg; a.hurtT = 1.2; a.shotAt = { x: fx, z: fz };
-      if (a.hp <= 0) { a.dead = true; a.deadT = 0; a.state = 'dead'; if (a.kind !== 'friendly') { /* nothing: carcass drops */ } audio.call(cfg.snd, Math.hypot(a.x - fx, a.z - fz), 0); if (out.onKilled) out.onKilled(a); return; }
+      if (a.hp <= 0) { a.dead = true; a.deadT = 0; a.state = 'dead'; a.dv = Math.min(12, Math.abs(a.speed || 0)); a.hopV = 0; a.fside = Math.random() < 0.5 ? -1 : 1; if (a.kind !== 'friendly') { /* nothing: carcass drops */ } audio.call(cfg.snd, Math.hypot(a.x - fx, a.z - fz), 0); if (out.onKilled) out.onKilled(a); return; }
       if (cfg.kind === 'friendly') { a.state = 'flee'; a.st = 6; const d = Math.hypot(a.x - fx, a.z - fz) || 1; a.tx = a.x + (a.x - fx) / d * 90; a.tz = a.z + (a.z - fz) / d * 90; if (a.leader) a.leader.state = 'flee'; if (rs() < 0.5) audio.call(cfg.snd, d, 0); }
       else if (a.state !== 'chase' && a.state !== 'attack') { a.state = 'chase'; a.stam = cfg.stamina; a.angry = 14; a.warned = false; audio.call(cfg.snd, Math.hypot(a.x - fx, a.z - fz), 0); }
       else a.angry = 14;
@@ -66,9 +66,9 @@ export function makeDinos(scene, ctx) {
     a.pitch += (Math.atan2(hF - hB, L * 2) * 0.8 - a.pitch) * k; a.roll += (-Math.atan2(hL - hR, Wd * 2) * 0.8 - a.roll) * k;
     a.y += (Math.max(hF, hB, hL, hR) * 0.35 + ((hF + hB + hL + hR) / 4) * 0.65 - a.y) * k;
     const m = a.mesh, H = a.sp.height * a.scale;
-    m.position.set(a.x, a.y - 0.04 + (a.model && a.model.animated ? 0 : Math.sin(a.ph * TAU * 2) * 0.015 * a.amp * a.scale), a.z);
+    m.position.set(a.x, a.y - 0.04 + (a.model && a.model.animated ? 0 : Math.sin(a.ph * TAU * 2) * 0.015 * a.amp * a.scale) + (a.hop || 0), a.z);
     if (a.fall > 0) { m.position.y += H * 0.3 * a.fall; m.position.x -= s * 0; }
-    m.rotation.set(a.roll + a.fall * 1.5, -a.h, a.pitch, 'YZX');
+    m.rotation.set(a.roll + a.fall * 1.5 * (a.fside || 1), -a.h, a.pitch, 'YZX');
   }
   function pickTarget(a, maxR) {
     for (let k = 0; k < 10; k++) {
@@ -156,7 +156,11 @@ export function makeDinos(scene, ctx) {
     for (const a of list) {
       const dx = tgt.x - a.x, dz = tgt.z - a.z, d = Math.hypot(dx, dz), cfg = a.cfg, pan = (camR.x * dx + camR.z * dz) / Math.max(1, d); a.dist = d;
       if (a.dead) {
-        a.deadT += dt; a.fall = Math.min(1, a.fall + dt * 0.9); a.speed = 0; a.amp *= 0.9; a.hpT = -0.2;
+        a.deadT += dt; { const u = Math.min(1, a.deadT / (a.kind === 'trex' || a.kind === 'brachio' ? 1.5 : 1.1)); a.fall = Math.max(a.fall, u * u * (3 - 2 * u)); }
+        if (a.dv > 0.05 && d < a.radius + 1.5) a.dv = 0;
+        if (a.dv > 0.05) { a.x += Math.cos(a.h) * a.dv * dt; a.z += Math.sin(a.h) * a.dv * dt; if (a.circ) { a.circ.x = a.x; a.circ.z = a.z; } a.dv *= Math.exp(-3.5 * dt); }
+        if (a.hop > 0) { a.hopV = (a.hopV || 0) - 16 * dt; a.hop = Math.max(0, a.hop + a.hopV * dt); } else if (a.hop < 0) a.hop = 0;
+        a.leap = 0; a.speed = 0; a.amp *= Math.exp(-6 * dt); a.hpT = -0.2;
         if (a.deadT > 90 && d > 140) { a.mesh.visible = false; }
         if (a.deadT > 260 && d > 160 && !a.boss) { a.dead = false; a.hp = a.max; a.fall = 0; a.state = 'idle'; a.x = a.home.x; a.z = a.home.z; pickTarget(a, 20); a.x = a.tx; a.z = a.tz; a.mesh.visible = true; a.deadT = 0; }
         knock(a, dt); place(a, dt); applyUniforms(a, t, dt); continue;
@@ -170,7 +174,7 @@ export function makeDinos(scene, ctx) {
       const far = d > 320 && a.state !== 'chase';
       if (far !== a.dormant) { a.dormant = far; a.mesh.visible = !far; }
       if (far) { if (a.guard && (a.state === 'return' || a.state === 'chase')) { a.x = a.guard.x; a.z = a.guard.z; a.state = 'idle'; a.st = 4; a.cd = 5; a.speed = 0; a.stuck = 0; } continue; }   // out of sight, out of mind: a guard that lost you is back at its post
-      a.mesh.castShadow = d < 90; a.cd -= dt; a.st -= dt; a.hurtT = Math.max(0, a.hurtT - dt); a.angry = Math.max(0, a.angry - dt); a.hpT = 0; a.hyT = 0; a.tail = 0.25;
+      a.mesh.castShadow = d < 90; a.cd -= dt * (out.fury === 2 ? 1.5 : 1); a.st -= dt; a.hurtT = Math.max(0, a.hurtT - dt); a.angry = Math.max(0, a.angry - dt); a.hpT = 0; a.hyT = 0; a.tail = 0.25;
       const toward = Math.atan2(dz, dx);
       if (cfg.kind === 'friendly' || cfg.kind === 'defender') {
         const dfn = cfg.kind === 'defender';
@@ -197,7 +201,7 @@ export function makeDinos(scene, ctx) {
           } else {
             a.speed *= Math.pow(0.001, dt); a.windup += dt; let dh = toward - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += clamp(dh, -cfg.turn * 1.5 * dt, cfg.turn * 1.5 * dt);
             const w = a.windup / 0.55; a.hpT = a.kind === 'trike' ? (w < 1 ? 0.35 : -0.6) : 0.0; a.tail = a.kind === 'steg' ? 0.9 : 0.3;
-            if (w >= 1 && !a.hitDone) { a.hitDone = true; if (d < cfg.reach + a.radius * 0.6 + 1.2 && out.hurt) out.hurt(cfg.dmg, a.x, a.z, a.kind); }
+            if (w >= 1 && !a.hitDone) { a.hitDone = true; if (d < cfg.reach + a.radius * 0.6 + 1.2 && out.hurt) out.hurt(cfg.dmg, a.x, a.z, a.kind, a.kind === 'trike' ? 'slam' : 'swipeR'); if (out.onSlam) out.onSlam(a, 0.9); }
             if (w >= 1.5) { a.state = 'chase'; a.cd = cfg.cd; }
           }
         }
@@ -205,7 +209,7 @@ export function makeDinos(scene, ctx) {
         if (a.leader && a.state === 'wander' && !a.leader.dead && Math.hypot(a.leader.x - a.x, a.leader.z - a.z) > 40) { a.tx = a.leader.x; a.tz = a.leader.z; }
       } else {
         // violent hunters
-        const crouchK = tgt.crouch > 0.5 ? 0.6 : 1, detect = cfg.detect * crouchK * (tgt.speed > 5.5 ? 1.2 : 1) * (tgt.inVehicle ? 1.3 : 1), aggro = cfg.aggro * crouchK * (tgt.inVehicle ? 1.2 : 1);
+        const crouchK = tgt.crouch > 0.5 ? 0.6 : 1, detect = cfg.detect * (out.sense == null ? 1 : out.sense) * crouchK * (tgt.speed > 5.5 ? 1.2 : 1) * (tgt.inVehicle ? 1.3 : 1), aggro = cfg.aggro * (out.sense == null ? 1 : out.sense) * crouchK * (tgt.inVehicle ? 1.2 : 1);
         if (a.state === 'chase' || a.state === 'attack' || a.state === 'charge') hunters++;
         switch (a.state) {
           case 'idle': case 'rest':
@@ -238,7 +242,8 @@ export function makeDinos(scene, ctx) {
             const sp = cfg.run * (a.stam < 1.5 ? (a.kind === 'trex' ? 0.5 : 0.55) : 1) * (a.kind === 'trex' && d > 30 ? 0.92 : 1);
             steer(a, dt, aim, sp, 1.0);
             a.hpT = a.kind === 'trex' ? 0.25 : 0.1; a.tail = 0.35;
-            if (d < cfg.reach + a.radius * 0.45 && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; if (out.onAttack) out.onAttack(a); }
+            if (a.kind === 'raptor' && out.fury !== 0 && d < 7.5 && d > cfg.reach + a.radius * 0.45 + 1.5 && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; a.leap = 1; a.leapD = d - (cfg.reach * 0.5 + a.radius * 0.45); if (out.onAttack) out.onAttack(a); break; }      // a raptor does not walk up and bite: it springs the last few metres
+            if (d < cfg.reach + a.radius * 0.45 && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; a.leap = 0; if (out.onAttack) out.onAttack(a); }
             if (a.guard && Math.hypot(a.x - a.guard.x, a.z - a.guard.z) > a.guard.leash) { a.state = 'return'; a.stuck = 0; a.cd = 6; break; }
             if (d > cfg.lose || a.stam < -6 || a.stuck > 2.5) { a.state = a.guard ? 'return' : 'idle'; a.st = 8; a.cd = 12; a.warned = false; a.stuck = 0; }
             a.nextCall -= dt; if (a.nextCall <= 0) { audio.call(cfg.snd, d, pan); a.nextCall = a.kind === 'trex' ? 6 + rs() * 4 : 2.5 + rs() * 2.5; }
@@ -252,13 +257,22 @@ export function makeDinos(scene, ctx) {
             break;
           }
           case 'attack': {
+            if (a.leap) {
+              const CR = 0.2, AIR = 0.36; a.windup += dt; let dh2 = toward - a.h; dh2 = Math.atan2(Math.sin(dh2), Math.cos(dh2)); a.h += clamp(dh2, -cfg.turn * 2 * dt, cfg.turn * 2 * dt);
+              if (a.windup < CR) { a.speed *= Math.pow(0.001, dt); a.hop = -0.12 * Math.min(1, a.windup / CR); a.hpT = -0.3; }
+              else if (a.windup < CR + AIR) { const u = (a.windup - CR) / AIR, v = a.leapD / AIR; a.x += Math.cos(a.h) * v * dt; a.z += Math.sin(a.h) * v * dt; if (a.circ) { a.circ.x = a.x; a.circ.z = a.z; } a.hop = Math.sin(u * Math.PI) * 0.95; a.hpT = 0.45; a.tail = 0.6; a.speed = v; }
+              else { a.hop = 0; a.speed *= Math.pow(0.01, dt); a.hpT = -0.5;
+                if (!a.hitDone) { a.hitDone = true; if (d < cfg.reach + a.radius * 0.45 + 1.6 && out.hurt) out.hurt(cfg.dmg * 1.2, a.x, a.z, a.kind, 'pounce'); }
+                if (a.windup > CR + AIR + 0.45) { a.state = 'chase'; a.cd = cfg.cd; a.leap = 0; } }
+              break;
+            }
             a.speed *= a.kind === 'raptor' ? Math.pow(0.02, dt) : Math.pow(0.001, dt); a.windup += dt;
             let dh = toward - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += clamp(dh, -cfg.turn * 1.5 * dt, cfg.turn * 1.5 * dt);
             const w = a.windup / (a.kind === 'trex' ? 0.65 : 0.3);
-            if (a.kind === 'trex') { a.hpT = w < 0.7 ? 0.6 * Math.min(1, w / 0.7) : -0.75; a.tail = 0.5; } else { a.hpT = w < 0.7 ? 0.3 : -0.5; }
+            if (a.kind === 'trex') { a.hpT = w < 0.7 ? 0.6 * Math.min(1, w / 0.7) : -0.75; a.tail = 0.5; if (w > 0.6 && w < 1.05 && d > a.radius * 0.6) { a.x += Math.cos(a.h) * 7 * dt; a.z += Math.sin(a.h) * 7 * dt; if (a.circ) { a.circ.x = a.x; a.circ.z = a.z; } } }      // the head goes up, then the whole animal lunges as the jaws come down else { a.hpT = w < 0.7 ? 0.3 : -0.5; }
             if (w >= 1 && !a.hitDone) {
               a.hitDone = true;
-              if (d < cfg.reach + a.radius * 0.45 + 1.4 && out.hurt) out.hurt(cfg.dmg, a.x, a.z, a.kind);
+              if (d < cfg.reach + a.radius * 0.45 + 1.4 && out.hurt) out.hurt(cfg.dmg, a.x, a.z, a.kind, a.kind === 'trex' ? 'slam' : 'bite'); if (a.kind === 'trex' && out.onSlam) out.onSlam(a, 1.3);
               if (a.kind === 'raptor') { const c = Math.cos(a.h), s = Math.sin(a.h); a.speed = 5; a.x += c * 0.0; a.z += s * 0.0; }
             }
             if (w >= 1.5) { a.state = 'chase'; a.cd = cfg.cd; }
@@ -296,6 +310,7 @@ export function makeDinos(scene, ctx) {
       const d = Math.hypot(a.x - x, a.z - z); if (d < R * (a.boss ? 1 : 0.7)) { a.state = 'chase'; a.stam = a.cfg.stamina; a.angry = 20; a.warned = true; a.cd = 0; if (a.boss || rs() < 0.4) audio.call(a.cfg.snd, d, 0); }
     }
   };
+  out.rouse = (x, z, r = 170) => { let n = 0; for (const a of list) if (!a.dead && (a.kind === 'raptor' || a.kind === 'trex') && Math.hypot(a.x - x, a.z - z) < (a.kind === 'trex' ? r * 0.6 : r)) { a.state = 'chase'; a.stam = (a.cfg.stamina || 8) + 8; a.cd = 0; a.warned = true; if (!n) audio.call(a.cfg.snd, 40, 0); n++; } return n; };
   out.removeBoss = (a) => { if (!a) return; a.dead = true; a.deadT = 999; a.mesh.visible = false; a.hp = 0; };
   out.calm = () => { for (const a of list) if (!a.dead && (a.cfg.kind === 'violent' || a.cfg.kind === 'defender')) { a.state = 'idle'; a.st = 6; a.cd = 12; a.angry = 0; a.warned = false; } };
   out.setVisible = (v) => { out.active = v; for (const a of list) a.mesh.visible = v && !a.dormant && !(a.dead && a.deadT > 90); };

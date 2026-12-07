@@ -677,3 +677,13 @@ body.cine #gallopFx{display:none}
 #foodHint kbd{font:700 9px system-ui;background:#0009;border:1px solid #ffffff3a;border-radius:3px;padding:0 4px;margin-right:2px}
 #foodHint b{color:#f1c96a}#foodHint.warn{color:#ffb4a8;opacity:1}
 @media (max-width:560px){#vitals{flex-wrap:wrap;justify-content:center;row-gap:4px}#hpWrap{order:-1;flex:1 1 100%;min-width:190px}#foodHint{white-space:normal;line-height:1.5}}
+
+#intro #tmood{margin-top:14px;max-width:360px;pointer-events:auto}
+#intro #tmood small{display:block;font:700 10px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#eceef290;margin-bottom:6px}
+#intro #tmood .seg{display:flex;gap:6px}
+#intro #tmood .seg button{flex:1;padding:8px 6px;border:1px solid #ffffff30;border-radius:0;background:#ffffff0a;font:700 11px system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#eceef2c0;cursor:pointer;transition:.14s}
+#intro #tmood .seg button:hover{border-color:#f2a900;color:#fff}
+#intro #tmood .seg button.on{background:#f2a900;color:#141000;border-color:#f2a900}
+#intro #tmood .seg button[data-v="2"].on{background:#b3261e;border-color:#b3261e;color:#fff}
+#intro #tmood .seg button[data-v="0"].on{background:#5fbf7a;border-color:#5fbf7a;color:#06200e}
+#intro #tmood p{min-height:30px;margin:8px 0 0;font:12px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eceef2b0}

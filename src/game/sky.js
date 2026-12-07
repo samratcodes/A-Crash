@@ -133,8 +133,8 @@ export class Sky {
     if (this.autoWeather && dt > 0 && dt < 1) {
       this.wxT -= dt;
       if (this.wxT <= 0) {
-        if (this.weatherTarget > 0.3) { this.weatherTarget = 0; this.wxT = 420 + Math.random() * 300; }                     // the rain ends: 7–12 minutes of clear sky
-        else { this.weatherTarget = 0.5 + Math.random() * 0.4; this.wxT = 100 + Math.random() * 80; }                       // a shower of 1.5–3 minutes
+        if (this.weatherTarget > 0.3) { this.weatherTarget = 0; this.wxT = (420 + Math.random() * 300) / (this.moodRain || 1); }                     // the rain ends: 7–12 minutes of clear sky
+        else { const hv = (this.moodRain || 1) > 2; this.weatherTarget = hv ? 0.75 + Math.random() * 0.25 : 0.5 + Math.random() * 0.4; this.wxT = (100 + Math.random() * 80) * (hv ? 1.8 : 1); }                       // a shower of 1.5–3 minutes
       }
     }
     this.weather += (this.weatherTarget - this.weather) * Math.min(1, dt * 0.25);

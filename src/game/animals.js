@@ -240,7 +240,7 @@ export function makeAnimals(scene, ctx) {
       if (far !== a.dormant) { a.dormant = far; a.mesh.visible = !far; }
       if (far) continue;
       a.mesh.castShadow = d < 70;
-      const cfg = a.cfg; a.cd -= dt; a.st -= dt; if (a.bluffCd > 0) a.bluffCd -= dt; a.hpT = 0; a.hyT = 0; a.rear += (0 - a.rear) * Math.min(1, dt * 4); a.ear += (0.25 * Math.sin(t * 1.7 + a.ph * 9) - a.ear) * Math.min(1, dt * 3); a.trunk += (Math.sin(t * 0.9 + a.ph * 7) * 0.1 - a.trunk) * Math.min(1, dt * 3);
+      const cfg = a.cfg, FY = out.fury == null ? 1 : out.fury; a.cd -= dt * (FY === 2 ? 1.5 : 1); a.st -= dt; if (a.bluffCd > 0) a.bluffCd -= dt; a.hpT = 0; a.hyT = 0; a.rear += (0 - a.rear) * Math.min(1, dt * 4); a.ear += (0.25 * Math.sin(t * 1.7 + a.ph * 9) - a.ear) * Math.min(1, dt * 3); a.trunk += (Math.sin(t * 0.9 + a.ph * 7) * 0.1 - a.trunk) * Math.min(1, dt * 3);
       const toward = Math.atan2(dz, dx);
       if (cfg.kind === 'tame') {
         // cows and horses: graze, wander, glance at the player, drift away when someone charges at them
@@ -268,7 +268,7 @@ export function makeAnimals(scene, ctx) {
         if (a.nextCall <= 0 && d < 22) { audio.call(cfg.snd === 'moo' ? (rs() < 0.8 ? 'moo' : 'moo2') : (rs() < 0.5 ? 'whinny' : 'snort'), d, (camR.x * dx + camR.z * dz) / Math.max(1, d)); a.nextCall = 45 + rs() * 60; } else if (a.nextCall <= 0) a.nextCall = 6 + rs() * 8;
       } else {
         // wild animals
-        const detect = cfg.detect * (tgt.crouch > 0.5 ? 0.55 : 1) * (tgt.speed > 5.5 ? 1.25 : 1) * (tgt.inVehicle ? 1.35 : 1), aggro = cfg.aggro * (tgt.crouch > 0.5 ? 0.7 : 1) * (tgt.inVehicle ? 1.25 : 1);
+        const SN = out.sense == null ? 1 : out.sense, detect = cfg.detect * SN * (tgt.crouch > 0.5 ? 0.55 : 1) * (tgt.speed > 5.5 ? 1.25 : 1) * (tgt.inVehicle ? 1.35 : 1), aggro = cfg.aggro * SN * (tgt.crouch > 0.5 ? 0.7 : 1) * (tgt.inVehicle ? 1.25 : 1);
         hunters += a.state === 'chase' || a.state === 'charge' || a.state === 'attack' ? 1 : 0;
         const alive = !flags.dead;
         if ((a.kind === 'tiger' || a.kind === 'bear') && !a.guard && huntPrey(a, dt, d, alive, t)) { knock(a, dt); gait(a, dt); place(a, dt); applyUniforms(a, t, dt); continue; }
@@ -328,7 +328,7 @@ export function makeAnimals(scene, ctx) {
                 break;
               }
               if (a.surge > 0) { a.surge -= dt; a.speed = Math.min(cfg.run * 1.3, a.speed + cfg.run * 0.6 * dt); } }
-            const leapR = a.kind === 'tiger' ? 8.5 : a.kind === 'wolf' ? 4.6 : 0;           // big cats spring from well out; a wolf darts the last few metres
+            const leapR = a.kind === 'tiger' ? (FY === 2 ? 10.5 : 8.5) : a.kind === 'wolf' ? 4.6 : 0;           // big cats spring from well out; a wolf darts the last few metres
             if (leapR && d < leapR && d > hold + 1.2 && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; a.swipe = 0; a.combo = 0; a.bite2 = false; a.leap = 1; a.leapD = d - hold * 0.75; a.hop = 0; if (out.onAttack) out.onAttack(a); break; }
             if (d < Math.max(cfg.reach + 0.6, hold + 0.7) && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; a.swipe = 0; a.combo = 0; a.bite2 = false; a.leap = 0; if (out.onAttack) out.onAttack(a); }
             if (a.guard && Math.hypot(a.x - a.guard.x, a.z - a.guard.z) > a.guard.leash) { a.state = 'return'; a.stuck = 0; break; }
@@ -356,7 +356,7 @@ export function makeAnimals(scene, ctx) {
                 a.hop = 0; a.rear += (0 - a.rear) * Math.min(1, dt * 10); a.speed *= Math.pow(0.001, dt);
                 if (a.kind === 'tiger' && a.hitDone && d > frontOf(a) + 0.5 && a.windup < CR + AIR + 0.5) { const p = { x: a.x + Math.cos(a.h) * 5 * dt, z: a.z + Math.sin(a.h) * 5 * dt }; grid.resolve(p, cfg.r, a.y); structures.collide(p, cfg.r, a.y); a.x = p.x; a.z = p.z; a.circ.x = a.x; a.circ.z = a.z; }      // it stays on you after the pounce, it does not land and stand back
                 if (!a.hitDone) { a.hitDone = true; if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 2.0 && out.hurt) out.hurt(cfg.dmg * (a.kind === 'tiger' ? 1.25 : 1), a.x, a.z, a.kind, 'pounce'); audio.call('growl', d, 0); if (out.onSlam) out.onSlam(a, 0.55); }
-                if (a.kind === 'tiger' && !a.bite2 && a.windup > CR + AIR + 0.42) { a.bite2 = true; if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 1.2 && out.hurt) out.hurt(cfg.dmg * 0.5, a.x, a.z, a.kind, 'bite'); }
+                if (a.kind === 'tiger' && FY > 0 && !a.bite2 && a.windup > CR + AIR + 0.42) { a.bite2 = true; if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 1.2 && out.hurt) out.hurt(cfg.dmg * 0.5, a.x, a.z, a.kind, 'bite'); }
                 if (a.windup > CR + AIR + 0.7) { a.state = 'chase'; a.cd = cfg.cd; a.leap = 0; }
               }
               break;
@@ -368,7 +368,7 @@ export function makeAnimals(scene, ctx) {
               a.rear += ((ws < 0.45 ? 0.5 : -0.12) - a.rear) * Math.min(1, dt * 12); a.roll = Math.sin(Math.min(1, ws) * Math.PI) * 0.2 * sd;
               if (ws > 0.1 && ws < 0.7 && d > frontOf(a) * 0.5) { const v = Math.max(4.5, Math.min(12, (d - frontOf(a)) * 5)), p = { x: a.x + Math.cos(a.h) * v * dt, z: a.z + Math.sin(a.h) * v * dt }; a.speed = v; grid.resolve(p, cfg.r, a.y); a.x = p.x; a.z = p.z; a.circ.x = a.x; a.circ.z = a.z; }
               if (ws >= 0.5 && !a.hitDone) { a.hitDone = true; if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 1.4 && out.hurt) out.hurt(cfg.dmg * 0.45, a.x, a.z, a.kind, sd > 0 ? 'swipeR' : 'swipeL'); audio.call('growl', d, 0); }
-              if (ws >= 1) { a.roll = 0; if (d < frontOf(a) + 6.5 && a.combo < 2) { a.combo++; a.swipe = a.combo; a.windup = 0; a.hitDone = false; } else { a.swipe = 0; a.combo = 0; a.state = 'chase'; a.cd = cfg.cd; } }
+              if (ws >= 1) { a.roll = 0; if (d < frontOf(a) + 6.5 && a.combo < FY) { a.combo++; a.swipe = a.combo; a.windup = 0; a.hitDone = false; } else { a.swipe = 0; a.combo = 0; a.state = 'chase'; a.cd = cfg.cd; } }
               break;
             }
             const w = a.windup / (a.kind === 'elephant' ? 0.7 : a.kind === 'bear' ? 0.95 : 0.4);
@@ -381,7 +381,7 @@ export function makeAnimals(scene, ctx) {
               if (a.kind === 'bear' && out.onSlam) out.onSlam(a, 1);
               if (a.kind === 'tiger' || a.kind === 'bear' || a.kind === 'wolf') audio.call('growl', d, 0);
             }
-            if (w >= 1.5) { if (a.kind === 'bear' && d < frontOf(a) + 6.5 && alive) { a.combo = 1; a.swipe = 1; a.windup = 0; a.hitDone = false; } else { a.state = 'chase'; a.cd = cfg.cd; } }
+            if (w >= 1.5) { if (a.kind === 'bear' && FY > 0 && d < frontOf(a) + 6.5 && alive) { a.combo = 1; a.swipe = 1; a.windup = 0; a.hitDone = false; } else { a.state = 'chase'; a.cd = cfg.cd; } }
             break;
           }
         }

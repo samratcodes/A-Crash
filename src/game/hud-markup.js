@@ -13,6 +13,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
         <button data-go="settings"><b>Settings</b></button>
         <button data-go="controls"><b>Controls</b></button>
       </nav>
+      <div id="tmood"><small>Mode</small><div class="seg" id="segMoodT"><button data-v="0" title="Peace: calm music, clear skies. Animals keep their distance and hit softly. Nothing walks at night.">Peace</button><button data-v="1" title="Normal: music and real danger. Predators press their attacks. The dead walk after dark.">Normal</button><button data-v="2" title="Horror: no music. Storms and thick dark. The dead come earlier and faster. Everything hits harder.">Horror</button></div><p id="tmoodD"></p></div>
       <section id="tsub" class="hidden">
         <div id="pMode" class="hidden"><h2 id="pmT"></h2><p id="pmD"></p>
           <button class="opt" id="bCont"><b>Continue</b><small id="bContS"></small></button>

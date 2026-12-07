@@ -94,7 +94,7 @@ export function makeWraiths(game) {
         w.fallA = (w.fallA || 0) + ((lying ? 1 : 0) - (w.fallA || 0)) * Math.min(1, dt * (lying ? 9 : 5));
         // a shambling walk straight at you: slow, a little quicker at night and once it is close
         w.stagger = (w.stagger || 0) - dt;
-        const rising = w.model && w.vis < 0.95, speed = down || rising || w.stagger > 0 ? 0 : (1.9 + 0.8 * (st.night || 0)) * (d < 7 ? 1.35 : 1);
+        const rising = w.model && w.vis < 0.95, speed = down || rising || w.stagger > 0 ? 0 : (1.9 + 0.8 * (st.night || 0)) * (d < 7 ? 1.35 : 1) * (out.speedK || 1);
         if (!down && d > 1.6) { w.x += dx / d * speed * dt; w.z += dz / d * speed * dt; }
         w.y += (groundH(w.x, w.z) - w.y) * Math.min(1, dt * 8);
         // it winds up before it claws: that is the moment time slows and a shove knocks it over
