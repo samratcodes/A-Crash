@@ -238,6 +238,8 @@ async function boot() {
   let weapons_onHit = null, howlCool = 0; const _hp = new THREE.Vector3();
   const facing = (a, maxD, cosMin) => { const dx = a.x - player.pos.x, dz = a.z - player.pos.z, d = Math.hypot(dx, dz); if (d > maxD) return false; if (d < 1.6) return true; return (-Math.sin(player.yaw) * dx - Math.cos(player.yaw) * dz) / d > cosMin; };
   const onAttack = (a) => { if (game.dead || game.cine || player.seated || state !== 'playing') return; combat.target = a; if (combat.slowCd <= 0) { combat.slowT = 0.7; combat.slowCd = 14; } };
+  animals.onSlam = (a, pw) => { if (state !== 'playing') return; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d > 16) return; const k = pw * (1 - d / 16); game.shakeT = Math.max(game.shakeT || 0, 0.5 * k); audio.thud(0.5 + 0.7 * k); const fx = a.x + Math.cos(a.h) * 1.4, fz = a.z + Math.sin(a.h) * 1.4; if (weapons.impact) weapons.impact(fx, groundH(fx, fz) + 0.1, fz, 1.2 + pw); };
+  animals.onRoar = (a) => { if (state !== 'playing') return; const d = Math.hypot(a.x - player.pos.x, a.z - player.pos.z); if (d < 18) game.shakeT = Math.max(game.shakeT || 0, 0.3 * (1 - d / 18)); };
   animals.onAttack = onAttack; dinos.onAttack = onAttack;
   function shove() {
     if (game.dead || game.cine || player.seated || player.mount || combat.pushCd > 0) return;
@@ -380,7 +382,7 @@ async function boot() {
   const DEATH = { tiger: 'Mauled by a tiger', bear: 'Mauled by a bear', elephant: 'Trampled by an elephant', lava: 'You fell into the volcano', trex: 'Eaten by a Tyrannosaurus', raptor: 'Torn apart by raptors', trike: 'Gored by a Triceratops', steg: 'Struck by a Stegosaurus', wolf: 'Torn apart by wolves', wraith: 'The dark took you', blast: 'Blown up by a grenade' };
   // how hard each creature throws the player when it connects (m/s)
   const KB = { wolf: 2.5, tiger: 5, bear: 9, elephant: 24, trex: 32, raptor: 3.5, trike: 22, steg: 19, wraith: 1.5, blast: 16 };   // a bite staggers you; only the giants and blasts throw you
-  function hurtPlayer(dmg, ax, az, kind) {
+  function hurtPlayer(dmg, ax, az, kind, how) {
     if (game.dead || game.cine || health.inv > 0 || state !== 'playing') return;
     if (heli.seated && heli.alt > 4) return;               // nothing on the ground can reach a helicopter in the air
     const inVeh = !!player.seated, god = game.mode === 'open', kb = KB[kind] || 11;
@@ -390,13 +392,19 @@ async function boot() {
     else {
       if (inVeh) dmg *= 0.55;
       dmg = weapons.absorb(dmg);
-      health.hp = Math.max(0, health.hp - dmg); health.since = 0; health.inv = 0.9; health.flash = 1;
+      health.hp = Math.max(0, health.hp - dmg); health.since = 0; health.inv = how ? 0.45 : 0.9; health.flash = 1;
       audio.hurt(clamp(dmg / 30, 0.35, 1.2));
     }
     if (inVeh) vehicles.knock(ax, az, kb * 0.65);
     else {
       const k = kind === 'blast' ? 1 : 1.0; player.vel.x += dx / d * kb * k; player.vel.z += dz / d * kb * k; if (kb > 12) { player.vel.y = Math.max(player.vel.y, 4.2 + kb * 0.14); player.grounded = false; } player.stun = kb > 12 ? 0.4 + kb * 0.012 : 0.12;
       player.pitch = clamp(player.pitch + (kb > 12 ? 0.05 + kb * 0.004 : 0.015), -1.5, 1.5); game.shakeT = Math.max(game.shakeT || 0, 0.35 + kb * 0.01);
+      if (how && !player.mount) {                         // a beast's blow is felt: the view is wrenched to the side it came from, and a pounce or a slam puts you on the ground
+        const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw), side = (ax - player.pos.x) * rx + (az - player.pos.z) * rz > 0 ? 1 : -1, sw = how === 'swipeR' ? -1 : how === 'swipeL' ? 1 : -side;
+        player.roll = (player.roll || 0) + sw * (how === 'slam' ? 0.3 : how === 'pounce' ? 0.26 : how === 'bite' ? 0.12 : 0.22);
+        if (how === 'slam' || how === 'pounce') { player.knockD = how === 'slam' ? 1.15 : 1.3; player.knockT = player.knockD; player.knockS = sw; player.stun = Math.max(player.stun || 0, 0.75); }
+        game.shakeT = Math.max(game.shakeT || 0, how === 'slam' ? 0.75 : how === 'pounce' ? 0.6 : 0.45); combat.slowT = Math.max(combat.slowT, how === 'bite' ? 0.2 : 0.4);
+      }
     }
     if (!god && health.hp <= 0) die(kind);
   }

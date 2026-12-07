@@ -319,7 +319,7 @@ export function makeAnimals(scene, ctx) {
             // threat display before the charge, as the real animals do: a bear stands to its full height and roars; an elephant stops,
             // spreads its ears, throws its trunk up and trumpets, stamping. Then it comes, faster than before.
             { const DISP = a.kind === 'bear' ? [11, 1.5] : a.kind === 'elephant' ? [19, 1.8] : null, nowT = performance.now();
-              if (DISP && !(a.dispT > 0) && !(a.bluffCd > 0) && d < DISP[0] && d > hold + 3 && !(a.wary > 0)) { a.bluffCd = 30; a.dispT = DISP[1]; audio.call(a.kind === 'elephant' ? 'trumpet' : 'bear', d, 0); }
+              if (DISP && !(a.dispT > 0) && !(a.bluffCd > 0) && d < DISP[0] && d > hold + 3 && !(a.wary > 0)) { a.bluffCd = 30; a.dispT = DISP[1]; if (out.onRoar) out.onRoar(a); audio.call(a.kind === 'elephant' ? 'trumpet' : 'bear', d, 0); }
               if (a.dispT > 0) {
                 a.dispT -= dt; a.speed *= Math.pow(0.0005, dt); let dh = toward - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += clamp(dh, -cfg.turn * 2 * dt, cfg.turn * 2 * dt);
                 if (a.kind === 'bear') { a.rear += (1.0 - a.rear) * Math.min(1, dt * 16); a.hpT = -0.2; }
@@ -329,8 +329,8 @@ export function makeAnimals(scene, ctx) {
               }
               if (a.surge > 0) { a.surge -= dt; a.speed = Math.min(cfg.run * 1.3, a.speed + cfg.run * 0.6 * dt); } }
             const leapR = a.kind === 'tiger' ? 8.5 : a.kind === 'wolf' ? 4.6 : 0;           // big cats spring from well out; a wolf darts the last few metres
-            if (leapR && d < leapR && d > hold + 1.2 && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; a.leap = 1; a.leapD = d - hold * 0.75; a.hop = 0; if (out.onAttack) out.onAttack(a); break; }
-            if (d < Math.max(cfg.reach + 0.6, hold + 0.7) && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; a.leap = 0; if (out.onAttack) out.onAttack(a); }
+            if (leapR && d < leapR && d > hold + 1.2 && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; a.swipe = 0; a.combo = 0; a.bite2 = false; a.leap = 1; a.leapD = d - hold * 0.75; a.hop = 0; if (out.onAttack) out.onAttack(a); break; }
+            if (d < Math.max(cfg.reach + 0.6, hold + 0.7) && a.cd <= 0) { a.state = 'attack'; a.windup = 0; a.hitDone = false; a.swipe = 0; a.combo = 0; a.bite2 = false; a.leap = 0; if (out.onAttack) out.onAttack(a); }
             if (a.guard && Math.hypot(a.x - a.guard.x, a.z - a.guard.z) > a.guard.leash) { a.state = 'return'; a.stuck = 0; break; }
             if (d > cfg.lose || a.stam < -5 || a.stuck > 2.5) { a.state = a.guard ? 'return' : 'idle'; a.st = 8; a.cd = 10; a.warned = false; a.stuck = 0; }
             a.nextCall -= dt; if (a.nextCall <= 0) { audio.call(cfg.snd, d, (camR.x * dx + camR.z * dz) / Math.max(1, d)); a.nextCall = 4 + rs() * 3; }
@@ -354,23 +354,34 @@ export function makeAnimals(scene, ctx) {
                 a.hop = Math.sin(u * Math.PI) * HOP; a.rear += ((u < 0.5 ? 0.55 : -0.3) - a.rear) * Math.min(1, dt * 12); a.speed = v;
               } else {
                 a.hop = 0; a.rear += (0 - a.rear) * Math.min(1, dt * 10); a.speed *= Math.pow(0.001, dt);
-                if (!a.hitDone) { a.hitDone = true; if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 2.0 && out.hurt) out.hurt(cfg.dmg * (a.kind === 'tiger' ? 1.25 : 1), a.x, a.z, a.kind); audio.call('growl', d, 0); }
+                if (a.kind === 'tiger' && a.hitDone && d > frontOf(a) + 0.5 && a.windup < CR + AIR + 0.5) { const p = { x: a.x + Math.cos(a.h) * 5 * dt, z: a.z + Math.sin(a.h) * 5 * dt }; grid.resolve(p, cfg.r, a.y); structures.collide(p, cfg.r, a.y); a.x = p.x; a.z = p.z; a.circ.x = a.x; a.circ.z = a.z; }      // it stays on you after the pounce, it does not land and stand back
+                if (!a.hitDone) { a.hitDone = true; if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 2.0 && out.hurt) out.hurt(cfg.dmg * (a.kind === 'tiger' ? 1.25 : 1), a.x, a.z, a.kind, 'pounce'); audio.call('growl', d, 0); if (out.onSlam) out.onSlam(a, 0.55); }
+                if (a.kind === 'tiger' && !a.bite2 && a.windup > CR + AIR + 0.42) { a.bite2 = true; if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 1.2 && out.hurt) out.hurt(cfg.dmg * 0.5, a.x, a.z, a.kind, 'bite'); }
                 if (a.windup > CR + AIR + 0.7) { a.state = 'chase'; a.cd = cfg.cd; a.leap = 0; }
               }
               break;
             }
             a.speed *= Math.pow(0.001, dt); a.windup += dt;
             let dh = toward - a.h; dh = Math.atan2(Math.sin(dh), Math.cos(dh)); a.h += clamp(dh, -cfg.turn * 1.5 * dt, cfg.turn * 1.5 * dt);
+            if (a.kind === 'bear' && a.swipe) {                                            // it does not hit once and wait: it keeps coming, a paw from each side
+              const ws = a.windup / 0.55, sd = a.swipe % 2 ? 1 : -1;
+              a.rear += ((ws < 0.45 ? 0.5 : -0.12) - a.rear) * Math.min(1, dt * 12); a.roll = Math.sin(Math.min(1, ws) * Math.PI) * 0.2 * sd;
+              if (ws > 0.1 && ws < 0.7 && d > frontOf(a) * 0.5) { const v = Math.max(4.5, Math.min(12, (d - frontOf(a)) * 5)), p = { x: a.x + Math.cos(a.h) * v * dt, z: a.z + Math.sin(a.h) * v * dt }; a.speed = v; grid.resolve(p, cfg.r, a.y); a.x = p.x; a.z = p.z; a.circ.x = a.x; a.circ.z = a.z; }
+              if (ws >= 0.5 && !a.hitDone) { a.hitDone = true; if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 1.4 && out.hurt) out.hurt(cfg.dmg * 0.45, a.x, a.z, a.kind, sd > 0 ? 'swipeR' : 'swipeL'); audio.call('growl', d, 0); }
+              if (ws >= 1) { a.roll = 0; if (d < frontOf(a) + 6.5 && a.combo < 2) { a.combo++; a.swipe = a.combo; a.windup = 0; a.hitDone = false; } else { a.swipe = 0; a.combo = 0; a.state = 'chase'; a.cd = cfg.cd; } }
+              break;
+            }
             const w = a.windup / (a.kind === 'elephant' ? 0.7 : a.kind === 'bear' ? 0.95 : 0.4);
             if (a.kind === 'bear') { a.rear = Math.min(1, a.rear + ((w < 0.78 ? 1.4 : -0.25) - a.rear) * Math.min(1, dt * (w < 0.78 ? 9 : 15))); if (w > 0.78 && w < 1.05 && d > frontOf(a) * 0.5) { const p = { x: a.x + Math.cos(a.h) * 5 * dt, z: a.z + Math.sin(a.h) * 5 * dt }; grid.resolve(p, cfg.r, a.y); a.x = p.x; a.z = p.z; a.circ.x = a.x; a.circ.z = a.z; } }       // up on its hind legs, then the whole weight comes down and forward
             else if (a.kind === 'tiger' || a.kind === 'wolf') { a.hpT = 0.0; a.rear += (0.7 * Math.min(1, w) - a.rear) * Math.min(1, dt * 12); }
             else { a.rear += (0.6 * Math.min(1, w) - a.rear) * Math.min(1, dt * 10); a.trunk += (1.0 - a.trunk) * Math.min(1, dt * 8); }
             if (w >= 1 && !a.hitDone) {
               a.hitDone = true;
-              if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 1.7 && out.hurt) { out.hurt(cfg.dmg, a.x, a.z, a.kind); }
+              if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 1.7 && out.hurt) { out.hurt(cfg.dmg, a.x, a.z, a.kind, a.kind === 'bear' ? 'slam' : 'hit'); }
+              if (a.kind === 'bear' && out.onSlam) out.onSlam(a, 1);
               if (a.kind === 'tiger' || a.kind === 'bear' || a.kind === 'wolf') audio.call('growl', d, 0);
             }
-            if (w >= 1.5) { a.state = 'chase'; a.cd = cfg.cd; }
+            if (w >= 1.5) { if (a.kind === 'bear' && d < frontOf(a) + 6.5 && alive) { a.combo = 1; a.swipe = 1; a.windup = 0; a.hitDone = false; } else { a.state = 'chase'; a.cd = cfg.cd; } }
             break;
           }
         }

@@ -349,7 +349,9 @@ export class Player {
     const cam = this.camera;
     cam.position.set(pos.x + rx * bobX, pos.y + bobY, pos.z + rz * bobX);
     if (this.mount && this.ride && (this.thirdK || 0) < 0.99) { const f = 1 - (this.thirdK || 0); cam.position.x += this.ride.dx * 0.3 * f; cam.position.z += this.ride.dz * 0.3 * f; cam.position.y += 0.5 * f; }   // first person in the saddle: sit tall enough to see over the horse's neck
-    cam.rotation.set(this.pitch, this.yaw, this.roll, 'YXZ');
+    let kp = 0, kr = 0;
+    if (this.knockT > 0) { this.knockT -= dt; const T = this.knockD || 1, u = 1 - Math.max(0, this.knockT) / T, k = u < 0.12 ? u / 0.12 : u > 0.5 ? Math.max(0, (1 - u) / 0.5) : 1, e = k * k * (3 - 2 * k); cam.position.y -= 0.72 * e; kp = 0.26 * e; kr = (this.knockS || 1) * 0.38 * e; }      // knocked down: the view drops, tips over and looks up at what did it, then you get back up
+    cam.rotation.set(this.pitch + kp, this.yaw, this.roll + kr, 'YXZ');
     // third person: the camera pulls back over the right shoulder (and never goes under the ground)
     this.thirdK = (this.thirdK || 0) + ((this.third ? 1 : 0) - (this.thirdK || 0)) * Math.min(1, dt * 7);
     if (this.thirdK > 0.01) { const k = this.thirdK, cp = Math.cos(this.pitch), fx = -Math.sin(this.yaw) * cp, fy = Math.sin(this.pitch), fz = -Math.cos(this.yaw) * cp; const gal = this.mount ? Math.min(1, Math.max(0, (hSpeed - 7) / 7)) : 0; let B = (this.mount ? 6.2 + 1.2 * gal : 3.7) * k; if (this.structures && this.structures.collide) { const q = { x: 0, z: 0 }; for (let d = 0.6; d <= 3.7 * k + 0.01; d += 0.35) { q.x = pos.x - fx * d; q.z = pos.z - fz * d; const qx = q.x, qz = q.z; this.structures.collide(q, 0.3, pos.y - fy * d - 0.6); if (Math.abs(q.x - qx) + Math.abs(q.z - qz) > 0.02) { B = Math.max(0.3, d - 0.5); break; } } } const sh = this.mount ? 0 : 0.55, up = this.mount ? 1.35 - 0.35 * gal : 0.45, ph = this.mount ? (this.mount.ph || 0) : 0, bob = this.mount ? Math.sin(ph * Math.PI * 4) * (0.018 + 0.03 * gal) * k : 0;
