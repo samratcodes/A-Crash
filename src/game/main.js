@@ -408,7 +408,7 @@ async function boot() {
       if (how && !player.mount) {                         // a beast's blow is felt: the view is wrenched to the side it came from, and a pounce or a slam puts you on the ground
         const rx = Math.cos(player.yaw), rz = -Math.sin(player.yaw), side = (ax - player.pos.x) * rx + (az - player.pos.z) * rz > 0 ? 1 : -1, sw = how === 'swipeR' ? -1 : how === 'swipeL' ? 1 : -side;
         player.roll = (player.roll || 0) + sw * (how === 'slam' ? 0.3 : how === 'pounce' ? 0.26 : how === 'bite' ? 0.12 : 0.22);
-        if ((how === 'slam' || how === 'pounce') && game.mood) { player.knockD = how === 'slam' ? 1.15 : kind === 'raptor' ? 0.8 : 1.3; player.knockT = player.knockD; player.knockS = sw; player.stun = Math.max(player.stun || 0, 0.75); }
+        if ((how === 'slam' || how === 'pounce') && game.mood) { player.knockD = how === 'slam' ? 1.15 : kind === 'raptor' || kind === 'wolf' ? 0.75 : 1.3; player.knockT = player.knockD; player.knockS = sw; player.stun = Math.max(player.stun || 0, 0.75); }
         game.shakeT = Math.max(game.shakeT || 0, how === 'slam' ? 0.75 : how === 'pounce' ? 0.6 : 0.45); combat.slowT = Math.max(combat.slowT, how === 'bite' ? 0.2 : 0.4);
       }
     }

@@ -367,7 +367,7 @@ export function makeAnimals(scene, ctx) {
               const ws = a.windup / 0.55, sd = a.swipe % 2 ? 1 : -1;
               a.rear += ((ws < 0.45 ? 0.5 : -0.12) - a.rear) * Math.min(1, dt * 12); a.roll = Math.sin(Math.min(1, ws) * Math.PI) * 0.2 * sd;
               if (ws > 0.1 && ws < 0.7 && d > frontOf(a) * 0.5) { const v = Math.max(4.5, Math.min(12, (d - frontOf(a)) * 5)), p = { x: a.x + Math.cos(a.h) * v * dt, z: a.z + Math.sin(a.h) * v * dt }; a.speed = v; grid.resolve(p, cfg.r, a.y); a.x = p.x; a.z = p.z; a.circ.x = a.x; a.circ.z = a.z; }
-              if (ws >= 0.5 && !a.hitDone) { a.hitDone = true; if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 1.4 && out.hurt) out.hurt(cfg.dmg * 0.45, a.x, a.z, a.kind, sd > 0 ? 'swipeR' : 'swipeL'); audio.call('growl', d, 0); }
+              if (ws >= 0.5 && !a.hitDone) { a.hitDone = true; if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 1.4 && out.hurt) out.hurt(cfg.dmg * 0.25, a.x, a.z, a.kind, sd > 0 ? 'swipeR' : 'swipeL'); audio.call('growl', d, 0); }
               if (ws >= 1) { a.roll = 0; if (d < frontOf(a) + 6.5 && a.combo < FY) { a.combo++; a.swipe = a.combo; a.windup = 0; a.hitDone = false; } else { a.swipe = 0; a.combo = 0; a.state = 'chase'; a.cd = cfg.cd; } }
               break;
             }
@@ -377,8 +377,8 @@ export function makeAnimals(scene, ctx) {
             else { a.rear += (0.6 * Math.min(1, w) - a.rear) * Math.min(1, dt * 10); a.trunk += (1.0 - a.trunk) * Math.min(1, dt * 8); }
             if (w >= 1 && !a.hitDone) {
               a.hitDone = true;
-              if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 1.7 && out.hurt) { out.hurt(cfg.dmg, a.x, a.z, a.kind, a.kind === 'bear' ? 'slam' : 'hit'); }
-              if (a.kind === 'bear' && out.onSlam) out.onSlam(a, 1);
+              if (d < Math.max(cfg.reach, frontOf(a) + 0.6) + 1.7 && out.hurt) { out.hurt(cfg.dmg, a.x, a.z, a.kind, a.kind === 'bear' || a.kind === 'elephant' ? 'slam' : 'hit'); }
+              if ((a.kind === 'bear' || a.kind === 'elephant') && out.onSlam) out.onSlam(a, a.kind === 'elephant' ? 1.3 : 1);
               if (a.kind === 'tiger' || a.kind === 'bear' || a.kind === 'wolf') audio.call('growl', d, 0);
             }
             if (w >= 1.5) { if (a.kind === 'bear' && FY > 0 && d < frontOf(a) + 6.5 && alive) { a.combo = 1; a.swipe = 1; a.windup = 0; a.hitDone = false; } else { a.state = 'chase'; a.cd = cfg.cd; } }
