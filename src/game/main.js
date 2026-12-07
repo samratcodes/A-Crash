@@ -692,7 +692,7 @@ async function boot() {
     const bikeV = player.seated && player.seated.kind === 'bike' && vehicles.thirdCam() ? player.seated : null;
     const carV = player.seated && (player.seated.kind === 'jeep' || player.seated.kind === 'truck') && player.seated.driver && vehicles.thirdCam() ? player.seated : null;
     const on = (!player.seated || bikeV || carV) && !game.cine && !game.filmOn && state !== 'ready' && player.mode !== 'fly' && player.mode !== 'swim' && !(player.thirdK > 0.02 && player.thirdK < 0.5) && !game.dead;
-    const third = (player.thirdK || 0) > 0.5 || !!bikeV || !!carV, mode = !on ? 'off' : third ? 'third' : 'first';
+    const third = (player.thirdK || 0) > 0.5 || !!bikeV || !!carV || (!!game.wakeCam && !(game.wakeCam.fp > 0.93)), mode = !on ? 'off' : third ? 'third' : 'first';
     if (mode !== avatar.mode) { avatar.mode = mode; g.visible = mode !== 'off'; g.traverse((n) => { if (n.isMesh && n.userData.mat) n.material = mode === 'first' ? n.userData.ghost : n.userData.mat; }); }
     const look = mode === 'first' && (player.crouch || 0) < 0.15 && !player.mount;      // the body you see when you look down
     if (avatar.v) avatar.v.visible = look;
@@ -703,6 +703,16 @@ async function boot() {
       const G = R.g, B = R.B; if (!G.visible) continue; const back = G === avatar.v ? 0.24 : 0;
       G.position.set(player.pos.x - (rid ? Math.cos(rid.h) * 0.32 : 0) + Math.sin(player.yaw) * back, player.pos.y - player.eye + (rid ? 0.86 : 0), player.pos.z - (rid ? Math.sin(rid.h) * 0.32 : 0) + Math.cos(player.yaw) * back); G.rotation.set(0, rid ? -rid.h + Math.PI / 2 : player.yaw + Math.PI, 0); G.updateMatrixWorld(true);
       for (const k in R.base) B[k].quaternion.copy(R.base[k]);
+      if (game.wakePose != null && game.wakeCam) {
+        // waking in the grass: on his back, then sitting up, then a crouch, then on his feet. Four poses, blended.
+        const k = game.wakePose, K = [[-0.84, 0, 0.12, -1.45, 0.15, 0.25], [-0.8, -1.25, 0.3, -0.32, -0.1, 0.5], [-0.39, -1.8, 1.5, 0.5, -0.4, -0.5], [0, 0, 0, 0, 0, 0]], T = [0, 0.4, 0.72, 1];
+        let i = 0; while (i < 2 && k > T[i + 1]) i++; const u0 = clamp((k - T[i]) / (T[i + 1] - T[i]), 0, 1), u = u0 * u0 * (3 - 2 * u0), P = K[i].map((v, j) => v + (K[i + 1][j] - v) * u);
+        G.position.y += P[0]; G.updateMatrixWorld(true); G.getWorldQuaternion(_bq); _bl.set(1, 0, 0).applyQuaternion(_bq);
+        turn(B.Spine, _bl.x, _bl.y, _bl.z, P[3]); if (B.Neck) turn(B.Neck, _bl.x, _bl.y, _bl.z, P[4]);
+        for (const [side, sg] of [['Left', 1], ['Right', -1]]) { turn(B[side + 'UpLeg'], _bl.x, _bl.y, _bl.z, P[1] * (sg > 0 ? 1 : 0.93)); turn(B[side + 'Leg'], _bl.x, _bl.y, _bl.z, P[2] * (sg > 0 ? 1 : 0.9)); turn(B[side + 'Arm'], _bl.x, _bl.y, _bl.z, P[5]); turn(B[side + 'ForeArm'], _bl.x, _bl.y, _bl.z, P[5] * 0.5); }
+        if (game.wakeLook != null && k > 0.3) { let dy = game.wakeLook - player.yaw; dy = clamp(Math.atan2(Math.sin(dy), Math.cos(dy)), -1.1, 1.1) * clamp((k - 0.3) / 0.3, 0, 1); avatar.lookS = (avatar.lookS || 0) + (dy - (avatar.lookS || 0)) * Math.min(1, dt * 2.2); if (B.Neck) turn(B.Neck, 0, 1, 0, avatar.lookS * 0.55); if (B.Head) turn(B.Head, 0, 1, 0, avatar.lookS * 0.3); turn(B.Spine, 0, 1, 0, avatar.lookS * 0.15); }
+        G.updateMatrixWorld(true); continue;
+      }
       if (carV) {
         // at the wheel of the jeep or the truck: the same man, sat where the stand-in driver was modelled, arms out to the wheel
         const F = carV.grp, bb = carV.driver.geometry.boundingBox; F.updateWorldMatrix(true, false);
@@ -799,6 +809,8 @@ async function boot() {
     heli.update(psdt, U.uTime.value);
     homestead.update(psdt, U.uTime.value);
     const pos = player.pos, camPos = camera.position;
+    if (game.wakeCam && state === 'playing') { const W = game.wakeCam; camPos.set(W.x, W.y, W.z); camera.lookAt(W.lx, W.ly, W.lz); if (Math.abs(camera.fov - W.fov) > 0.05) { camera.fov = W.fov; camera.updateProjectionMatrix(); } camera.updateMatrixWorld(); game.wakeFov = true; }
+    else if (game.wakeFov) { game.wakeFov = false; camera.fov = player.fov || player.baseFov || 72; camera.updateProjectionMatrix(); }
     dimension.update(dt, state === 'playing');
     if (dinos.shake > 0.0004 && dimension.dim) camPos.y += Math.sin(U.uTime.value * 63) * dinos.shake;
     { const sk = Math.max(weapons.shake || 0, game.shakeT || 0); if (sk > 0.004) { camPos.x += (Math.random() - 0.5) * sk * 0.5; camPos.y += (Math.random() - 0.5) * sk * 0.5; } game.shakeT = Math.max(0, (game.shakeT || 0) - dt * 1.5); }

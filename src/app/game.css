@@ -687,3 +687,5 @@ body.cine #gallopFx{display:none}
 #intro #tmood .seg button[data-v="2"].on{background:#b3261e;border-color:#b3261e;color:#fff}
 #intro #tmood .seg button[data-v="0"].on{background:#5fbf7a;border-color:#5fbf7a;color:#06200e}
 #intro #tmood p{min-height:30px;margin:8px 0 0;font:12px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:#eceef2b0}
+
+body.wake #hud>*{visibility:hidden!important}body.wake #hud>#bars,body.wake #hud>#sub,body.wake #hud>#sub *{visibility:visible!important}body.wake #missions,body.wake #horsebar{display:none}

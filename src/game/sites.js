@@ -128,7 +128,7 @@ export function buildSites(scene, ctx) {
   const mats = {
     stone: new THREE.MeshStandardMaterial({ map: blocks.albedo, normalMap: blocks.normal, roughness: 0.95 }),
     dark: new THREE.MeshStandardMaterial({ map: blocks.albedo, normalMap: blocks.normal, color: 0x9a948a, roughness: 0.96 }),
-    moss: new THREE.MeshStandardMaterial({ color: 0x4f6b33, roughness: 1 }),
+    moss: new THREE.MeshStandardMaterial({ color: 0x4f6b33, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 }),
     gold: new THREE.MeshStandardMaterial({ color: 0xc89a30, emissive: 0xd8a030, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.8 }),
     wood: new THREE.MeshStandardMaterial({ map: bt.planks.albedo, normalMap: bt.planks.normal, color: 0xffffff, roughness: 0.95, side: THREE.DoubleSide }),
     woodDark: new THREE.MeshStandardMaterial({ map: bt.planks.albedo, normalMap: bt.planks.normal, color: 0xb8a690, roughness: 1, side: THREE.DoubleSide }),
@@ -137,7 +137,7 @@ export function buildSites(scene, ctx) {
     black: new THREE.MeshStandardMaterial({ color: 0x2a2a2d, roughness: 0.9 }),
     boulder: new THREE.MeshStandardMaterial({ map: rockT.albedo, normalMap: rockT.normal, color: 0xc4bcae, roughness: 1 }),
   };
-  const glyphMat = new THREE.MeshStandardMaterial({ map: glyphTexture(), emissiveMap: null, color: 0x201810, emissive: 0xf2c46a, emissiveIntensity: 0.4, transparent: true, alphaTest: 0.3, roughness: 1, side: THREE.DoubleSide });
+  const glyphMat = new THREE.MeshStandardMaterial({ map: glyphTexture(), emissiveMap: null, color: 0x201810, emissive: 0xf2c46a, emissiveIntensity: 0.4, transparent: true, alphaTest: 0.3, roughness: 1, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -6, polygonOffsetUnits: -8 });      // carved panels sit a hair off the wall: without the offset the two surfaces fight for the same depth and shimmer from a distance
   glyphMat.emissiveMap = glyphMat.map;
   const tickers = [];
 
@@ -166,9 +166,9 @@ export function buildSites(scene, ctx) {
     // main stairway (a wedge of steps climbing all three tiers)
     const N = 40, runTot = 17, riseTot = 8.8, run = runTot / N, rise = riseTot / N;
     for (let i = 0; i < N; i++) {
-      const x = 24 - (i + 0.5) * run, top = (i + 1) * rise;
-      box('stone', x, -0.9, 0, run + 0.02, top + 0.9, 6.2, 0, 1.6);
-      box('dark', x, 0, 3.55, run + 0.02, top + 0.75, 0.55, 0, 1.2); box('dark', x, 0, -3.55, run + 0.02, top + 0.75, 0.55, 0, 1.2);
+      const x = 24 - (i + 0.5) * run, top = (i + 1) * rise - 0.02;
+      box('stone', x, -0.9, 0, run + 0.002, top + 0.9, 6.2 + (i % 2) * 0.004, 0, 1.6);
+      box('dark', x, 0, 3.55, run + 0.002, top + 0.75, 0.55 + (i % 2) * 0.004, 0, 1.2); box('dark', x, 0, -3.55, run + 0.002, top + 0.75, 0.55 + (i % 2) * 0.004, 0, 1.2);
     }
     { const [x, z] = Wd(15.5, 0); S.ramps.push({ x, z, hx: 8.5, hz: 3.0, c: Math.cos(phi + Math.PI), s: Math.sin(phi + Math.PI), y0: h0 + 0.11, y1: h0 + 8.8, br: Math.hypot(8.5, 3.0) }); }
     // shrine on the summit
@@ -187,8 +187,8 @@ export function buildSites(scene, ctx) {
     const glyphGeo = (w, h) => new THREE.PlaneGeometry(w, h);
     const glyphs = new THREE.Group(); g.add(glyphs);
     const gp = (x, y, z, ry, w = 4.4, h = 1.1) => { const m = new THREE.Mesh(glyphGeo(w, h), glyphMat); m.position.set(x, y, z); m.rotation.y = ry; glyphs.add(m); return m; };
-    gp(-3.56, T + 2.2, 0, Math.PI / 2, 6.4, 1.6);
-    for (const sz of [-1, 1]) { gp(11.02, 4.0, sz * 6.7, Math.PI / 2); gp(7.02, 7.5, sz * 4.4, Math.PI / 2, 3.0, 0.8); gp(15.02, 0.9, sz * 9, Math.PI / 2, 5, 0.9); }
+    gp(-3.52, T + 2.2, 0, Math.PI / 2, 6.4, 1.6);
+    for (const sz of [-1, 1]) { gp(11.06, 4.0, sz * 6.7, Math.PI / 2); gp(7.06, 7.5, sz * 4.4, Math.PI / 2, 3.0, 0.8); gp(15.06, 0.9, sz * 9, Math.PI / 2, 5, 0.9); }
     // guardian statues beside the stair foot, braziers
     for (const sz of [-1, 1]) {
       const x = 21.5, z = sz * 8;
@@ -221,7 +221,7 @@ export function buildSites(scene, ctx) {
     for (const [lx, lz] of [[-21, 10], [-21, -10], [4, 24], [4, -24], [-8, 21]]) {
       const ry = Math.atan2(-lx, -lz), [wx, wz] = Wd(lx, lz), gy = groundH(wx, wz) - h0;
       box('dark', lx, gy - 0.4, lz, 1.5, 3.9, 0.55, ry, 1.4); circ(lx, lz, 0.9, 4);
-      const m = new THREE.Mesh(glyphGeo(1.1, 1.1), glyphMat); m.position.set(lx + Math.sin(ry) * 0.29, gy + 2.2, lz + Math.cos(ry) * 0.29); m.rotation.y = ry; glyphs.add(m);
+      const m = new THREE.Mesh(glyphGeo(1.1, 1.1), glyphMat); m.position.set(lx + Math.sin(ry) * 0.33, gy + 2.2, lz + Math.cos(ry) * 0.33); m.rotation.y = ry; glyphs.add(m);
     }
     for (let k = 0; k < 16; k++) { const a = R() * TAU, r = 18 + R() * 20, lx = Math.cos(a) * r, lz = Math.sin(a) * r, [wx, wz] = Wd(lx, lz), gy = groundH(wx, wz) - h0, sz = 0.6 + R() * 1.3; box(R() < 0.5 ? 'stone' : 'dark', lx, gy - 0.2, lz, sz * 1.4, sz * 0.8, sz, R() * 3, 1.2); circ(lx, lz, sz * 0.6, 1.0); }
     addMerged(g, P, 'stone', mats.stone); addMerged(g, P, 'dark', mats.dark); addMerged(g, P, 'moss', mats.moss, false); addMerged(g, P, 'black', mats.black);

@@ -712,7 +712,7 @@ export function makeStory(game, ctx) {
       const afterCrash = () => {
         st.intro = true; save();
         { const tg = slots.plane || planeE || startLoc; game.tele(startLoc.x, startLoc.z, 0, Math.atan2(-(tg.x - startLoc.x), -(tg.z - startLoc.z))); }
-        game.sky.setHours(7.4); game.sky.setWeather(0.4); game.sky.wxT = 80;
+        game.sky.setHours(7.4); game.sky.setWeather(0.15); game.sky.wxT = 240;      // a clear, low morning sun: he has to be able to see the mountain
         // no music from the crash until he is on his feet: first the cabin and the people in it, then his eyes open
         const go = () => { if (audio.holdMusic) audio.holdMusic(false); chapterCard(0, 600); say('You were thrown clear. Nobody else was. Search the wreck.', 4800, 'think'); };
         const eyes = () => { wake(); ui.hold = 4.4; if (!game.noCine) firstLook(go); else go(); };
@@ -724,15 +724,33 @@ export function makeStory(game, ctx) {
             { at: 7.0, x: vol ? vol.x : pl.pos.x + 200, z: vol ? vol.z : pl.pos.z, y: (vol && vol.h ? vol.h : 140) * 0.8, clip: 'wake_b', text: 'What is this place?... Is that... a volcano?', ms: 4400 },
             { at: 12.2, x: planeE.x, z: planeE.z, y: groundH(planeE.x, planeE.z) + 1.4, clip: 'wake_c', text: 'Okay. Think. I need to know which way is which. There has to be a compass in that plane.', ms: 6600 },
           ];
-          let t0 = performance.now(), cur = -1, snd = null, ended = false; game.wakeHold = true; pl.active = false; pl.keys && pl.keys.clear(); pl.pitch = -0.5;
-          const fin = () => { if (ended) return; ended = true; game.wakeHold = false; if (game.getState && game.getState() === 'playing') pl.active = true; removeEventListener('keydown', skip, true); done(); };
+          // the same minute is now SEEN: he lies where he was thrown, pushes himself up, gets to his feet and turns to the mountain. The camera stays
+          // outside him until the last beat, when it settles into his eyes and hands over control.
+          const SHOTS2 = [{ at: 3.4 }, { at: 10.4 }, { at: 15.4 }]; for (let i = 0; i < 3; i++) SHOTS[i].at = SHOTS2[i].at;
+          const p0 = { x: pl.pos.x, z: pl.pos.z }, gy0 = groundH(p0.x, p0.z), toP = Math.atan2(planeE.z - p0.z, planeE.x - p0.x), vx = (vol ? vol.x : p0.x + 200) - p0.x, vz = (vol ? vol.z : p0.z) - p0.z, vd = Math.hypot(vx, vz) || 1;
+          const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); }, mix = (a, b, k) => a + (b - a) * k;
+          const camAt = (tt) => {
+            const ax = -Math.cos(toP), az = -Math.sin(toP), sx = -az, sz = ax;                       // away from the wreck, and to his side
+            const A = { x: p0.x + ax * mix(3.6, 2.9, sm(0, 9, tt)) + sx * mix(1.9, -0.6, sm(0, 10, tt)), y: gy0 + mix(0.42, 1.25, sm(3, 10, tt)), z: p0.z + az * mix(3.6, 2.9, sm(0, 9, tt)) + sz * mix(1.9, -0.6, sm(0, 10, tt)), lx: p0.x, ly: gy0 + mix(0.3, 1.25, sm(3.2, 10, tt)), lz: p0.z };
+            const ux = vx / vd, uz = vz / vd, B = { x: p0.x - ux * 3.3 - uz * 1.15, y: gy0 + 1.95, z: p0.z - uz * 3.3 + ux * 1.15, lx: p0.x + ux * 60 + uz * 6, ly: gy0 + 1.7 + Math.min(9, (vol && vol.h ? vol.h : 120) * 0.05), lz: p0.z + uz * 60 - ux * 6 };
+            const ey = pl.pos.y, C = { x: p0.x, y: ey, z: p0.z, lx: p0.x + Math.cos(toP) * 30, ly: ey - 4, lz: p0.z + Math.sin(toP) * 30 };
+            const k1 = sm(10.0, 11.6, tt), k2 = sm(15.6, 19.0, tt), o = {};
+            for (const q of ['x', 'y', 'z', 'lx', 'ly', 'lz']) o[q] = mix(mix(A[q], B[q], k1), C[q], k2);
+            o.fov = mix(mix(46, 52, k1), 72, k2); o.fp = k2; return o;
+          };
+          let t0 = performance.now(), cur = -1, snd = null, ended = false; game.wakeHold = true; pl.active = false; pl.keys && pl.keys.clear(); pl.pitch = -0.5; game.wakePose = 0; game.wakeCam = camAt(0); let rumbled = false; document.body.classList.add('wake'); { const b = $('bars'); b && b.classList.add('on'); }
+          const fin = () => { if (ended) return; ended = true; game.wakeHold = false; game.wakeCam = null; game.wakePose = null; game.wakeLook = null; document.body.classList.remove('wake'); { const b = $('bars'); b && b.classList.remove('on'); } if (game.getState && game.getState() === 'playing') pl.active = true; removeEventListener('keydown', skip, true); done(); };
           const skip = (e) => { if (e.code === 'Escape') { if (snd) try { snd.pause(); } catch (e2) { /* ignore */ } fin(); } }; addEventListener('keydown', skip, true);
           let last = t0; const step = (now) => {
-            if (ended) return; const tt = (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now; pl.active = false; if (pl.keys) pl.keys.clear();
+            if (ended) return; const tt = typeof window !== 'undefined' && window.__wakeT != null ? window.__wakeT : (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now; pl.active = false; if (pl.keys) pl.keys.clear();
             let k = -1; for (let i = 0; i < SHOTS.length; i++) if (tt >= SHOTS[i].at) k = i;
             if (k !== cur && k >= 0) { cur = k; const s = SHOTS[k]; say(s.text, s.ms, 'think'); try { snd = new Audio('/audio/vo/' + s.clip + '.mp3'); snd.volume = 0.95; const pr = snd.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* no sound */ } }
             if (k >= 0) { const s = SHOTS[k], dx = s.x - pl.pos.x, dz = s.z - pl.pos.z, yw = Math.atan2(-dx, -dz), pt = Math.atan2(s.y - pl.pos.y, Math.hypot(dx, dz)); let dy = yw - pl.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const sp = Math.min(1, dt * 1.7); pl.yaw += dy * sp; pl.pitch += (Math.max(-0.5, Math.min(0.45, pt)) - pl.pitch) * sp; }
             else pl.pitch += (-0.15 - pl.pitch) * Math.min(1, dt * 0.8);                 // lids opening: his eyes come up off the grass
+            game.wakePose = tt < 3.2 ? 0 : tt < 6.2 ? 0.4 * sm(3.2, 6.2, tt) : tt < 8.6 ? 0.4 + 0.32 * sm(6.2, 8.6, tt) : 0.72 + 0.28 * sm(8.6, 10.6, tt);
+            { const lk = cur === 1 ? { x: p0.x + vx, z: p0.z + vz } : planeE; game.wakeLook = Math.atan2(-(lk.x - pl.pos.x), -(lk.z - pl.pos.z)); }
+            game.wakeCam = camAt(tt);
+            if (!rumbled && tt > 12.0) { rumbled = true; game.shakeT = Math.max(game.shakeT || 0, 0.5); if (audio.thunder) audio.thunder(); }      // the mountain answers him
             if (tt > 19.2) return fin(); requestAnimationFrame(step);
           }; requestAnimationFrame(step);
         };
