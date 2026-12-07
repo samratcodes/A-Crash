@@ -909,7 +909,7 @@ async function boot() {
   const triCount = (o) => { let n = 0; o.traverse((m) => { if (m.isMesh && m.geometry) { const g = m.geometry; n += ((g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3) * (m.isInstancedMesh ? m.count : 1); } }); return n; };
   const scanHeavy = () => { for (const top of scene.children) { if (!top.isGroup) continue; for (const o of top.children) { if (o.userData.fc || !o.isGroup || !/^x/.test(o.name || '')) continue; const n = triCount(o); if (n < 60000) { if (farCull.scans > 6) o.userData.fc = 1; continue; } o.userData.fc = 1; const sph = new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere()); if (!(sph.radius > 0) || sph.radius > 160) continue; farCull.list.push({ o, c: sph.center.clone(), r: sph.radius, hid: false }); } } farCull.scans++; };
   const farCullTick = (dt) => { farCull.t -= dt; farCull.scanT -= dt; if (farCull.scanT <= 0 && farCull.scans < 14) { farCull.scanT = 5; scanHeavy(); } if (farCull.t > 0) return; farCull.t = 0.3;
-    const cp = camera.position, lim = 330 + (game.cine || game.filmOn ? 1e6 : 0);
+    const cp = camera.position, lim = 250 + (game.cine || game.filmOn ? 1e6 : 0);
     for (const f of farCull.list) { const far = cp.distanceTo(f.c) - f.r > (f.hid ? lim - 25 : lim); if (far && !f.hid && f.o.visible) { f.o.visible = false; f.hid = true; } else if (!far && f.hid) { f.o.visible = true; f.hid = false; } } };
   game.farCull = farCull;
   const loop = (now) => {

@@ -236,7 +236,7 @@ export function makeAnimals(scene, ctx) {
         knock(a, dt); place(a, dt); applyUniforms(a, t, dt); continue;
       }
       // dormant far away
-      const far = d > 230 && a.state !== 'chase' && a.state !== 'charge';
+      const far = d > (a.dormant ? 170 : 185) && a.state !== 'chase' && a.state !== 'charge' && !a.ridden;
       if (far !== a.dormant) { a.dormant = far; a.mesh.visible = !far; }
       if (far) continue;
       a.mesh.castShadow = d < 70;
