@@ -903,12 +903,22 @@ async function boot() {
   // sets a ceiling so the resolution settles instead of hunting between two sizes.
   let last = performance.now(), prWant = autoScale, calmT = 0, clk = 0, lastUp = -99, ceilS = 1, ceilT = 0;
   game.perf = { get scale() { return autoScale; }, set: (s) => { prWant = s; } };
+  // ---- heavy props far away are not drawn. The wrecked plane alone is half a million triangles; from across the island it is a speck, and it
+  // was being drawn every frame. Each site group (the scene's "x…" groups) with a big triangle count gets a distance past which it is hidden.
+  const farCull = { list: [], t: 0, scanT: 0, scans: 0 };
+  const triCount = (o) => { let n = 0; o.traverse((m) => { if (m.isMesh && m.geometry) { const g = m.geometry; n += ((g.index ? g.index.count : g.attributes.position ? g.attributes.position.count : 0) / 3) * (m.isInstancedMesh ? m.count : 1); } }); return n; };
+  const scanHeavy = () => { for (const top of scene.children) { if (!top.isGroup) continue; for (const o of top.children) { if (o.userData.fc || !o.isGroup || !/^x/.test(o.name || '')) continue; const n = triCount(o); if (n < 60000) { if (farCull.scans > 6) o.userData.fc = 1; continue; } o.userData.fc = 1; const sph = new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere()); if (!(sph.radius > 0) || sph.radius > 160) continue; farCull.list.push({ o, c: sph.center.clone(), r: sph.radius, hid: false }); } } farCull.scans++; };
+  const farCullTick = (dt) => { farCull.t -= dt; farCull.scanT -= dt; if (farCull.scanT <= 0 && farCull.scans < 14) { farCull.scanT = 5; scanHeavy(); } if (farCull.t > 0) return; farCull.t = 0.3;
+    const cp = camera.position, lim = 330 + (game.cine || game.filmOn ? 1e6 : 0);
+    for (const f of farCull.list) { const far = cp.distanceTo(f.c) - f.r > (f.hid ? lim - 25 : lim); if (far && !f.hid && f.o.visible) { f.o.visible = false; f.hid = true; } else if (!far && f.hid) { f.o.visible = true; f.hid = false; } } };
+  game.farCull = farCull;
   const loop = (now) => {
     requestAnimationFrame(loop);
     if (game.filmOn) { last = now; return; }                    // an opening scene fills the screen: the island is not simulated or drawn behind it
     const dt = clamp((now - last) / 1000, 0, 0.05); last = now;
     if (window.__manual || state === 'ready') return;
     if (prWant !== autoScale) { autoScale = prWant; applyPR(); }
+    if (state === 'playing') farCullTick(dt);
     frame(dt, false);
     perfT += dt; perfN++; clk += dt;
     if (perfT > 2 && state === 'playing') {

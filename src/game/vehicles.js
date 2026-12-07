@@ -649,7 +649,7 @@ export function makeVehicles(scene, ctx) {
     if (idle) { player.yaw += wrap(tYaw - player.yaw) * (1 - Math.exp(-dt * (camMode ? 4 : 1.0 + 2.2 * sf))); const tp = camMode ? clamp(-0.02 + (Math.asin(clamp(v.fwd.y, -1, 1))) * 0.6, -0.4, 0.4) : -0.17; player.pitch += (tp - player.pitch) * (1 - Math.exp(-dt * 1.6)); }
     player.pitch = clamp(player.pitch, -0.9, 1.1);
     const sm = 1 - Math.exp(-dt * 22);
-    tgtS.lerp(_a.copy(v.p), sm);
+    { const sy = 1 - Math.exp(-dt * (v.contacts > 0 ? 7 : 12)); tgtS.x += (v.p.x - tgtS.x) * sm; tgtS.z += (v.p.z - tgtS.z) * sm; tgtS.y += (v.p.y - tgtS.y) * sy; if (Math.abs(v.p.y - tgtS.y) > 2.2) tgtS.y = v.p.y - Math.sign(v.p.y - tgtS.y) * 2.2; }      // the view rides over bumps instead of copying every one of them
     const cp = Math.cos(player.pitch), dir = _b.set(-Math.sin(player.yaw) * cp, Math.sin(player.pitch), -Math.cos(player.yaw) * cp);
     let fov = player.baseFov + 14 * sf * sf + (v.boosting ? 9 : 0);
     if (camMode === 0) {
@@ -768,6 +768,7 @@ export function makeVehicles(scene, ctx) {
     if (dt <= 0) return;
     // headlights for parked machines follow the time of day only while driven
     for (const v of list) {
+      if (v !== cur) { const dx = v.p.x - camera.position.x, dz = v.p.z - camera.position.z, far = dx * dx + dz * dz > (v.grp.visible ? 300 * 300 : 280 * 280); if (v.grp.visible === far) v.grp.visible = !far; } else if (!v.grp.visible) v.grp.visible = true;      // a parked machine across the island is not drawn
       if (v.sleep && !v.occupied) continue;
       const inp = v === cur ? readInput() : IDLE;
       v.simulate(dt, inp, env);
