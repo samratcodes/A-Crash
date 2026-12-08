@@ -52,21 +52,13 @@ function mainHeight(X, Z) {
   if (Math.abs(h) < 9) h *= f;
   return h;
 }
+// The past: the same island, 66 million years ago. Its land is the main island's own shape, scaled down to fit (DS) and lowered a little
+// (DH), so the coast, the hills and the mountains are where you know them; the volcano, the lake and the portal (the temple) are put on
+// the same spots further down (generateWorld: 'the dinosaur island').
+export const DS = DINO.R / MAIN.R, DH = 0.78;
+export const toPast = (x, z) => ({ x: DINO.x + (x - MAIN.x) * DS, z: DINO.z + (z - MAIN.z) * DS });
 function dinoHeight(X, Z) {
-  const lx = X - DINO.x, lz = Z - DINO.z;
-  const wx = lx + (fbm(X * 0.003 + 11, Z * 0.003 + 5, 3, 111) - 0.5) * 230 * V;
-  const wz = lz + (fbm(X * 0.003 - 4, Z * 0.003 + 19, 3, 112) - 0.5) * 230 * V;
-  const d = Math.hypot(wx, wz) / (470 * V) + (fbm(X * 0.0055, Z * 0.0055, 3, 113) - 0.5) * 0.16;
-  const I = smoothstep(1.0, 0.42, d);
-  const hills = fbmErode(X * 0.0036, Z * 0.0036, 5, 121);
-  const mc = Math.exp(-(((lx - 150 * V) ** 2) + ((lz + 130 * V) ** 2)) / ((190 * V) ** 2));
-  const mt = ridged(X * 0.0026, Z * 0.0026, 6, 141);
-  const rolling = (fbm(X * 0.014, Z * 0.014, 3, 151) - 0.5) * 5;
-  const land = 8 + hills * 42 + rolling + mc * mt * 150;
-  let h = -34 + I * (land + 34);
-  const f = 0.5 + 0.5 * smoothstep(0, 9, Math.abs(h));
-  if (Math.abs(h) < 9) h *= f;
-  return h;
+  return mainHeight(MAIN.x + (X - DINO.x) / DS, MAIN.z + (Z - DINO.z) / DS) * DH;
 }
 function baseHeight(x, z) {
   if (Math.hypot(x - MAIN.x, z - MAIN.z) < 540) return mainHeight(x, z);
@@ -407,19 +399,11 @@ export async function generateWorld(progress = () => { }) {
   {
     const rd = mulberry32(424242), dn = world.dino;
     const notVolcD = (x, z, m = 25) => world.volcanoes.every((v) => Math.hypot(x - v.x, z - v.z) > v.Rb * 0.8 + m);
-    // volcano on the north coast
+    // the volcano stands where it stands today (scaled with the island), only younger
     {
-      const vol = { Rb: 110, Rr: 26, Rl: 15, rimH: 48, depth: 30, tag: 'dino' };
-      let bv = null;
-      for (let k = 0; k < 40; k++) {
-        const a = -Math.PI / 2 + (k / 40 - 0.5) * 2.4, rr = DINO.R * (0.72 + 0.2 * ((k * 5) % 3) / 2), x = DINO.x + Math.cos(a) * rr, z = DINO.z + Math.sin(a) * rr, h0 = sampleH(x, z);
-        if (h0 < 5) continue;
-        let mean = 0; for (let q = 0; q < 10; q++) { const aa = q / 10 * 6.283; mean += sampleH(x + Math.cos(aa) * vol.Rb * 0.8, z + Math.sin(aa) * vol.Rb * 0.8); }
-        mean /= 10; const sc = -mean + h0 * 0.2;
-        if (!bv || sc > bv.sc) bv = { x, z, h0, sc };
-      }
-      if (!bv) bv = { x: DINO.x - 30, z: DINO.z - 190, h0: Math.max(6, sampleH(DINO.x - 30, DINO.z - 190)) };
-      Object.assign(vol, { x: bv.x, z: bv.z, b0: Math.max(bv.h0, 6) });
+      const mv = world.volcanoes[0], at = toPast(mv.x, mv.z);
+      const vol = { Rb: Math.round(mv.Rb * DS * 1.05), Rr: Math.round(mv.Rr * DS), Rl: Math.round(mv.Rl * DS), rimH: Math.round(mv.rimH * DH), depth: Math.round(mv.depth * DH), tag: 'dino' };
+      Object.assign(vol, { x: at.x, z: at.z, b0: Math.max(sampleH(at.x, at.z), 6) });
       addVolcano(hm, vol); world.volcanoes.push(vol); dn.volcano = vol;
     }
     const ctx = { sampleH }, C = [DINO.x, DINO.z, DINO.R + 15, 12], dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
@@ -446,14 +430,18 @@ export async function generateWorld(progress = () => { }) {
         { id: 'lake', cls: 'lake', R: 48, corr: 36, noLeg: true },
       ],
     };
-    const pd = planChain(ctx, cd, specD, rd, 5000);
+    // the portal opens on the temple's own spot and the lake lies where the lake lies: the rest of the dinosaur sites are planned around them.
+    // (If the island will not take that layout, fall back to a free plan.)
+    const pastOf = (p) => { const q = toPast(p.x, p.z); return [{ x: q.x, z: q.z, h: sampleH(q.x, q.z), c: 0 }]; };
+    let pd = planChain(ctx, { ...cd, portal: pastOf(PL.temple), lake: pastOf(PL.lake) }, specD, rd, 5000);
+    if (!pd) pd = planChain(ctx, cd, specD, rd, 5000);
     world.planInfo.dino = pd ? { score: Math.round(pd.score), pass: pd.pass, ...pd.stats } : null; world.planInfo.dcounts = Object.fromEntries(Object.entries(cd).map(([k, v]) => [k, v.length]));
     if (!pd) throw new Error('dino layout failed: ' + JSON.stringify(world.planInfo));
     const D = pd.placed; world.planD = D;
     dn.portal = { x: D.portal.x, z: D.portal.z, y: Math.max(D.portal.h, 5) };
     dn.portal.yaw = Math.atan2(DINO.z - dn.portal.z, DINO.x - dn.portal.x);
     flatten(hm, dn.portal.x, dn.portal.z, dn.portal.y, 24, 42);
-    { const R = 44, L = { x: D.lake.x, z: D.lake.z, R, L: lakeLevel(D.lake.x, D.lake.z, R), dino: true }; world.lakes.push(L); carveLake(hm, L); dn.lake = L; }
+    { const R = 36, L = { x: D.lake.x, z: D.lake.z, R, L: lakeLevel(D.lake.x, D.lake.z, R), dino: true }; world.lakes.push(L); carveLake(hm, L); dn.lake = L; }
     // the research camp sits right beside the lab, off the route
     {
       const lb = D.lab, legs = [['portal', 'lab'], ['lab', 'pod'], ['pod', 'tarpit'], ['tarpit', 'nests'], ['nests', 'portal']];
@@ -474,6 +462,24 @@ export async function generateWorld(progress = () => { }) {
     dn.bones = { x: D.bones.x, z: D.bones.z, y: D.bones.h, yaw: rd() * 6.283 }; flatten(hm, dn.bones.x, dn.bones.z, dn.bones.y, 14, 28);
     dn.spawn = { x: dn.portal.x + Math.cos(dn.portal.yaw) * 9, z: dn.portal.z + Math.sin(dn.portal.yaw) * 9, yaw: dn.portal.yaw };
     dn.centre = { x: DINO.x, z: DINO.z };
+    // two more nesting grounds, where the stores for the helicopter ended up: raptors brood over the crate with the toolkit in it and a
+    // pair of triceratops over the fuel drums. To them it is all eggs, and they guard it like eggs.
+    {
+      const taken = [dn.portal, dn.camp, dn.nests, dn.bones, dn.lake, D.lab, D.pod, D.tarpit].filter(Boolean);
+      // the strict rules first; on a crowded island they are eased step by step, so both grounds always exist (the story needs them)
+      const RULES = [[6, 85, 30, 40, 44, 110], [4, 100, 20, 30, 26, 80], [3, 130, 12, 22, 12, 55], [2, 160, 6, 14, 0, 35]];
+      const pick = (avoid) => { for (const [h0, h1, inl, vol, gap, apart] of RULES) { let best = null;
+        for (let k = 0; k < 900; k++) {
+          const a = k * 2.39996, r = DINO.R * (0.12 + 0.72 * ((k * 0.618034) % 1)), x = DINO.x + Math.cos(a) * r, z = DINO.z + Math.sin(a) * r, h = sampleH(x, z);
+          if (h < h0 || h > h1 || !inland(x, z, inl) || !notVolcD(x, z, vol)) continue;
+          if (taken.some((q) => Math.hypot(x - q.x, z - q.z) < (q.R || 30) + gap) || avoid.some((q) => Math.hypot(x - q.x, z - q.z) < apart)) continue;
+          const sc = areaSlope(x, z, 16) + Math.abs(h - 25) * 0.002; if (!best || sc < best.sc) best = { x, z, y: h, sc, R: 24 };
+        }
+        if (best) return best; }
+        return null; };
+      dn.hatch = pick([]); if (dn.hatch) flatten(hm, dn.hatch.x, dn.hatch.z, dn.hatch.y, 16, 30);
+      dn.horn = pick(dn.hatch ? [dn.hatch] : []); if (dn.horn) flatten(hm, dn.horn.x, dn.horn.z, dn.horn.y, 18, 32);
+    }
   }
 
   // ---- ruins and buildings on the planned spots (modelled in ruins_main.js / ruins_dino.js). Only places the story uses.
@@ -482,7 +488,7 @@ export async function generateWorld(progress = () => { }) {
     const re = mulberry32(777001);
     // k: kind, n: map name, R: cleared radius, flat: flattened radius
     const MAIN_X = [
-      { k: 'plane', n: 'Crashed Cargo Plane', R: 36, flat: 22 },
+      { k: 'plane', n: 'Raven-6 Wreck', R: 36, flat: 22 },
       { k: 'graves', n: 'Hollow Graveyard', R: 30, flat: 20 },
       { k: 'colossus', n: 'Fallen Colossus', R: 34, flat: 14 },
       { k: 'colonnade', n: 'Sunken Colonnade', R: 46, flat: 32 },
@@ -543,17 +549,19 @@ export async function generateWorld(progress = () => { }) {
       }
       const lb = spot(tp.x, tp.z, 110, 240, 16, 4, 110); if (lb) put({ k: 'oldlab', n: 'Field Lab B', R: 18, flat: 16 }, lb, 0, tp);
     }
-    // In the past the same towers stand whole
+    // In the past the same towers stand whole, on the same spots (searched for close by when the old spot is taken)
     {
-      const dn = world.dino, DT = [], D0 = world.extras.filter((q) => q.dim === 1), keep = [dn.portal, dn.camp, dn.nests, dn.bones, dn.lake].filter(Boolean);
-      for (let i = 0; i < 3; i++) {
+      const dn = world.dino, DT = [], D0 = world.extras.filter((q) => q.dim === 1), keep = [dn.portal, dn.camp, dn.nests, dn.bones, dn.lake, dn.hatch, dn.horn].filter(Boolean);
+      const TODAY = world.extras.filter((q) => q.kind === 'wtower' && q.dim === 0).map((q) => toPast(q.x, q.z));
+      for (let i = 0; i < 3; i++) for (const near of [TODAY[i], null]) {
+        if (DT.length > i) break;
         let best = null, bs = 1e9;
         for (let k = 0; k < 220; k++) {
-          const a = k * 2.39996 + i * 2.1, r = DINO.R * (0.22 + 0.5 * ((k * 0.618034) % 1)), x = DINO.x + Math.cos(a) * r, z = DINO.z + Math.sin(a) * r, h = sampleH(x, z);
-          if (h < 6 || h > 70 || !inland(x, z, 24) || !world.volcanoes.every((v) => Math.hypot(x - v.x, z - v.z) > v.Rb * 0.8 + 30)) continue;
+          const a = k * 2.39996 + i * 2.1, r = near ? 4 + (k < 110 ? 46 : 200) * ((k * 0.618034) % 1) : DINO.R * (0.22 + 0.5 * ((k * 0.618034) % 1)), cx = near ? near.x : DINO.x, cz = near ? near.z : DINO.z, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, h = sampleH(x, z);
+          if (h < 4 || h > 110 || !inland(x, z, 20) || !world.volcanoes.every((v) => Math.hypot(x - v.x, z - v.z) > v.Rb * 0.8 + 24)) continue;
           if (D0.some((q) => Math.hypot(x - q.x, z - q.z) < q.R + 40) || keep.some((q) => Math.hypot(x - q.x, z - q.z) < (q.R || 30) + 34)) continue;
-          if (DT.some((q) => Math.hypot(x - q.x, z - q.z) < 150)) continue;
-          const sc = areaSlope(x, z, 10); if (sc < bs) { bs = sc; best = { x, z }; }
+          if (DT.some((q) => Math.hypot(x - q.x, z - q.z) < 90)) continue;
+          const sc = areaSlope(x, z, 10) + (near ? Math.hypot(x - near.x, z - near.z) * 0.004 : 0); if (sc < bs) { bs = sc; best = { x, z }; }
         }
         if (best) { DT.push(best); put({ k: 'wtower', id: 'dwtower' + i, n: 'Watchtower', R: 9, flat: 7 }, best, 1, dn.portal); }
       }
@@ -575,6 +583,7 @@ export async function generateWorld(progress = () => { }) {
     { x: world.dino.camp.x, z: world.dino.camp.z, r: 30, flat: 22 },
     { x: world.dino.nests.x, z: world.dino.nests.z, r: 30, flat: 28 },
     { x: world.dino.bones.x, z: world.dino.bones.z, r: 22, flat: 16 },
+    ...[world.dino.hatch, world.dino.horn].filter(Boolean).map((q) => ({ x: q.x, z: q.z, r: 24, flat: 18 })),
     ...world.extraZones,
   ]);
   // The last (Shadow) shard is hidden deep in the forest, not in the glade of its site: pick a flat pocket 52-96 m away from the glade and
@@ -630,7 +639,8 @@ export async function generateWorld(progress = () => { }) {
       for (const lk of world.lakes) { const d = Math.hypot(x - lk.x, z - lk.z); nearLake = Math.max(nearLake, 1 - smoothstep(lk.R * 1.0, lk.R * 1.25, d)); }
       const treeline = 112 + (fbm(x * 0.01, z * 0.01, 3, 81) - 0.5) * 50;
       const fn = fbm(x * 0.0034 + 5, z * 0.0034 - 8, 5, 91);
-      let F = smoothstep(0.40, 0.58, fn) * (1 - smoothstep(0.38, 0.75, g)) * smoothstep(2.2, 6, h) * (1 - smoothstep(treeline - 25, treeline, h));
+      const past = x > 20 && Math.hypot(x - DINO.x, z - DINO.z) < 450;                       // the past is the same island, but deep in forest
+      let F = smoothstep(past ? 0.31 : 0.40, past ? 0.5 : 0.58, fn) * (1 - smoothstep(0.38, 0.75, g)) * smoothstep(2.2, 6, h) * (1 - smoothstep(treeline - 25, treeline, h));
       let clear = 0, clearG = 0, hardC = 0;
       for (const c of lhPoi) { const kk = 1 - smoothstep(c.r, c.r + 10, Math.hypot(x - c.x, z - c.z)); if (kk > clear) clear = kk; if (!c.keepGrass && kk > clearG) clearG = kk; if (c.hard && kk > hardC) hardC = kk; }
       F *= 1 - clear;

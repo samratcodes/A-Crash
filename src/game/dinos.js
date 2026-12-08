@@ -143,6 +143,9 @@ export function makeDinos(scene, ctx) {
       const px = pe.x + Math.cos(pe.yaw) * 14, pz = pe.z + Math.sin(pe.yaw) * 14; bossObj = makeBoss(px, pz);
       for (let k = 0; k < 2; k++) { const pack = []; for (let i = 0; i < 3; i++) { const p = spot(pe.x, pe.z, 14, 46, 0, 300); if (!p) continue; const a = spawn('raptor', p[0], p[1], (i + k) % 2, { x: pe.x, z: pe.z, r: 30 }); a.guard = { x: pe.x, z: pe.z, r: 30, leash: 85 }; a.flank = (i - 1) * 0.6; pack.push(a); } for (const a of pack) a.pack = pack; }
     } }
+  // the nesting grounds where the helicopter's stores ended up: a raptor pack over the toolkit, a pair of triceratops over the fuel drums
+  if (dn.hatch) { const pack = []; for (let i = 0; i < 3; i++) { const p = spot(dn.hatch.x, dn.hatch.z, 6, 20, 0, 300); if (!p) continue; const a = spawn('raptor', p[0], p[1], i % 2, { x: dn.hatch.x, z: dn.hatch.z, r: 24 }); a.guard = { x: dn.hatch.x, z: dn.hatch.z, r: 22, leash: 80 }; a.flank = (i - 1) * 0.6; pack.push(a); } for (const a of pack) a.pack = pack; }
+  if (dn.horn) { let lead = null; for (let i = 0; i < 2; i++) { const p = spot(dn.horn.x, dn.horn.z, 8, 18, 0, 300); if (!p) continue; const a = spawn('trike', p[0], p[1], i % 2, { x: dn.horn.x, z: dn.horn.z, r: 20 }); a.nest = { x: dn.horn.x, z: dn.horn.z, r: 19 }; if (lead) a.leader = lead; else lead = a; } }
   { const pack = []; for (let i = 0; i < 3; i++) { const p = spot(C.x + 80, C.z + 80, 6, 50, 150); if (!p) continue; const a = spawn('raptor', p[0], p[1], (i + 1) % 2, { x: C.x + 80, z: C.z + 80, r: 70 }); a.flank = (i - 1) * 0.6; pack.push(a); } for (const a of pack) a.pack = pack; }
 
   // ---------------------------------------------------------------- per-frame behaviour
@@ -178,6 +181,11 @@ export function makeDinos(scene, ctx) {
       const toward = Math.atan2(dz, dx);
       if (cfg.kind === 'friendly' || cfg.kind === 'defender') {
         const dfn = cfg.kind === 'defender';
+        // a parent on its nest: whoever walks into the nesting ground gets one bellow, then the charge
+        if (dfn && a.nest && alive && (a.state === 'idle' || a.state === 'graze' || a.state === 'wander') && Math.hypot(tgt.x - a.nest.x, tgt.z - a.nest.z) < a.nest.r) {
+          a.state = 'chase'; a.stam = cfg.stamina; a.angry = 14; audio.call(cfg.snd, d, pan); if (out.onAlert) out.onAlert(a, d);
+          if (a.leader && !a.leader.dead && a.leader.state !== 'chase' && a.leader.state !== 'attack') { a.leader.state = 'chase'; a.leader.stam = a.leader.cfg.stamina; a.leader.angry = 14; }
+        }
         // frightened by the player's gunfire / sprinting up close, or by a nearby hunter
         if (a.state === 'idle' || a.state === 'graze') {
           a.speed *= Math.pow(0.03, dt); a.graze += ((a.state === 'graze' ? 1 : 0) - a.graze) * Math.min(1, dt * 3);

@@ -11,7 +11,7 @@ import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 // ---------------------------------------------------------------------------------------------------------------- people
 // Two rigged human models (public/models/person_m.glb, person_f.glb; credits in public/models/README.txt), posed here by turning
 // their bones: seated, asleep, standing. Clothes are re-coloured per person so a cabin is not forty copies of one man.
-export const PEOPLE = ['male_adult_01', 'male_adult_05', 'business_male_02', 'pilot_male_01', 'pilot_male_02'];      // every face in the opening is a soldier's (the uniform fits the male layout)
+export const PEOPLE = ['male_adult_01', 'male_adult_05', 'business_male_02', 'pilot_male_01', 'pilot_male_02', 'female_adult_04', 'female_adult_01'];      // every face in the opening is a soldier's
 const ASSETS = {}, LOADS = {};
 export function loadPeople(names = PEOPLE) {
   const L = new GLTFLoader();
@@ -27,7 +27,7 @@ function person(name, o = {}) {
   root.traverse((n) => {
     if (n.isBone || /^Bip01/.test(n.name)) { const k = BONE[n.name.replace(/^Bip01_?/, '')]; if (k) B[k] = n; }
     if (n.isMesh) { n.frustumCulled = false; if (n.material.normalScale) n.material.normalScale.set(0.6, 0.6);
-      if (o.soldier && /_body$/i.test(n.material.name)) { n.material = n.material.clone(); n.material.map = soldierMap(o.soldier); n.material.needsUpdate = true; }      // in uniform
+      if (o.soldier && /_body$/i.test(n.material.name)) { n.material = n.material.clone(); n.material.map = soldierMap((/^f\d/i.test(n.material.name) ? 'f' : '') + o.soldier); n.material.needsUpdate = true; }      // in uniform
       if (o.helmet && /opacity/i.test(n.material.name)) n.visible = false;                                                                                            // hair under the helmet
       if (o.burnt) { n.material = n.material.clone(); n.material.color.setHex(/opacity/i.test(n.material.name) ? 0x0c0a09 : 0x231a14); n.material.roughness = 1; n.material.emissive = new THREE.Color(0x000000); } }
   });
@@ -38,7 +38,7 @@ function person(name, o = {}) {
   if (o.pose) pose(g, o.pose, o);
   return g;
 }
-// ---- the soldiers: a camouflage uniform painted over the people models' shared (male) UV layout, and a helmet, pack and slung rifle hung
+// ---- the soldiers: a camouflage uniform painted over the people models' shared UV layouts (soldier_a/b for the men, soldier_fa/fb for the women), and a helmet, pack and slung rifle hung
 // on their bones in the rest pose, so they move with every pose and every step
 const SOLDIER = {};
 export function soldierMap(k) {
@@ -343,7 +343,7 @@ function airport() {
   // the platoon files across the apron and up the ramp into the hold; Rana is the last man, the one the camera follows
   const L2W = (x, y, z) => { const v = P.localToWorld(new THREE.Vector3(x, y, z)); return [v.x, v.y, v.z]; };
   const file = [[121, 0, 40], [99, 0, 22], L2W(0, -GEAR_Y, -19.5), L2W(0, -GEAR_Y, -11.9), L2W(0, -1.45, -7.0), L2W(0, -1.45, 0.5)];
-  const MEN = ['male_adult_05', 'business_male_02', 'pilot_male_01', 'male_adult_01', 'pilot_male_02'], SP = 1.3;
+  const MEN = ['male_adult_05', 'female_adult_04', 'business_male_02', 'pilot_male_01', 'male_adult_01', 'female_adult_01', 'pilot_male_02'], SP = 1.3;
   let footD = 0; for (let i = 0; i < 3; i++) footD += Math.hypot(file[i + 1][0] - file[i][0], file[i + 1][1] - file[i][1], file[i + 1][2] - file[i][2]);
   const aD0 = footD - 1.6 - 3.6 * SP;                                                                       // where Rana is when the film starts: at the foot of the ramp as the second caption comes up
   for (let i = 1; i <= 9; i++) { const w = boarder(MEN[(i + 3) % MEN.length], file, SP, aD0 + i * 2.7 + (R() - 0.5) * 0.4, { soldier: i % 2 ? 'b' : 'a' }); if (w) { scene.add(w); walkers.push(w); } }
@@ -464,7 +464,7 @@ function cabin() {
   const LEN = holdInterior(scene, { LEN: 16 }).LEN;
   const reds = []; for (let z = -LEN / 2 + 1.6; z < LEN / 2; z += 3.0) { const l = new THREE.PointLight(0xff3a28, 3.2, 6, 1.7); l.position.set(0, 2.75, z); scene.add(l); reds.push(l); scene.add(sprite(glow, 0xff4030, 0.4, 0, 3.0, z, 0.8)); }
   // the platoon down both walls, facing in, helmets on, a rifle standing between every pair of knees; Rana on the port side, mid-hold
-  const MEN = ['male_adult_05', 'business_male_02', 'pilot_male_01', 'pilot_male_02', 'male_adult_01'], AZ = -0.6; let alex = null, mi = 0;
+  const MEN = ['male_adult_05', 'business_male_02', 'female_adult_04', 'pilot_male_01', 'pilot_male_02', 'female_adult_01', 'male_adult_01'], AZ = -0.6; let alex = null, mi = 0;
   for (const sd of [-1, 1]) for (let z = -LEN / 2 + 1.9; z <= LEN / 2 - 5.2; z += 0.78) {
     const me = sd < 0 && Math.abs(z - AZ) < 0.39; if (!me && R() < 0.1) continue;
     const asleep = !me && R() < 0.22, p = person(me ? 'male_adult_01' : MEN[mi++ % MEN.length], { pose: asleep ? 'sleep' : 'sit', soldier: mi % 2 ? 'a' : 'b', helmet: true, look: me ? 0.15 : (R() - 0.5) * 0.7, nod: 0.3 + R() * 0.25, loll: (R() - 0.5) * 0.6 });
@@ -502,7 +502,7 @@ function after() {
   const fire = new THREE.PointLight(0xff7a2a, 14, 11, 1.6); fire.position.set(1.2, 0.7, -LEN / 2 + 1.2); scene.add(fire); const fire2 = new THREE.PointLight(0xff5a1a, 6, 7, 1.6); fire2.position.set(-1.4, 0.4, 3.0); scene.add(fire2);
   const fg = sprite(glow, 0xff6a1a, 1.6, -1.4, 0.35, 3.0, 0.8); scene.add(fg);
   // the men, where they sat; Rana's place empty, its webbing torn
-  const MEN = ['male_adult_05', 'business_male_02', 'pilot_male_01', 'pilot_male_02'], AZ = -0.6; let mi = 0;
+  const MEN = ['male_adult_05', 'business_male_02', 'female_adult_04', 'pilot_male_01', 'pilot_male_02', 'female_adult_01'], AZ = -0.6; let mi = 0;
   for (const sd of [-1, 1]) for (let z = -LEN / 2 + 1.9; z <= LEN / 2 - 5.2; z += 0.78) {
     if (sd < 0 && Math.abs(z - AZ) < 0.39) continue; if (R() < 0.3) continue;
     const p = person(MEN[mi++ % MEN.length], { burnt: true, pose: 'sleep', soldier: 'a', helmet: R() < 0.7, nod: 0.45 + R() * 0.35, loll: (R() < 0.5 ? -1 : 1) * (0.3 + R() * 0.5) }); if (!p) continue;

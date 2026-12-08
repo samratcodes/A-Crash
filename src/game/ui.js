@@ -1,6 +1,8 @@
 // HUD: compass, clock, minimap, big map, place names, toasts, pause-menu wiring.
 import { world, groundH, waterSurface, inLakeBasin, HALF, CELL, W, S, MAIN, DINO } from './world.js';
 import { clamp, smoothstep } from './noise.js';
+import { Settings } from './settings.js';
+import { voKey, voList, VOICED } from './vo.js';
 
 const $ = (id) => document.getElementById(id);
 const TAU = Math.PI * 2;
@@ -139,7 +141,7 @@ export class UI {
     this.mini = $('mini').firstElementChild.getContext('2d');
     this.big = $('bigmap').firstElementChild;
     this.mapImg = buildMapImage();
-    this.full = false; this.subEl = $('sub'); this.subSpan = this.subEl.firstElementChild; this.subQ = []; this.subCur = null; this.subT = 0; this.hold = 0; this.objNew = false; this.cardEl = $('card'); this.barsEl = $('bars'); this.span = 300; this.obj = ''; this.objAge = 0; this.tToast = 0; this.tPlace = 0; this.lastPlace = ''; this.placeCool = 0; this.icon = ''; this.fr = 0; this.tipsT = 0;
+    this.full = false; this.subEl = $('sub'); this.subSpan = this.subEl.firstElementChild; this.subQ = []; voList(); this.subCur = null; this.subT = 0; this.hold = 0; this.objNew = false; this.cardEl = $('card'); this.barsEl = $('bars'); this.span = 300; this.obj = ''; this.objAge = 0; this.tToast = 0; this.tPlace = 0; this.lastPlace = ''; this.placeCool = 0; this.icon = ''; this.fr = 0; this.tipsT = 0;
     this.pois = [
       { k: 'cabin', n: 'Cabin', c: '#e7a14f', p: world.pois.cabin },
       { k: 'campfire', n: 'Campfire', c: '#ff7a2e', p: world.pois.campfire },
@@ -177,7 +179,19 @@ export class UI {
   // ---- GTA-style subtitles: spoken lines are queued; the current objective sits on the same line whenever nobody is speaking.
   // `who` styles a line: 'think' (inner voice), 'nar' (narrator), 'sys' (terminal), 'warn', 'track', or any speaker name for a recorded voice.
   say(text, ms, who) { if (!text) return; this.subQ.push({ text, who, ms: ms || Math.max(2600, 1400 + text.length * 62) }); }
-  sayNow(text, ms, who) { this.subQ.length = 0; this.subCur = null; this.say(text, ms, who); }
+  sayNow(text, ms, who) { this.subQ.length = 0; this.subCur = null; this.voStop(); this.say(text, ms, who); }
+  /** the recorded voice of a line, when there is one (vo.js); the line then stays up for as long as it is spoken */
+  voPlay(line) {
+    this.voStop(); if (!line || !line.text || !VOICED(line.who)) return;
+    const id = voKey(line.text); if (!voList().has(id)) return;
+    const vol = clamp(Number(Settings.get('vol', 0.55)) / 0.55, 0, 1); if (vol <= 0) return;
+    try { const a = new Audio('/audio/vo/' + id + '.mp3'); a.volume = Math.min(1, vol); this.voEl = a;
+      a.onloadedmetadata = () => { if (this.subCur === line && isFinite(a.duration)) this.subT = Math.max(this.subT, a.duration + 0.4); };
+      const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* no audio */ }
+  }
+  voStop() { if (this.voEl) { try { this.voEl.pause(); } catch (e) { /* ignore */ } this.voEl = null; } }
+  /** the pause menu holds the voice where it is, and lets it go on afterwards */
+  voHold(on) { const a = this.voEl; if (!a) return; try { if (on) { if (!a.paused && !a.ended) { a.pause(); this.voHeld = a; } } else if (this.voHeld === a) { this.voHeld = null; const p = a.play(); if (p && p.catch) p.catch(() => {}); } } catch (e) { /* ignore */ } }
   tip(text, ms, who) { if (!text) return; this.subQ.unshift({ text, who, ms: ms || 2200 }); }   // jumps the queue without dropping it
   beat(ms) { this.subQ.push({ text: '', ms }); }                                    // a silent pause between lines
   setObjective(t) {
@@ -200,7 +214,7 @@ export class UI {
     const el = this.subEl;
     if (this.subCur) { this.subT -= dt; if (this.subT <= 0) { this.subCur = null; this.subGap = 0.35; } }
     if (!this.subCur && this.hold > 0) this.hold -= dt;
-    else if (!this.subCur && this.subQ.length) { if ((this.subGap = (this.subGap || 0) - dt) <= 0) { this.subCur = this.subQ.shift(); this.subT = this.subCur.ms / 1000; } }
+    else if (!this.subCur && this.subQ.length) { if ((this.subGap = (this.subGap || 0) - dt) <= 0) { this.subCur = this.subQ.shift(); this.subT = this.subCur.ms / 1000; this.voPlay(this.subCur); } }
     let txt = '', cls = '', key = '';
     if (this.subCur) {
       txt = this.subCur.text; const w = this.subCur.who;

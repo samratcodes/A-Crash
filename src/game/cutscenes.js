@@ -36,7 +36,7 @@ export function makeCutscenes(game) {
     hush(); let fired = false; const fin = () => { if (!fired && !C.manual) { fired = true; done(); } };
     const read = line.ms || (line.who === 'cap' ? 2400 : 1600 + line.text.length * 70);
     if (!recorded.has(id) || vol() <= 0) return C.manual ? 0 : setTimeout(fin, read);
-    try { const a = new Audio('/audio/vo/' + id + '.mp3'); a.volume = Math.min(1, vol()); audioEl = a; a.onended = () => setTimeout(fin, 320); a.onerror = () => setTimeout(fin, read); const p = a.play(); if (p && p.catch) p.catch(() => setTimeout(fin, read)); } catch (e) { return setTimeout(fin, read); }
+    try { const a = new Audio('/audio/vo/' + id + '.mp3'); a.volume = Math.min(1, vol()); audioEl = a; a.onended = () => setTimeout(fin, 320); a.onloadedmetadata = () => { const f = game.worldFilm; if (f && f.on && f.stretch && audioEl === a) f.stretch(a.duration + 0.32); }; a.onerror = () => setTimeout(fin, read); const p = a.play(); if (p && p.catch) p.catch(() => setTimeout(fin, read)); } catch (e) { return setTimeout(fin, read); }
     return C.manual ? 0 : setTimeout(fin, 15000);          // never hangs on a file that does not play
   }
   // while the title is up: fetch the character models, then build and warm every scene of the opening so it plays without a hitch

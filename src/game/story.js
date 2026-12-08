@@ -3,7 +3,7 @@
 // 0 the walkie-talkie in the wreck: headquarters writes the mission off -> 1 shelter at the old barracks: the jeep key, the research
 // record book, the map and the compass -> 2 the temple: the spirit tells the island's story and sets its condition -> 3 six crystals
 // (water, land, soul, fire in three pieces, dark, unified) and the barracks burned -> 4 the portal opens into the past
-// -> 5 the research lab -> 6 the helicopter (the Elder Rex) -> 7 the power cell -> 8 the flight computer -> 9 toolkit and fuel back home
+// -> 5 the research lab -> 6 the helicopter (the Elder Rex) -> 7 the power cell -> 8 the flight computer -> 9 the toolkit and fuel, in the nests
 // -> 10 repair -> 11 fly through the portal -> 12 fly away -> 13 done.
 import * as THREE from 'three';
 import { world, groundH, MAIN } from './world.js';
@@ -25,7 +25,7 @@ const BRIEF = {
   6: ['A helicopter on a pad, whole. And something very large asleep beside it.'],
   7: ['No power in her. The cell was taken to the tar pits. Watch your footing.'],
   8: ['The flight computer is in the raptor nests. To them it is just another egg. They will die for it.'],
-  9: ['A toolkit and fuel. Back through the portal: the old mine, the ranger station.'],
+  9: ['A toolkit and fuel. Raptors brood over the toolkit crate; a pair of triceratops sit on the fuel drums like eggs.'],
   10: ['That is everything. Get it to the helicopter.'],
   11: ['Rotors turning. Through the portal, and out.'],
   12: ['Open sea. Past the barrier, and do not look back.'],
@@ -44,20 +44,20 @@ export const PAGES = [
   { id: 'well', title: 'Moonwell Inscription', by: 'Unknown', text: 'What the sun cannot keep, the moon will keep. Those who die on this island are drawn into the dark forest. On the darkest nights the dark itself feels crowded.' },
   { id: 'hut', title: "Hermit's Letter", by: 'The Hermit', text: 'I have seen it at the edge of my lantern light: a tall one, peeking from behind the pines. It only comes when the woods are dark. Keep to open fields and firelight.' },
   { id: 'tower', title: 'Lookout Log', by: 'Ranger Pike', text: 'Wolves took over the lighthouse after the keeper vanished. I counted two. The keeper left a blue stone, cold as sea water, in the lantern room before he disappeared.' },
-  { id: 'radio', title: 'Radio Log: Supplies', by: 'Ranger Pike', text: 'Station inventory: six drums of aviation fuel for the gateway team\'s helicopter. The bears moved in after we left. Do not go in there unarmed.' },
+  { id: 'radio', title: 'Radio Log: Supplies', by: 'Ranger Pike', text: 'Station inventory: six drums of aviation fuel. Four went through the temple with the Chronos team for their helicopter. The bears moved in after we left. Do not go in there unarmed.' },
   { id: 'oldlab', title: 'Field Lab B: night log', by: 'Dr. N. Ivers, Temporal Studies', text: 'Window forty-one held for nine seconds. Through it: rain, though the sky over the island was clear, and a smell like a hot swamp. Something very large moved in the trees on the far side and stopped to look at us. Command wants a ring nine metres across, at the temple. I have asked for a transfer home. It was refused.' },
   { id: 'colossus', title: "The Stone Giant", by: 'Carved on the chest', text: 'A piece of the fire stone rests in the giant\'s palm. Two great bears have made their den beneath it.' },
-  { id: 'mine', title: "Foreman's Note", by: 'Foreman Hale', text: 'Mine sealed. The toolkit stays in the cart by the shaft. The men will not speak of what they heard in the tunnels at night.' },
+  { id: 'mine', title: "Foreman's Note", by: 'Foreman Dukes', text: 'Mine sealed. The good toolkit went through the portal with the scientists. The men will not speak of what they heard in the tunnels at night.' },
   { id: 'obelisk', title: 'Sky Obelisk', by: 'Unknown', text: 'Six crystals wake the altar. The altar wakes the gateway. The gateway opens on the island as it was, before any of us, and a way out for one who keeps faith with the land.' },
   { id: 'lab', title: 'Terminal: Chronos field lab', by: 'Chronos research team', text: 'Portal closed behind us. Something on the other side broke it: the readings went dark all at once. The field helicopter is grounded on landing zone 2, past the tar pits, and an Elder Rex has made the clearing its own. The helicopter is our only way back.' },
-  { id: 'pod', title: "Pilot's Notes", by: 'Lt. Okafor', text: 'The helicopter is still on its skids, but she is dead: no power, no flight computer, a seized rotor and a dry tank. The spare power cell is on the tar pit jetty. The raptors carried the flight computer off to their nests. Toolkit and fuel are back on the island.' },
+  { id: 'pod', title: "Pilot's Notes", by: 'Lt. Brandt, Chronos flight crew', text: 'The helicopter is still on its skids, but she is dead: no power, no flight computer, a seized rotor and a dry tank. The spare power cell is on the tar pit jetty. The raptors carried the flight computer off to their nests. The toolkit and the last fuel drums went the same way: they treat anything we leave lying about as eggs.' },
   { id: 'dig', title: "Paleontologist's Notebook", by: 'Dr. Lindqvist', text: 'The skeleton in pit 3 is an Elder Rex, twice the size of any on record. The guardian is its living kin. It hunts by sound: gunfire carries for miles.' },
   { id: 'obelisks', title: 'Glyph Circle', by: 'Translated', text: 'THE DARK ENERGY SLEEPS BENEATH THE STONES. THE PORTAL IS A WOUND IN THE WORLD, AND IT DRAWS ALL DEAD THINGS TO IT.' },
   { id: 'tarpit', title: 'Tar Pit Warning', by: 'Survey crew', text: 'Three crew lost. The pits do not give back what they take. The helicopter\'s spare power cell is sitting on the jetty in the middle. Walk slowly. Something lives down here.' },
   { id: 'ribs', title: 'Scratched into the bone', by: 'Unknown', text: 'He fell here defending the clearing. The next guardian is stronger. Aim for the head, and keep moving.' },
   { id: 'totems', title: 'Totem Grounds', by: 'Survey crew', text: 'Seven watchers, seven faces. The old tribe carved their gods so they would never be forgotten. All of them face the dark.' },
   { id: 'pillars', title: 'Broken Pillars', by: 'Survey crew', text: 'Once a hall for kings. The pedestal still holds a gift for whoever dares the trek.' },
-  { id: 'shrine', title: "Voss's Last Page", by: 'E.V.', text: 'The way back is the helicopter, and the helicopter is guarded. Bring the toolkit and fuel from the island, then fly through the portal, and let it carry you out. Do it for the ones who could not.' },
+  { id: 'shrine', title: "Voss's Last Page", by: 'E.V.', text: 'The way back is the helicopter, and the helicopter is guarded. Take back the toolkit and the fuel from the nests, then fly through the portal, and let it carry you out. Do it for the ones who could not.' },
   { id: 'temple', title: 'Inscription of the Gateway', by: 'The temple wall', text: 'This stone stands at the centre of all things. Those who wound it are taken by the guardians of the jungle, the graves, the fire, the water, the air and the land. Nothing crosses the barrier they raised: not in, and not out.' },
 ];
 
@@ -71,7 +71,7 @@ const SHARDS = [
 ];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // stage -> chapter (the gateway lighting gets its own event card instead)
-const CHAPTERS = [['The Crash', 'One survivor.'], ['The Barracks', 'Shelter before dark.'], ['The Spirit', 'The island remembers.'], ['The Six Crystals', 'Keep your word.'], ['The Past', 'Where the giants still live.'], ['The Guardian', 'It hears everything.'], ['The Power Cell', 'The tar keeps what it takes.'], ['The Nests', 'To them it is an egg.'], ['Parts & Fuel', 'Back to the present.'], ['The Repair', 'Make her fly.'], ['The Escape', 'Past the barrier.']];
+const CHAPTERS = [['The Crash', 'One survivor.'], ['The Barracks', 'Shelter before dark.'], ['The Spirit', 'The island remembers.'], ['The Six Crystals', 'Keep your word.'], ['The Past', 'Where the giants still live.'], ['The Guardian', 'It hears everything.'], ['The Power Cell', 'The tar keeps what it takes.'], ['The Nests', 'To them it is an egg.'], ['Parts & Fuel', 'They guard it like eggs.'], ['The Repair', 'Make her fly.'], ['The Escape', 'Past the barrier.']];
 const CHAPTER_OF = { 0: 0, 1: 1, 2: 2, 3: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, 10: 9, 11: 10 }, ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
 const FLAVOR = ['Cold and wet to the touch, as if it had just come out of the sea.', 'It smells of earth after rain.', 'It is warm, like a hand. Something whispers your name.', 'The pieces sing like glass as they join, and the crystal burns without heat.', 'It drinks the light around it.', 'Every colour at once. The ground hums under your feet.'];
 const excerpt = (txt) => { const s = txt.match(/[^.!?]+[.!?]+/g) || [txt]; let out = ''; for (const x of s) { if (out && (out + x).length > 150) break; out += x; } return out.trim(); };
@@ -139,7 +139,10 @@ export function makeStory(game, ctx) {
   const landPos = slots.hamlet_land ? { x: slots.hamlet_land.x, y: slots.hamlet_land.y, z: slots.hamlet_land.z } : slots.hamlet ? off(slots.hamlet, 0, 0, 0.6) : (() => { const q = cabinL(-1.1, 1.3); return { x: q.x, z: q.z, y: cab.y + 1.5 }; })();
   const soulPos = slots.graves ? off(slots.graves, 1.3, 0.8) : null;
   const BK = (k) => slots['barracks_' + k] || null, bkE = ex('barracks');
-  const toolSpot = slots.mine ? off(slots.mine, 1.0, 0.6, 0.7) : null, fuelSpot = slots.radio ? off(slots.radio, 1.0, 0.6, 0.7) : null;
+  // the toolkit and the fuel are in the past, in two nesting grounds: the dinosaurs guard them like their eggs
+  // the toolkit in the raptor hatchery, the fuel among the horned nests (world.js); the raptor nests stand in if a ground is ever missing
+  const hatchAt = dn.hatch || (dn.nests && { x: dn.nests.x + 14, z: dn.nests.z + 10 }), hornAt = dn.horn || (dn.nests && { x: dn.nests.x - 16, z: dn.nests.z - 12 });
+  const toolSpot = hatchAt ? { x: hatchAt.x, y: groundH(hatchAt.x, hatchAt.z) + 0.85, z: hatchAt.z } : null, fuelSpot = hornAt ? { x: hornAt.x, y: groundH(hornAt.x, hornAt.z) + 1.0, z: hornAt.z } : null;
   const cellSpot = slots.tarpitCell ? off(slots.tarpitCell, 0, 0, 0.95) : null;
   const chipSpot = dn.nests ? { x: dn.nests.x, y: groundH(dn.nests.x, dn.nests.z) + 1.25, z: dn.nests.z } : null;
   const aPos = tmp ? tmp.at(2.4, 0, 0) : { x: tp.x, y: 30, z: tp.z };
@@ -209,8 +212,8 @@ export function makeStory(game, ctx) {
   const cellT = cellSpot && thing({ id: 'cell', p: cellSpot, col: 0x7dffb0, mesh: cellMesh, beam: 55, bw: 0.26, taken: !!st.cell, take: () => collectCell(), active: () => st.stage === ST.CELL && !st.cell, vis: 600, dim: 1 });
   const chipT = chipSpot && thing({ id: 'chip', p: chipSpot, col: 0x6fd8ff, mesh: chipMesh, beam: 55, bw: 0.26, taken: !!st.chip, take: () => collectChip(), active: () => st.stage === ST.CHIP && !st.chip, vis: 600, dim: 1 });
   S.cellT = cellT; S.chipT = chipT;
-  const toolT = toolSpot && thing({ id: 'tool', p: toolSpot, col: 0xff7a3a, mesh: toolkitMesh, beam: 55, bw: 0.26, taken: !!st.tool, take: () => collectPart('tool'), active: () => st.stage === ST.PARTS && !st.tool, vis: 600 });
-  const fuelT = fuelSpot && thing({ id: 'fuel', p: fuelSpot, col: 0xffd24a, mesh: fuelMesh, beam: 55, bw: 0.26, taken: !!st.fuel, take: () => collectPart('fuel'), active: () => st.stage === ST.PARTS && !st.fuel, vis: 600 });
+  const toolT = toolSpot && thing({ id: 'tool', p: toolSpot, col: 0xff7a3a, mesh: toolkitMesh, beam: 55, bw: 0.26, taken: !!st.tool, take: () => collectPart('tool'), active: () => st.stage === ST.PARTS && !st.tool, vis: 600, dim: 1 });
+  const fuelT = fuelSpot && thing({ id: 'fuel', p: fuelSpot, col: 0xffd24a, mesh: fuelMesh, beam: 55, bw: 0.26, taken: !!st.fuel, take: () => collectPart('fuel'), active: () => st.stage === ST.PARTS && !st.fuel, vis: 600, dim: 1 });
 
   // ---- lore pages on the tables and tablets the ruin builders reserved
   const pageGeo = new THREE.BoxGeometry(0.42, 0.015, 0.3), pageMat = new THREE.MeshStandardMaterial({ color: 0xeadcb6, roughness: 0.9, emissive: 0x3a2d12, emissiveIntensity: 0.6 }), pageGlow = new THREE.MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity: 0.1, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false });
@@ -427,13 +430,19 @@ export function makeStory(game, ctx) {
       const B = ruins.barracks, W2 = game.weapons;
       if (W2 && W2.blast && drums) { W2.blast(drums.x, drums.y - 1, drums.z, 9, 160); setTimeout(() => { const c = B && B.centre; if (c) W2.blast(c[0], (B.gA || drums.y) + 1.5, c[1], 11, 120); }, 900); setTimeout(() => { const c = B && B.centre; if (c) W2.blast(c[0] + 3, (B.gA || drums.y) + 3.5, c[1] - 2, 8, 60); }, 1900); }
       game.shakeT = Math.max(game.shakeT || 0, 1.0);
-      setTimeout(() => { if (B) { B.upper.visible = false; B.burnt.visible = true; } }, 1000);
+      setTimeout(applyRazed, 1000);
       for (const v of (game.vehicles ? game.vehicles.list : [])) if (v.bk && !v.occupied && drums && Math.hypot(v.p.x - drums.x, v.p.z - drums.z) < 9) v.wrecked = true;
       ui.card('The barracks burns', 'Site 7', 'You kept your word', 'event');
       setTimeout(() => { sayNow('The roof goes in with a roar. Equations, maps, posters, the record of everything they did here: all of it burning.', 5000, 'nar'); say('One part of the promise kept. Now the crystals.', 3600, 'think'); }, 2600);
     }
   }
-  function applyRazed() { const B = ruins.barracks; if (B && st.razed) { B.upper.visible = false; B.burnt.visible = true; } }
+  function applyRazed() {
+    const B = ruins.barracks; if (!B || !st.razed) return;
+    B.upper.visible = false; B.burnt.visible = true;
+    // the burnt floors and walls go with the meshes: nothing left up there to stand on or to bump into
+    for (const [k, o] of B.cols || []) { if (k === 'floor') o.y = -1e9; else if (k === 'ramp') o.y0 = o.y1 = -1e9; else { o.top = -1e9; o.bot = 1e9; } }
+  }
+  S.applyRazed = applyRazed;
   function collectShard(i) {
     st.got[i] = 1; audio.shard(); if (game.cuts) setTimeout(() => game.cuts.play('shard' + i), 4200); const n = st.got.reduce((a, b, k) => a + (b || st.put[k] ? 1 : 0), 0);
     S.manual = null; ui.card('Crystal recovered', SHARDS[i].name, `${n} of ${NC}`, 'event'); sayNow(FLAVOR[i], 3800, 'nar');
@@ -457,13 +466,13 @@ export function makeStory(game, ctx) {
   function collectChip() {
     st.chip = 1; audio.shard(); S.manual = null; ui.card('Flight computer recovered', 'Scratched, but it still boots', 'Back to the portal', 'event');
     sayNow('The flight computer lies in the heart of the nest, cracked but intact.', 3800, 'nar');
-    say('That is everything this side has to give. Now go back through the portal for a toolkit and fuel.', 4400, 'think');
-    spawnPartsGuards(); save(); S.dirty = true; advance(ST.PARTS);
+    say('Still no tools and no fuel. The lab log says the expedition\'s stores were dragged off when the raptors came: one crate to a hatchery, the drums to the horned ones\' nests.', 5200, 'think');
+    save(); S.dirty = true; advance(ST.PARTS);
   }
   function collectPart(k) {
     st[k] = 1; audio.shard(); const both = st.tool && st.fuel;
-    S.manual = null; ui.card(k === 'tool' ? 'Toolkit recovered' : 'Fuel recovered', k === 'tool' ? 'Heavy and oiled' : 'Six drums, one left', both ? 'Everything the helicopter needs' : '', 'event');
-    sayNow(k === 'tool' ? 'Hale kept his tools well: sealed, oiled, ready.' : 'Aviation fuel. Enough to get a helicopter somewhere far from here.', 3600, 'nar'); if (both) say('That should be enough. Back through the temple portal.', 4000, 'think');
+    S.manual = null; ui.card(k === 'tool' ? 'Toolkit recovered' : 'Fuel recovered', k === 'tool' ? 'Out of the hatchery' : 'Two drums, still sealed', both ? 'Everything the helicopter needs' : '', 'event');
+    sayNow(k === 'tool' ? 'The expedition\'s toolkit, warm from the eggs around it. Sealed, oiled, complete.' : 'Aviation fuel. They were sitting on it like eggs.', 3600, 'nar'); if (both) say('That is everything. Back to the helicopter.', 4000, 'think');
     save(); S.dirty = true; if (both) advance(ST.REPAIR);
   }
   function collectPage(p) {
@@ -560,8 +569,8 @@ export function makeStory(game, ctx) {
       case ST.BOSS: return dim === 0 ? 'Return through the portal to the helicopter' : st.bossDead ? 'Inspect the helicopter on the landing pad' : 'Reach the helicopter — the Elder Rex guards it';
       case ST.CELL: return dim === 0 ? 'Return through the portal to the lost world' : 'Take the power cell from the jetty in the Tar Pits';
       case ST.CHIP: return dim === 0 ? 'Return through the portal to the lost world' : 'Recover the flight computer from the Raptor Nests';
-      case ST.PARTS: if (dim === 1) return 'Return to the present through the portal'; if (!st.tool && !st.fuel) return 'Find a toolkit and aviation fuel on the island'; return st.tool ? 'Find aviation fuel at the Ranger Station' : 'Find the toolkit at the Old Mine';
-      case ST.REPAIR: return dim === 0 ? 'Take the supplies back through the temple portal' : 'Repair the helicopter';
+      case ST.PARTS: if (dim === 0) return 'Return through the portal: the toolkit and fuel are in the past'; if (!st.tool && !st.fuel) return 'Take the toolkit and the fuel from the nests: the dinosaurs guard them like eggs'; return st.tool ? 'Take the fuel drums from the Horned Nesting Ground' : 'Take the toolkit from the Raptor Hatchery';
+      case ST.REPAIR: return dim === 0 ? 'Go back through the temple portal to the helicopter' : 'Repair the helicopter';
       case ST.FLY: return dim === 0 ? 'Go back through the temple portal to the helicopter' : heliSeated ? 'Fly the helicopter into the portal' : 'Board the helicopter';
       case ST.ESCAPE: return 'Fly out over the sea, past the barrier';
       default: return '';
@@ -616,7 +625,7 @@ export function makeStory(game, ctx) {
       case ST.BOSS: if (dim === 0) add(gate, 'Portal'); else add(heliS || slots.pod, 'Helicopter'); break;
       case ST.CELL: if (dim === 0) add(gate, 'Portal'); else add(cellSpot, 'Power cell'); break;
       case ST.CHIP: if (dim === 0) add(gate, 'Portal'); else add(chipSpot, 'Flight computer'); break;
-      case ST.PARTS: if (dim === 1) add(dinoPortal, 'Portal'); else { if (!st.tool) add(toolSpot, 'Toolkit'); if (!st.fuel) add(fuelSpot, 'Fuel'); } break;
+      case ST.PARTS: if (dim === 0) add(gate, 'Portal'); else { if (!st.tool) add(toolSpot, 'Toolkit'); if (!st.fuel) add(fuelSpot, 'Fuel'); } break;
       case ST.REPAIR: if (dim === 0) add(gate, 'Portal'); else add(heliS || slots.pod, 'Helicopter'); break;
       case ST.FLY: if (dim === 0) add(gate, 'Portal'); else if (heli() && heli().seated) add(dinoPortal, 'Portal'); else add(heliS || slots.pod, 'Helicopter'); break;
       default: break;
@@ -751,13 +760,15 @@ export function makeStory(game, ctx) {
         const hs = ruins.heliSite, dx = hs.x - px, dz = hs.z - pz;
         if (dx * dx + dz * dz < 10 * 10) {
           giveJournal('pod'); advance(ST.CELL); save();
-          sayNow('She is dead. No power, no flight computer, a seized rotor and a dry tank.', 4400, 'Lt. Okafor');
-          say('The spare power cell is on the jetty in the Tar Pits. The raptors dragged the flight computer to their nests.', 5000, 'Lt. Okafor');
-          say('Then a toolkit and fuel from Verdant Isle. First, the Tar Pits: head for the marker.', 4200, 'think');
+          sayNow('She is dead. No power, no flight computer, a seized rotor and a dry tank.', 4400, "Pilot's log");
+          say('The spare power cell is on the jetty in the Tar Pits. The raptors dragged the flight computer to their nests.', 5000, "Pilot's log");
+          say('And a toolkit and fuel: the stores went missing in the raptor attack. First, the Tar Pits: head for the marker.', 4200, 'think');
         }
       }
       if (pl.alive && st.stage === ST.CELL && slots.tarpitCell && Math.hypot(px - slots.tarpitCell.x, pz - slots.tarpitCell.z) < 60) once('tarpit', () => say('Tar bubbles on both sides of the jetty. Something shiny waits at the far end.', 3800, 'nar'));
       if (pl.alive && st.stage === ST.CHIP && dn.nests && Math.hypot(px - dn.nests.x, pz - dn.nests.z) < 70) once('nests', () => say('Raptors nest here. Their chirping stops as you step closer.', 3800, 'warn'));
+      if (pl.alive && st.stage === ST.PARTS && dn.hatch && !st.tool && Math.hypot(px - dn.hatch.x, pz - dn.hatch.z) < 60) once('hatch', () => { say('Eggs, dozens of them. And in the middle of the hatchery, a green crate: the expedition\'s toolkit.', 4200, 'nar'); say('The mothers will not be far.', 2600, 'warn'); });
+      if (pl.alive && st.stage === ST.PARTS && dn.horn && !st.fuel && Math.hypot(px - dn.horn.x, pz - dn.horn.z) < 70) once('horn', () => say('Two triceratops, sitting on the fuel drums as if they were eggs. Step into that clearing and they will charge.', 4600, 'warn'));
       // repairing
       if (st.stage === ST.REPAIR && heli() && heli().mode === 'wreck' && ruins.heliSite) {
         const hs = ruins.heliSite, dx = hs.x - px, dz = hs.z - pz;
@@ -770,7 +781,6 @@ export function makeStory(game, ctx) {
       }
     }
     if (dim === 0 && st.stage === ST.BOSS && !st.vars.backHome) { /* nothing special */ }
-    if (dim === 0 && st.stage >= ST.CELL && st.stage <= ST.PARTS && !st.vars.pg) { st.vars.pg = 1; spawnPartsGuards(); }
     if (st.stage === ST.PARTS && dim === 1 && st.tool && st.fuel) advance(ST.REPAIR);
     if (dim === 0 && st.stage === ST.REPAIR && !st.vars.repNote) { /* stay */ }
     // flying
@@ -806,8 +816,6 @@ export function makeStory(game, ctx) {
       if (cv && !has(4) && near(P.cave, 60)) once('tigers', () => say('Three tigers prowl in the caves. Go in loaded.', 3800, 'warn'));
       if (!has(5) && near(jungle, 85)) once('jungle', () => { say('The trees close in. The light fades. Everything on this island seems to be waiting in here.', 4200, 'nar'); say('Press F to switch on your torch.', 3400, 'tip'); });
       if (st.stage === ST.SHARDS && !st.razed && nShards() >= 1 && bkE && near(bkE, 40)) once('bkBurn', () => say('The barracks. The spirit wants it gone. There were fuel drums in the garage.', 4200, 'think'));
-      if (st.stage === ST.PARTS && slots.mine && !st.tool && near(slots.mine, 60)) once('mine', () => { say('The mine is dark. Voices echo from the shaft.', 3600, 'nar'); say('Press F for your torch.', 3000, 'tip'); });
-      if (st.stage === ST.PARTS && slots.radio && !st.fuel && near(slots.radio, 60)) once('radio', () => say('Wolves and a bear have taken over the ranger station.', 3600, 'think'));
     }
     razeTick(dt);
     if (dim === 0) runeUpdate(dt, pl);
@@ -863,7 +871,7 @@ export function makeStory(game, ctx) {
           const SHOTS = [
             { at: 1.6, x: planeE.x, z: planeE.z, y: groundH(planeE.x, planeE.z) + 2.2, clip: 'wake_a', text: 'Oh my God... oh my God. No... no, no.', ms: 4600 },
             { at: 7.0, x: vol ? vol.x : pl.pos.x + 200, z: vol ? vol.z : pl.pos.z, y: (vol && vol.h ? vol.h : 140) * 0.8, clip: 'wake_b', text: 'What is this place?... Is that... a volcano?', ms: 4400 },
-            { at: 12.2, x: planeE.x, z: planeE.z, y: groundH(planeE.x, planeE.z) + 1.4, clip: null, text: 'Okay. Think. Hale, Okafor, the whole team... gone. The radio. There has to be a radio in that plane.', ms: 6600 },
+            { at: 12.2, x: planeE.x, z: planeE.z, y: groundH(planeE.x, planeE.z) + 1.4, clip: 'wake_c', text: 'Okay. Think. Hale, Okafor, the whole team... gone. The radio. There has to be a radio in that plane.', ms: 6600 },
           ];
           // the same minute is now SEEN: he lies where he was thrown, pushes himself up, gets to his feet and turns to the mountain. The camera stays
           // outside him until the last beat, when it settles into his eyes and hands over control.
@@ -912,7 +920,7 @@ export function makeStory(game, ctx) {
   };
   if (st.bossDead && game.dinos && game.dinos.boss) { game.dinos.removeBoss(game.dinos.boss); }
   spawnGuards();
-  if (st.stage >= ST.PARTS) spawnPartsGuards();
+  // (the toolkit and fuel are guarded by the dinosaurs on their nests: dinos.js)
   if (ruins.heliSite && game.heli) { game.heli.install(ruins.heliSite); if (st.repaired || st.stage >= ST.FLY) game.heli.repair(); }
   if (world.dino && game.dinoPortal) S.dinoGate = game.dinoPortal;
   game.story = S; S.complete = () => !!st.vars.done;

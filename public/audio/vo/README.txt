@@ -1,4 +1,4 @@
-Voice-overs for the story cutscenes and the Overwatch radio.
+Voice-overs for the story cutscenes, the story's spoken lines and the journal pages.
 
 The lines were generated with Kokoro-82M (open model, Apache-2.0 licence, https://github.com/thewh1teagle/kokoro-onnx),
 one voice per character, then given a radio / public-address / cockpit-warning treatment with ffmpeg where it fits.
@@ -8,3 +8,8 @@ The text and the voice of each character are in  src/game/cutscript.js .
 
 To replace a line with a real actor: record it, save it here as  <id>.mp3  (same name), deploy. Nothing else changes.
 To add a recording for a new line, also add its id to  index.json .
+
+Lines spoken during play (the subtitles: Rana's thoughts, the narrator, headquarters on the walkie-talkie, the journal pages read out by
+their writers) are keyed by their words:  s_<8 hex digits>,  the FNV-1a hash of the line's text (src/game/vo.js, voKey). A line is
+voiced when its id is listed in index.json; reword a line and it simply plays as text until it is recorded again under its new id.
+Terminal text, tips and tracking hints are never voiced.

@@ -20,7 +20,7 @@ export const CUTS = {
     { art: 'cabin', amb: 'amb_cabin', lines: [L('cap', 'Two hours out. Destination: Site 7, a military island erased from the maps', 4800), L('cap', 'Six missions went in before them. None came back.', 4200), L('cap', 'Captain Alex Rana · 2nd Platoon', 3600)] },
     { art: 'dive', lines: [L('cap', '', 8200, 'amb_strike')] },
   ],
-  after: [{ art: 'after', amb: 'aftermath', lines: [L('cap', 'Eleven minutes later', 5000), L('nar', 'Forty-seven soldiers boarded Raven-six to take back an island the army had abandoned.'), L('nar', 'Six missions before them never came back. Only one of these men is still alive.')] }],
+  after: [{ art: 'after', amb: 'aftermath', lines: [L('cap', 'Eleven minutes later', 5000), L('nar', 'Forty-seven soldiers boarded Raven-six to take back an island the army had abandoned.'), L('nar', 'Six missions before them never came back. Only one of them is still alive.')] }],
   wake: [],
   // the film behind the temple door. He pushes; light pours out; something stands in it with no face. It tells him what this place
   // is and what he has to do, shows him, and then lets him go.

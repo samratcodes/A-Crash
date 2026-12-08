@@ -246,7 +246,9 @@ export function makeWorldFilm(game) {
     const w = document.createElement('div'); w.style.cssText = 'position:fixed;inset:0;z-index:59;pointer-events:none;opacity:1;transition:opacity 2.6s ease-out;background:radial-gradient(circle at 50% 46%,#fffdf2 0%,#fff3c4 40%,#ffd97a 100%)'; document.body.appendChild(w); F.white = w;
     requestAnimationFrame(() => requestAnimationFrame(() => { w.style.opacity = '0'; }));
   };
-  out.shot = (li) => { if (!F) out.begin(); if (!F.S.lines[li]) li = F.S.lines.length - 1; F.li = li; F.si = -1; F.st = 0; F.t = 0; };
+  out.shot = (li) => { if (!F) out.begin(); if (!F.S.lines[li]) li = F.S.lines.length - 1; F.li = li; F.si = -1; F.st = 0; F.t = 0; F.k = 1; };
+  /** the spoken line turned out to last T seconds: its shots slow down or speed up to fill it, so the camera never stops dead and every place is shown */
+  out.stretch = (T) => { if (!F || F.li < 0 || !(T > 0) || !isFinite(T)) return; const L = F.S.lines[F.li], tot = L.reduce((a, q) => a + (q.dur || 0), 0); if (tot > 0) F.k = Math.max(0.5, Math.min(3, T / tot)); };
   out.seek = (li, t) => { if (!F || F.li !== li) out.shot(li); F.t = t; };                 // tests: jump to a moment of the film
   out.end = () => {
     if (!F) return; const k = F.keep;
@@ -261,7 +263,7 @@ export function makeWorldFilm(game) {
   const _l = new V3();
   out.update = (dt) => {
     if (!F || F.li < 0) return;
-    const L = F.S.lines[F.li]; F.t += dt; F.T += dt;
+    const L = F.S.lines[F.li]; F.t += dt / (F.k || 1); F.T += dt;
     // which sub-shot of this line
     let acc = 0, si = L.length - 1; for (let i = 0; i < L.length; i++) { if (F.t < acc + L[i].dur || i === L.length - 1) { si = i; break; } acc += L[i].dur; }
     const s = L[si], k = Math.min(1, (F.t - acc) / s.dur), e = k * (2 - k) * 0.85 + k * 0.15;                // ease out, never quite still

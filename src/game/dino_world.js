@@ -126,6 +126,24 @@ export function buildDinoWorld(scene, ctx) {
     out.items.push({ id: 'dcamp', name: 'Research Station', x: cp.x, z: cp.z, r: 30 });
   }
 
+  // =============================================================== THE OTHER TWO NESTING GROUNDS (the helicopter's stores among the eggs)
+  for (const [nn, big, name, id] of [[dn.hatch, false, 'Raptor Hatchery', 'dhatch'], [dn.horn, true, 'Horned Nesting Ground', 'dhorn']]) {
+    if (!nn) continue;
+    const st = Site(nn.x, nn.z, 0.7), R = mulberry32(big ? 7 : 5);
+    const eggG = (s) => new THREE.SphereGeometry(1, 10, 8).scale(0.17 * s, 0.24 * s, 0.17 * s);
+    const N = big ? 4 : 6;
+    for (let i = 0; i < N; i++) {
+      const a = i / N * TAU + R() * 0.5, r = i === 0 ? 3.2 : 5 + R() * 8, lx = Math.cos(a) * r, lz = Math.sin(a) * r, gh = st.gy(lx, lz), s = (big ? 1.7 : 0.9) + R() * 0.4;
+      st.put('nest', new THREE.TorusGeometry(1.15 * s, 0.34 * s, 8, 18).rotateX(Math.PI / 2), lx, gh + 0.2 * s, lz, R() * 3);
+      st.put('nest', new THREE.CylinderGeometry(1.0 * s, 0.85 * s, 0.25, 14), lx, gh + 0.1, lz);
+      const ne = big ? 5 : 3 + (R() * 3 | 0); for (let k = 0; k < ne; k++) { const aa = k / ne * TAU + R(), rr = 0.36 * s; st.put(big ? 'eggG' : 'egg', eggG(big ? 2.6 : 1), lx + Math.cos(aa) * rr, gh + 0.3 * s + (big ? 0.25 : 0), lz + Math.sin(aa) * rr, R() * 3, R() * 0.4, 0); }
+      st.colCirc(lx, lz, 1.2 * s, gh + 0.5);
+    }
+    for (let k = 0; k < 10; k++) { const a = R() * TAU, r = 6 + R() * 14, lx = Math.cos(a) * r, lz = Math.sin(a) * r, gh = st.gy(lx, lz), l = 0.6 + R() * 1.2; st.put('bone', cylG(0.07, 0.09, l, 6, 1), lx, gh + 0.1, lz, R() * 3, 0, Math.PI / 2 + (R() - 0.5) * 0.3); }
+    st.done(group, [['nest', mats.nest], ['egg', mats.egg], ['eggG', mats.eggG], ['bone', mats.bone], ['dark', mats.dark]]);
+    out.items.push({ id, name, x: nn.x, z: nn.z, r: 24 });
+  }
+
   // =============================================================== RAPTOR NESTING VALLEY
   {
     const nn = dn.nests, st = Site(nn.x, nn.z, 0.4), { P } = st, R = mulberry32(99);

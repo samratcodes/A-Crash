@@ -12,16 +12,10 @@
 //  Collision uses the built-in rock size, so keep `size` close to 2 if you want to bump into it where it looks solid.
 // =====================================================================================================================
 export const ROCKS = {
-    file: 'obj_nat_rock_01.glb',
-  size: 2.65,
-  sink: 0.15,
-  look: 'file',
-  flatten: 3.05,  
-    file: 'rock_d.glb',
-  size: 3.25,
-  sink: 0.4,
-  look: 'file',
-  flatten: 1.35,          // 'my-rock.glb'
+  // (two earlier tries, kept for reference; they were overridden by the values below, which are what the game uses:
+  //   file: 'obj_nat_rock_01.glb', size: 2.65, sink: 0.15, look: 'file', flatten: 3.05
+  //   file: 'rock_d.glb', size: 3.25, sink: 0.4, look: 'file', flatten: 1.35)
+  file: 'rock_d.glb',    // 'my-rock.glb'
   files: null,           // or several shapes: ['a.glb', 'b.glb']
   size: 2.0,             // metres across (widest side) at scale 1 - the game scales each rock 0.5x - 4x on top
   sink: 0.12,            // 0..0.5: part of the rock's height that is buried in the ground

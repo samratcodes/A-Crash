@@ -62,9 +62,9 @@ export function makeKit(scene, ctx) {
     const box = (key, lx, yb, lz, w, h, d, ry = 0, tile = 1.6) => put(key, boxG(w, h, d, tile), lx, yb + h / 2, lz, ry);
     const colBox = (lx, lz, hx, hz, top, ry = 0, bot) => { const [x, z] = W(lx, lz), a = phi + ry, bc = Math.cos(a), bs = Math.sin(a); const b = { x, z, hx, hz, c: bc, s: bs, br: Math.hypot(hx, hz) }; if (top !== undefined) b.top = top; if (bot !== undefined) b.bot = bot; S.colBoxes.push(b); return b; };
     const colCirc = (lx, lz, r, top, bot) => { const [x, z] = W(lx, lz); const o = { x, z, r }; if (top !== undefined) o.top = top; if (bot !== undefined) o.bot = bot; S.colCircles.push(o); return o; };
-    const floor = (lx, lz, hx, hz, y, ry = 0) => { const a = phi + ry; S.floors.push({ x: W(lx, lz)[0], z: W(lx, lz)[1], hx, hz, c: Math.cos(a), s: Math.sin(a), y, br: Math.hypot(hx, hz) }); };
+    const floor = (lx, lz, hx, hz, y, ry = 0) => { const a = phi + ry, f = { x: W(lx, lz)[0], z: W(lx, lz)[1], hx, hz, c: Math.cos(a), s: Math.sin(a), y, br: Math.hypot(hx, hz) }; S.floors.push(f); return f; };
     /** Ramp climbing along local +x from (lx0) at height ya to (lx1) at height yb, half-width hz. */
-    const ramp = (lx0, lx1, lz, hz, ya, yb) => { const [x, z] = W((lx0 + lx1) / 2, lz); S.ramps.push({ x, z, hx: Math.abs(lx1 - lx0) / 2, hz, c: lx1 >= lx0 ? c : -c, s: lx1 >= lx0 ? s : -s, y0: ya, y1: yb, br: Math.hypot(Math.abs(lx1 - lx0) / 2, hz) }); };
+    const ramp = (lx0, lx1, lz, hz, ya, yb) => { const [x, z] = W((lx0 + lx1) / 2, lz); const o = { x, z, hx: Math.abs(lx1 - lx0) / 2, hz, c: lx1 >= lx0 ? c : -c, s: lx1 >= lx0 ? s : -s, y0: ya, y1: yb, br: Math.hypot(Math.abs(lx1 - lx0) / 2, hz) }; S.ramps.push(o); return o; };
     const done = (parent, keys) => { for (const [k, m, cast] of keys) { const mesh = P.mesh(k, mats[m] || m, cast !== false); if (mesh) parent.add(mesh); } };
     /** Finishes every material key that was used (key -> mats[key]); keys listed in `noCast` don't cast shadows. */
     const finish = (parent = group, noCast = ['moss', 'ash', 'dirt', 'tar', 'glowCyan', 'glowGold', 'glowGreen', 'glowOrange', 'glowViolet']) => { for (const k of Object.keys(P.m)) { const mesh = P.mesh(k, mats[k], !noCast.includes(k)); if (mesh) parent.add(mesh); } };

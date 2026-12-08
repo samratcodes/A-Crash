@@ -11,6 +11,9 @@ export function barracks(kit, e, out) {
   const gU = new THREE.Group(); gU.name = e.id + '_upper'; g.add(gU);
   const gB = new THREE.Group(); gB.name = e.id + '_burnt'; gB.visible = false; g.add(gB);
   const su = K.Site(e.x, e.z, e.yaw, e.y), sb = K.Site(e.x, e.z, e.yaw, e.y);
+  // everything solid in the upper layer is remembered, so it can stop being solid when the fire has taken it (story.js applyRazed)
+  const suCols = [];
+  for (const k of ['colBox', 'colCirc', 'floor', 'ramp']) { const f = su[k]; su[k] = (...a) => { const o = f(...a); if (o) suCols.push([k, o]); return o; }; }
   const gy = (x, z) => st.gy(x, z), G0 = gy(0, 0);
   const slot = (name, lx, lz, y, extra) => { const [x, z] = st.W(lx, lz); out.slots[name] = { x, y, z, yaw: e.yaw, lx, lz, ...(extra || {}) }; };
   // a picture on a wall: n = the wall's inward normal in the local frame (radians, atan2(nz, nx))
@@ -168,7 +171,7 @@ export function barracks(kit, e, out) {
   poster([['TYRANNOSAURUS', 56], ['Late Cretaceous', 30], ['DO NOT APPROACH', 34]], 5.0, -16.82, gA + 2.6, 1.0, 0.7, Math.PI / 2, '#3a2a18', '#f3d9a6', '#c39a5a');
   poster([['Home soon.', 46], ['Love, M & the kids', 30]], -3.82, -14.2, gA + 1.7, 0.5, 0.36, 0, '#e8ddc4', '#4a3a28', '#b9a37a');
   poster([['Dad — come back', 40], ['before my birthday!', 30]], -3.82, -10.6, gA + 1.8, 0.48, 0.34, 0, '#f0e6cf', '#5b2c2c', '#c4a77a');
-  poster([['ROSTER', 50], ['Hale · Okafor · Pike', 26], ['Lindqvist · Voss · Rana', 26]], 9.82, -10.4, gA + 1.7, 0.7, 0.6, Math.PI, '#e3dccb', '#202020', '#888');
+  poster([['ROSTER', 50], ['Kessler · Moreau · Pike', 26], ['Duarte · Novak · Ibsen', 26]], 9.82, -10.4, gA + 1.7, 0.7, 0.6, Math.PI, '#e3dccb', '#202020', '#888');
   for (const [x, z, n] of [[-3.75, -16.75, 0.8], [9.75, -16.75, 2.3], [-3.75, -9.25, -0.8]]) { const cw = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), new THREE.MeshBasicMaterial({ color: 0xd8d8d0, transparent: true, opacity: 0.16, depthWrite: false, side: THREE.DoubleSide })); const [wx, wz] = st.W(x, z); cw.position.set(wx, gA + 3.0, wz); cw.rotation.set(0.6, Math.PI / 2 - st.phi - n, 0.3); g.add(cw); }   // cobwebs
   // upstairs: the control room
   const uY = gA + 3.3;
@@ -208,7 +211,7 @@ export function barracks(kit, e, out) {
   for (const [x, z, y, s] of [[1, -12, gA + 0.6, 2.4], [6, -15, gA + 0.6, 2.0], [-2, -15.5, gA + 0.4, 1.6], [8, -10.5, gA + 2.6, 1.7], [-16, 11, gD + 0.4, 2.6], [-19, 9.5, gD + 0.6, 2.0], [-13, 14.5, gD + 0.4, 1.5]]) fires.push(H.flame(gB, st, x, z, y, s));
 
   su.finish(gU);
-  out.barracks = { upper: gU, burnt: gB, fires, centre: st.W(3, -13), gA, gD };
+  out.barracks = { upper: gU, burnt: gB, cols: suCols, fires, centre: st.W(3, -13), gA, gD };
   end(c, out, null, [['ammoR', 6.5, -10.2, gA + 0.85], ['bandage', -2.6, -11.0], ['med', 8.6, -12.0, uY + 0.9], ['ammoP', -12.6, 14.8, gD + 0.9]]);
   slot('barracks', 2.9, -12.5, bk + 0.18);
 }
