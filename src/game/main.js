@@ -673,7 +673,7 @@ async function boot() {
   const BONES = ['LeftUpLeg', 'RightUpLeg', 'LeftLeg', 'RightLeg', 'LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'Spine', 'Neck'];
   const rigOf = (g) => { const B = g.userData.B, base = {}; for (const k of BONES) if (B[k]) base[k] = B[k].quaternion.clone(); return { g, B, base }; };
   loadPeople(['male_adult_01']).then(() => {
-    const g = person('male_adult_01', { pose: 'stand' }), v = person('male_adult_01', { pose: 'stand' }); if (!g) return;
+    const g = person('male_adult_01', { pose: 'stand', soldier: 'a' }), v = person('male_adult_01', { pose: 'stand', soldier: 'a' });      // Rana, in uniform if (!g) return;
     g.visible = false; g.traverse((n) => { if (n.isMesh) { n.castShadow = true; n.frustumCulled = false; n.userData.mat = n.material; n.userData.ghost = [].concat(n.material).map((m) => { const c = m.clone(); c.colorWrite = false; c.depthFunc = THREE.NeverDepth; return c; }); if (!Array.isArray(n.material)) n.userData.ghost = n.userData.ghost[0]; } });
     scene.add(g); avatar.g = g; avatar.rigs.push(rigOf(g));
     // a skinned body does not reach the shadow map here, so his shadow comes from plain capsules hung on his bones (drawn into

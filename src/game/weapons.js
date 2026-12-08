@@ -572,7 +572,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
   // The real arms: the survivor's own body model stands under the camera, and the shove raises his arms into view (skin, sleeves, fingers).
   let body = null, BB = null, base = null, warmArms = 0;
   loadPeople(['male_adult_01']).then(() => {
-    const g = person('male_adult_01', { pose: 'stand' }); if (!g) return; BB = g.userData.B; if (!BB.LeftArm || !BB.RightArm) return;
+    const g = person('male_adult_01', { pose: 'stand', soldier: 'a' }); if (!g) return; BB = g.userData.B; if (!BB.LeftArm || !BB.RightArm) return;
     if (BB.Head) BB.Head.scale.setScalar(0.001);                                   // no head in front of the lens
     g.rotation.y = Math.PI; g.position.set(0, -1.6, 0.16); g.visible = false; vm.add(g); g.updateMatrixWorld(true);
     base = {}; for (const k of ['LeftArm', 'RightArm', 'LeftForeArm', 'RightForeArm', 'LeftHand', 'RightHand', 'Spine2']) if (BB[k]) base[k] = BB[k].quaternion.clone();

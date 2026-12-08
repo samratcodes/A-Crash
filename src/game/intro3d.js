@@ -11,7 +11,7 @@ import { clone as skClone } from 'three/examples/jsm/utils/SkeletonUtils.js';
 // ---------------------------------------------------------------------------------------------------------------- people
 // Two rigged human models (public/models/person_m.glb, person_f.glb; credits in public/models/README.txt), posed here by turning
 // their bones: seated, asleep, standing. Clothes are re-coloured per person so a cabin is not forty copies of one man.
-export const PEOPLE = ['business_female_01', 'male_adult_01', 'male_adult_05', 'female_adult_01', 'female_adult_04', 'business_male_02'];
+export const PEOPLE = ['male_adult_01', 'male_adult_05', 'business_male_02', 'pilot_male_01', 'pilot_male_02'];      // every face in the opening is a soldier's (the uniform fits the male layout)
 const ASSETS = {}, LOADS = {};
 export function loadPeople(names = PEOPLE) {
   const L = new GLTFLoader();
@@ -26,13 +26,54 @@ function person(name, o = {}) {
   const root = skClone(src.scene), B = {};
   root.traverse((n) => {
     if (n.isBone || /^Bip01/.test(n.name)) { const k = BONE[n.name.replace(/^Bip01_?/, '')]; if (k) B[k] = n; }
-    if (n.isMesh) { n.frustumCulled = false; if (n.material.normalScale) n.material.normalScale.set(0.6, 0.6); if (o.burnt) { n.material = n.material.clone(); n.material.color.setHex(/opacity/i.test(n.material.name) ? 0x0c0a09 : 0x231a14); n.material.roughness = 1; n.material.emissive = new THREE.Color(0x000000); } }
+    if (n.isMesh) { n.frustumCulled = false; if (n.material.normalScale) n.material.normalScale.set(0.6, 0.6);
+      if (o.soldier && /_body$/i.test(n.material.name)) { n.material = n.material.clone(); n.material.map = soldierMap(o.soldier); n.material.needsUpdate = true; }      // in uniform
+      if (o.helmet && /opacity/i.test(n.material.name)) n.visible = false;                                                                                            // hair under the helmet
+      if (o.burnt) { n.material = n.material.clone(); n.material.color.setHex(/opacity/i.test(n.material.name) ? 0x0c0a09 : 0x231a14); n.material.roughness = 1; n.material.emissive = new THREE.Color(0x000000); } }
   });
   const g = new THREE.Group(); g.add(root); g.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root), k = (o.height || (/female/.test(name) ? 1.68 : 1.8)) / Math.max(0.01, box.max.y - box.min.y); root.scale.multiplyScalar(k); root.position.y = -box.min.y * k; root.position.x = -(box.min.x + box.max.x) / 2 * k; root.position.z = -(box.min.z + box.max.z) / 2 * k; g.updateMatrixWorld(true);
   g.userData.B = B; g.userData.arm = o.arm == null ? 0.55 : o.arm;
+  if (o.helmet || o.pack) kit(g, o);
   if (o.pose) pose(g, o.pose, o);
   return g;
+}
+// ---- the soldiers: a camouflage uniform painted over the people models' shared (male) UV layout, and a helmet, pack and slung rifle hung
+// on their bones in the rest pose, so they move with every pose and every step
+const SOLDIER = {};
+export function soldierMap(k) {
+  if (!SOLDIER[k]) { const t = new THREE.TextureLoader().load('/models/people/soldier_' + k + '.jpg'); t.flipY = false; t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; SOLDIER[k] = t; }
+  return SOLDIER[k];
+}
+let KITG = null;
+function kitGeo() {
+  if (KITG) return KITG;
+  const dome = new THREE.SphereGeometry(0.152, 18, 10, 0, Math.PI * 2, 0, Math.PI * 0.53); dome.scale(1, 0.84, 1.1);
+  const rim = new THREE.TorusGeometry(0.152, 0.011, 5, 26); rim.rotateX(Math.PI / 2); rim.scale(1, 1, 1.1); rim.translate(0, -0.012, 0);
+  const strap = new THREE.TorusGeometry(0.11, 0.006, 4, 12, Math.PI); strap.rotateZ(Math.PI); strap.scale(1, 1.5, 1); strap.translate(0, -0.02, 0.01);
+  const pack = new THREE.BoxGeometry(0.34, 0.44, 0.2), roll = new THREE.CylinderGeometry(0.07, 0.07, 0.38, 10); roll.rotateZ(Math.PI / 2); roll.translate(0, 0.27, 0);
+  const pouch = new THREE.BoxGeometry(0.24, 0.16, 0.08); pouch.translate(0, -0.12, 0.13);
+  // a rifle: stock, receiver, magazine, barrel, all in one, long axis along y
+  const rf = [new THREE.BoxGeometry(0.045, 0.24, 0.07).translate(0, -0.36, 0), new THREE.BoxGeometry(0.05, 0.36, 0.08).translate(0, -0.06, 0), new THREE.BoxGeometry(0.035, 0.12, 0.05).translate(0, -0.06, 0.07),
+    new THREE.CylinderGeometry(0.012, 0.012, 0.34, 6).translate(0, 0.29, 0), new THREE.BoxGeometry(0.04, 0.18, 0.06).translate(0, 0.17, 0)];
+  KITG = { helmet: mergeGeo([dome, rim]), strap, pack: mergeGeo([pack, roll, pouch]), rifle: mergeGeo(rf) };
+  return KITG;
+}
+const KITM = { burnt: new THREE.MeshStandardMaterial({ color: 0x1c1a17, roughness: 1 }), helmet: new THREE.MeshStandardMaterial({ color: 0x4b5236, roughness: 0.85, metalness: 0.05 }), strap: new THREE.MeshStandardMaterial({ color: 0x2a2a22, roughness: 0.9 }), pack: new THREE.MeshStandardMaterial({ color: 0x565a3e, roughness: 0.95 }), rifle: new THREE.MeshStandardMaterial({ color: 0x1c1d1e, roughness: 0.5, metalness: 0.6 }) };
+/** hang `obj` on `bone` so that, in the pose the figure has now, it sits at the bone's world position + `off` (metres, the figure's own frame) */
+function hang(g, bone, obj, off, rx = 0, rz = 0) {
+  if (!bone) return; g.updateMatrixWorld(true);
+  const bp = new THREE.Vector3(), bq = new THREE.Quaternion(), bs = new THREE.Vector3(); bone.matrixWorld.decompose(bp, bq, bs);
+  const gq = g.getWorldQuaternion(new THREE.Quaternion()), want = gq.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(rx, 0, rz)));
+  const wp = bp.clone().add(off.clone().applyQuaternion(gq));
+  bone.add(obj); obj.position.copy(bone.worldToLocal(wp)); obj.quaternion.copy(bq.clone().invert().multiply(want)); obj.scale.set(1 / bs.x, 1 / bs.y, 1 / bs.z);
+}
+function kit(g, o) {
+  const B = g.userData.B, G = kitGeo(), V = THREE.Vector3;
+  if (o.helmet) { const h = new THREE.Mesh(G.helmet, o.burnt ? KITM.burnt : KITM.helmet); h.castShadow = true; hang(g, B.Head, h, new V(0, 0.112, -0.004)); hang(g, B.Head, new THREE.Mesh(G.strap, KITM.strap), new V(0, 0.07, 0.01)); }
+  if (o.pack) { const p = new THREE.Mesh(G.pack, KITM.pack); p.castShadow = true; hang(g, B.Spine2 || B.Spine1, p, new V(0, -0.1, -0.22));
+    const r = new THREE.Mesh(G.rifle, KITM.rifle); hang(g, B.Spine2 || B.Spine1, r, new V(0.02, -0.06, -0.35), 0, 0.72); }
+  if (o.rifleHand) { const r = new THREE.Mesh(G.rifle, KITM.rifle); hang(g, B.RightHand, r, new V(-0.02, -0.02, 0.1), Math.PI / 2 - 0.25, 0); }
 }
 function pose(g, kind, o = {}) {
   const B = g.userData.B, A = g.userData.arm; g.updateMatrixWorld(true);
@@ -123,14 +164,54 @@ const sprite = (map, color, size, x, y, z, opacity = 1, add = true) => { const s
 const clouds = (scene, puff, n, col, yMin, yMax, spread, size, op) => { const g = new THREE.Group(); for (let i = 0; i < n; i++) { const s = sprite(puff, col, size * (0.6 + R()), (R() - 0.5) * spread, lerp(yMin, yMax, R()), (R() - 0.5) * spread, op * (0.5 + 0.5 * R()), false); s.scale.y *= 0.45; g.add(s); } scene.add(g); return g; };
 // landing gear for the parked / rolling aeroplane (the flying model has none)
 function addGear(plane) {
-  const g = new THREE.Group(), strut = M(0xb8bcc0, 0.4, 0.7), tyre = M(0x151515, 0.95);
-  for (const [x, z, r] of [[0, 10.2, 0.42], [-2.9, -0.6, 0.6], [2.9, -0.6, 0.6]]) {
-    const s = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 1.9, 8), strut); s.position.set(x, -2.6, z); g.add(s);
-    for (const dx of [-0.24, 0.24]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(r, r, 0.26, 18), tyre); w.rotation.z = Math.PI / 2; w.position.set(x + dx, -3.55 + r - 0.02, z); g.add(w); }
-  }
+  const g = new THREE.Group(), strut = M(0x8d928c, 0.45, 0.6), tyre = M(0x151515, 0.95);
+  for (const s2 of [-1, 1]) for (const z of [0.4, -1.9]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.58, 0.34, 18), tyre); w.rotation.z = Math.PI / 2; w.position.set(s2 * 1.95, -GEAR_Y + 0.58, z); g.add(w); }   // tandem mains in the pods
+  { const s = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.1, 0.9, 8), strut); s.position.set(0, -2.15, 10.4); g.add(s); for (const dx of [-0.2, 0.2]) { const w = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.22, 16), tyre); w.rotation.z = Math.PI / 2; w.position.set(dx, -GEAR_Y + 0.4, 10.4); g.add(w); } }
   plane.root.add(g); return g;
 }
-const GEAR_Y = 3.55;      // model origin above the tarmac when it stands on its wheels
+const GEAR_Y = 2.85;      // model origin above the tarmac when the transport stands on its wheels (cargo floor about a metre up)
+
+// ---- army vehicles and stores for the air base
+function armyTruck(col = 0x4a5135) {
+  const g = new THREE.Group(), m = M(col, 0.85, 0.15), dark = M(0x1c1e1a, 0.9), canvasM = M(0x5d6046, 1);
+  g.add(rbox(2.2, 1.7, 2.35, 0.12, m, 2.9, 1.75, 0), box(0.06, 0.75, 2.1, M(0x18202a, 0.15, 0.7), 4.02, 2.15, 0), box(0.5, 0.9, 2.3, dark, 4.15, 1.0, 0), box(5.2, 0.3, 2.4, dark, -0.4, 0.95, 0));
+  g.add(box(4.9, 0.9, 2.45, m, -0.8, 1.55, 0), rbox(4.9, 1.6, 2.5, 0.4, canvasM, -0.8, 2.6, 0));
+  for (const [x, z] of [[2.8, -1.12], [2.8, 1.12], [-1.3, -1.12], [-1.3, 1.12], [-2.5, -1.12], [-2.5, 1.12]]) g.add(wheel(0.55, 0.36, x, 0.55, z));
+  return shade(g);
+}
+function armyJeep(col = 0x4f563a) {
+  const g = new THREE.Group(), m = M(col, 0.85, 0.15);
+  g.add(rbox(3.4, 0.8, 1.7, 0.1, m, 0, 0.95, 0), box(0.06, 0.55, 1.5, M(0x18202a, 0.15, 0.7), 0.35, 1.62, 0), box(0.8, 0.5, 1.5, M(0x2a2c24, 0.9), -0.6, 1.55, 0));
+  for (const [x, z] of [[1.15, -0.85], [1.15, 0.85], [-1.15, -0.85], [-1.15, 0.85]]) g.add(wheel(0.4, 0.28, x, 0.4, z));
+  return shade(g);
+}
+function cratePallet(n = 6) {
+  const g = new THREE.Group(), cm = [M(0x55603a, 0.9), M(0x4a5233, 0.9), M(0x6b5a3a, 0.9)];
+  g.add(box(2.2, 0.16, 1.6, M(0x7a6243, 0.95), 0, 0.08, 0));
+  for (let i = 0; i < n; i++) { const w = 0.7 + R() * 0.3, h = 0.45 + R() * 0.25, x = -0.6 + (i % 3) * 0.62, z = -0.38 + ((i / 3) | 0) * 0.76; g.add(box(w * 0.9, h, 0.7, cm[i % 3], x, 0.16 + h / 2 + (i >= 6 ? 0.7 : 0), z)); }
+  g.add(box(2.24, 0.03, 0.03, M(0x1a1a14, 0.9), 0, 0.8, 0.82), box(2.24, 0.03, 0.03, M(0x1a1a14, 0.9), 0, 0.8, -0.82));       // the straps
+  return shade(g);
+}
+// a soldier filing aboard: along [x, y, z] points at `speed`, legs and arms in step, gone from view once he is in the dark of the hold.
+// d0 = how far along the path he is at t = 0; o.soldier picks the uniform, o.loop restarts him at the start
+function boarder(name, path, speed, d0, o = {}) {
+  const g = person(name, { soldier: o.soldier || 'a', helmet: true, pack: true }); if (!g) return null; const B = g.userData.B, A = g.userData.arm; g.updateMatrixWorld(true);
+  turn(B.LeftArm, 0, 0, 1, -A); turn(B.RightArm, 0, 0, 1, A);
+  const base = {}; for (const k in B) base[k] = B[k].quaternion.clone();
+  const seg = []; let L = 0; for (let i = 0; i < path.length - 1; i++) { const a = path[i], b = path[i + 1], l = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]) || 1e-3; seg.push({ a, b, l, L0: L }); L += l; }
+  const at = (d) => { const s = seg.find((q) => d <= q.L0 + q.l) || seg[seg.length - 1], u = Math.max(0, Math.min(1, (d - s.L0) / s.l)); return { x: s.a[0] + (s.b[0] - s.a[0]) * u, y: s.a[1] + (s.b[1] - s.a[1]) * u, z: s.a[2] + (s.b[2] - s.a[2]) * u, ry: Math.atan2(s.b[0] - s.a[0], s.b[2] - s.a[2]) }; };
+  g.userData.len = L; g.userData.at = at;
+  g.userData.walk = (t) => { let d = d0 + t * speed; if (o.loop) d = ((d % L) + L) % L; g.userData.walkD(d); };
+  g.userData.walkD = (d) => {
+    d = Math.max(0, Math.min(L, d)); const p = at(d); g.visible = d < L - 0.2; g.position.set(p.x, p.y, p.z); g.rotation.y = p.ry; g.updateMatrixWorld(true); g.userData.d = d;
+    for (const k in base) B[k].quaternion.copy(base[k]);
+    const ph = d * 2.3, s = Math.sin(ph), c = Math.cos(ph), lx = Math.cos(p.ry), lz = -Math.sin(p.ry);
+    turn(B.LeftUpLeg, lx, 0, lz, -s * 0.5); turn(B.RightUpLeg, lx, 0, lz, s * 0.5); turn(B.LeftLeg, lx, 0, lz, Math.max(0, c) * 0.7); turn(B.RightLeg, lx, 0, lz, Math.max(0, -c) * 0.7);
+    turn(B.LeftArm, lx, 0, lz, s * 0.35); turn(B.RightArm, lx, 0, lz, -s * 0.35); turn(B.LeftForeArm, lx, 0, lz, -0.35); turn(B.RightForeArm, lx, 0, lz, -0.35);
+  };
+  g.traverse((m) => { if (m.isMesh) m.castShadow = true; });
+  return g;
+}
 
 // ---------------------------------------------------------------------------------------------------------------- airport
 function airport() {
@@ -174,44 +255,30 @@ function airport() {
   // runway and taxiway lights
   const lamps = []; for (let z = -1500; z <= 1500; z += 60) for (const sx of [-32, 32]) lamps.push([-190 + sx, 0.35, z, 0xfff0c8, 1.6]); for (let x = -150; x < 200; x += 22) for (const sz of [-15, 15]) lamps.push([x, 0.3, 150 + sz, 0x5aa0ff, 1.2]);
   for (const [x, y, z, c, s] of lamps) scene.add(sprite(glow, c, s, x, y, z, 0.95));
-  // terminal: a glazed concourse under a long curved roof on white steel, piers with jet bridges, as modern airports are built
-  const glass = tex(512, 256, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#7fb2df'); gr.addColorStop(0.5, '#3d6f9f'); gr.addColorStop(1, '#27445f'); g.fillStyle = gr; g.fillRect(0, 0, w, h); for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(255,255,255,${R() * 0.1})`; g.fillRect(R() * w, 0, 6 + R() * 30, h); } g.fillStyle = 'rgba(255,236,190,.35)'; for (let i = 0; i < 26; i++) g.fillRect(R() * w, h * 0.62 + R() * h * 0.2, 10 + R() * 26, 5); g.strokeStyle = '#e9edf1'; g.lineWidth = 3; for (let x = 0; x <= w; x += 32) { g.beginPath(); g.moveTo(x, 0); g.lineTo(x, h); g.stroke(); } g.lineWidth = 2; for (const y of [2, h * 0.34, h * 0.67, h - 2]) { g.beginPath(); g.moveTo(0, y); g.lineTo(w, y); g.stroke(); } g.lineWidth = 2.5; for (let x = 0; x < w; x += 64) { g.beginPath(); g.moveTo(x, h); g.lineTo(x + 32, 0); g.lineTo(x + 64, h); g.stroke(); } }, [10, 1]);
-  const glassM = M(0xffffff, 0.12, 0.55, { map: glass, emissive: 0x2a4460, emissiveIntensity: 0.35 }), white = M(0xf1f3f5, 0.5, 0.15), steel = M(0xaab0b7, 0.45, 0.6), conc = M(0x9a9da1, 0.9);
+  // the base: a long operations block of grey concrete with its windows lit before dawn, the name on the parapet, sandbags and the flag
+  // before it, and a line of curved huts beyond (where the terminal of a civil airport would stand)
+  const white = M(0xb4b7ae, 0.72, 0.08), steel = M(0x8d928c, 0.5, 0.5), conc = M(0x8f928a, 0.92), olive = M(0x4e5538, 0.85, 0.1);
   const term = new THREE.Group(); term.position.set(150, 0, -10); scene.add(term);
-  // -- the building proper, with depth: plinth with baggage-hall doors, two glazed floors you can see into (slabs, back wall, ceiling lights, seating),
-  //    a facade of real mullions and transoms in front of tinted glass, tree columns carrying a swept roof shell, plant and skylights on top
-  { const inner = M(0xd9cfbf, 0.9), slab = M(0xcfd2d6, 0.7), seatM = M(0x2a3a5a, 0.7), lit = new THREE.MeshBasicMaterial({ color: 0xffe6b8 }), fx = -20;
-    term.add(box(44, 4.6, 320, conc, 2, 2.3, 0), box(44.6, 0.5, 320.6, M(0x7c8086, 0.8), 2, 4.75, 0));                                  // plinth and its coping
-    for (let z = -150; z <= 150; z += 25) { term.add(box(0.5, 3.4, 9, M(0x2a2d31, 0.6, 0.4), fx - 0.05, 1.9, z)); for (let k = 0; k < 6; k++) term.add(box(0.56, 0.06, 9, M(0x4a4e54, 0.5, 0.5), fx - 0.06, 0.6 + k * 0.55, z)); term.add(box(0.7, 0.3, 9.6, M(0xf2c230, 0.6), fx - 0.1, 3.85, z)); }   // roller doors, hazard lintels
-    term.add(box(40, 0.5, 316, slab, 3, 10.6, 0), box(40, 0.4, 316, slab, 3, 16.6, 0), box(0.6, 12, 316, inner, 22, 10.8, 0));            // upper floor, ceiling, back wall
-    for (let z = -150; z <= 150; z += 12) { term.add(box(30, 0.12, 0.7, lit, 2, 10.3, z), box(30, 0.12, 0.7, lit, 2, 16.35, z)); if (Math.abs(z % 36) < 1) term.add(box(1.1, 12, 1.1, white, -6, 10.8, z)); }
-    { const N = 150, im = new THREE.InstancedMesh(new THREE.BoxGeometry(0.6, 0.9, 3.4), seatM, N), d = new THREE.Object3D(); for (let k = 0; k < N; k++) { d.position.set(-14 + (k % 3) * 2.2, k < 75 ? 5.4 : 11.3, -148 + ((k / 3) | 0) % 25 * 12 + 3); d.updateMatrix(); im.setMatrixAt(k, d.matrix); } term.add(im); }
-    for (let z = -140; z <= 140; z += 70) term.add(box(0.3, 2.2, 14, new THREE.MeshBasicMaterial({ color: 0x1c4f9a }), 21.5, 13.6, z), box(0.3, 1.6, 8, new THREE.MeshBasicMaterial({ color: 0xf2a900 }), 21.5, 7.4, z + 20));   // lit shop fronts deep inside
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(320, 12.2), new THREE.MeshStandardMaterial({ color: 0x6fa3cf, transparent: true, opacity: 0.42, roughness: 0.06, metalness: 0.85 })); pane.rotation.y = -Math.PI / 2; pane.position.set(fx, 10.9, 0); term.add(pane);
-    { const nV = 81, vm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.5, 12.2, 0.16), white, nV), hm = new THREE.InstancedMesh(new THREE.BoxGeometry(0.34, 0.16, 320), white, 5), d = new THREE.Object3D(); for (let k = 0; k < nV; k++) { d.position.set(fx - 0.2, 10.9, -160 + k * 4); d.updateMatrix(); vm.setMatrixAt(k, d.matrix); } for (let k = 0; k < 5; k++) { d.position.set(fx - 0.12, 4.9 + k * 3.03, 0); d.updateMatrix(); hm.setMatrixAt(k, d.matrix); } vm.castShadow = true; term.add(vm, hm); }
-    term.add(box(44, 12.4, 0.6, M(0xdfe2e6, 0.6, 0.3), 2, 10.8, -160), box(44, 12.4, 0.6, M(0xdfe2e6, 0.6, 0.3), 2, 10.8, 160));              // clad end walls
-    // roof: one long shell, high over the apron side and sweeping down to the back, with a deep overhang
-    const rs = new THREE.Shape(); rs.moveTo(-34, 18.2); rs.quadraticCurveTo(-18, 24.5, 0, 24.2); rs.quadraticCurveTo(18, 23.6, 28, 18.4); rs.lineTo(28, 17.6); rs.quadraticCurveTo(18, 22.6, 0, 23.2); rs.quadraticCurveTo(-18, 23.5, -34, 17.6); rs.closePath();
-    const rg = new THREE.ExtrudeGeometry(rs, { depth: 336, bevelEnabled: false, curveSegments: 14 }); rg.translate(0, 0, -168);
-    const roofT = tex(64, 256, (g, w, h) => { g.fillStyle = '#eceef0'; g.fillRect(0, 0, w, h); for (let y = 0; y < h; y += 8) { g.fillStyle = 'rgba(0,0,0,.10)'; g.fillRect(0, y, w, 1); } for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(90,96,104,${R() * 0.08})`; g.fillRect(0, R() * h, w, 2 + R() * 10); } });
-    const roofM = new THREE.Mesh(rg, M(0xf1f3f5, 0.42, 0.3)); roofM.castShadow = true; term.add(roofM); void roofT;
-    term.add(box(0.5, 0.9, 336, M(0x16386e, 0.5, 0.3), -34, 17.9, 0));                                                                   // coloured fascia on the leading edge
-    for (let z = -160; z <= 160; z += 20) { for (const lean of [-0.42, 0.18]) { const c = box(0.55, 15.5, 0.55, white, -24 + lean * 9, 11.6, z); c.rotation.z = lean; c.castShadow = true; term.add(c); } term.add(box(1.6, 0.6, 1.6, conc, -24, 4.3, z)); for (const sz of [-1, 1]) { const b = box(0.3, 9, 0.3, white, -26, 15.6, z + sz * 5); b.rotation.x = sz * 0.9; term.add(b); } }
-    for (let z = -140; z <= 140; z += 40) { term.add(box(9, 0.5, 16, M(0x1c2a3a, 0.1, 0.8), 6, 24.2, z)); term.add(rbox(4.6, 2.2, 3.2, 0.2, M(0xb9bec4, 0.5, 0.5), 20, 21.6, z + 14), box(1.4, 1.4, 1.4, steel, 20, 23.2, z + 14)); }                 // skylights, air handlers
-    const nameT = tex(1024, 96, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#16386e'; g.font = '700 58px Arial'; g.textAlign = 'center'; g.fillText('PORT CALDER INTERNATIONAL', w / 2, 68); });
-    const nm = new THREE.Mesh(new THREE.PlaneGeometry(46, 4.3), new THREE.MeshBasicMaterial({ map: nameT, transparent: true })); nm.rotation.y = -Math.PI / 2; nm.position.set(-34.5, 20.2, 0); nm.rotation.z = 0; term.add(nm); }
-  // piers and jet bridges (one reaches the door of our aircraft)
-  for (const z of [-100, 10, 120]) {
-    const rot = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 4.2, 18), white); rot.position.set(-26, 6.4, z); term.add(rot, box(1.3, 4.4, 1.3, steel, -26, 2.2, z));
-    const br = new THREE.Group(); br.position.set(-26, 6.4, z); br.rotation.y = z === 10 ? 0.16 : (z < 0 ? -0.12 : 0.1); term.add(br);
-    br.add(box(36, 3.0, 2.8, white, -19, 0, 0), box(36.2, 1.0, 2.86, M(0x24303c, 0.15, 0.7), -19, 0.4, 0), rbox(4.2, 3.8, 3.8, 0.4, M(0x3a3f46, 0.8), -38.4, -0.1, 0), box(0.8, 5.4, 0.8, steel, -30, -3.4, 0), box(3.4, 0.5, 4.6, M(0xf2c230, 0.6), -30, -5.6, 0));
-    for (let k = 0; k < 18; k++) br.add(box(0.14, 3.1, 2.9, M(0xcfd3d8, 0.5, 0.3), -2 - k * 2, 0, 0));
-    for (const sz of [-1.8, 1.8]) br.add(wheel(0.5, 0.36, -30, -6.0, sz));
-  }
+  { const winT = tex(1024, 128, (g, w, h) => { g.fillStyle = '#8b8e86'; g.fillRect(0, 0, w, h); for (let i = 0; i < 300; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},${0.03 + R() * 0.05})`; g.fillRect(R() * w, R() * h, 2 + R() * 6, 2 + R() * 6); }
+      for (let i = 0; i < 32; i++) for (let j = 0; j < 2; j++) { const lit = R() < 0.4; g.fillStyle = lit ? '#ffd39a' : '#1b2227'; g.fillRect(6 + i * 32, 14 + j * 58, 20, 36); g.fillStyle = 'rgba(0,0,0,.35)'; g.fillRect(6 + i * 32, 50 + j * 58, 20, 3); } }, [4, 1]);
+    term.add(box(30, 9, 140, conc, 4, 4.5, 0), box(30.6, 0.8, 140.6, olive, 4, 9.2, 0));
+    const facade = new THREE.Mesh(new THREE.PlaneGeometry(140, 9), M(0xffffff, 0.85, 0.05, { map: winT, emissive: 0x302010, emissiveIntensity: 0.25 })); facade.rotation.y = -Math.PI / 2; facade.position.set(-11.05, 4.5, 0); term.add(facade);
+    for (const z of [-30, 6, 42]) term.add(box(0.5, 3.2, 4.2, M(0x2a2e2a, 0.8), -11.2, 1.6, z), box(2.4, 0.25, 5.6, olive, -12.4, 3.4, z));        // doors under canopies
+    const nameT = tex(1024, 140, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = '#e8e2c8'; g.textAlign = 'center'; g.font = '700 66px Arial'; g.fillText('KESTREL AIR BASE', w / 2, 66); g.font = '600 30px Arial'; g.fillText('7TH AIRBORNE  ·  RAVEN FLIGHT', w / 2, 116); });
+    const nm = new THREE.Mesh(new THREE.PlaneGeometry(40, 5.4), new THREE.MeshBasicMaterial({ map: nameT, transparent: true })); nm.rotation.y = -Math.PI / 2; nm.position.set(-11.6, 12.4, 0); term.add(nm, box(0.4, 6.2, 42, olive, -11.3, 12.4, 0));
+    // a wall of sandbags along the front, in one instanced mesh
+    { const N = 3 * 90, im = new THREE.InstancedMesh(new RoundedBoxGeometry(0.86, 0.3, 0.52, 2, 0.1), M(0x8a7c58, 1), N), d = new THREE.Object3D(); let n = 0;
+      for (let k = 0; k < 3; k++) for (let i = 0; i < 90; i++) { d.position.set(-18 - (k % 2) * 0.06, 0.16 + k * 0.29, -40 + i * 0.9 + (k % 2) * 0.45); d.rotation.set(0, (R() - 0.5) * 0.08, (R() - 0.5) * 0.05); d.updateMatrix(); im.setMatrixAt(n++, d.matrix); }
+      im.castShadow = true; term.add(im); }
+    // the flag on its pole
+    { const fl = tex(192, 128, (g, w, h) => { g.fillStyle = '#3f4a2c'; g.fillRect(0, 0, w, h); g.fillStyle = '#c9c2a4'; g.beginPath(); g.arc(w / 2, h / 2, 34, 0, TAU); g.fill(); g.fillStyle = '#3f4a2c'; g.beginPath(); for (let k = 0; k < 10; k++) { const a = -Math.PI / 2 + k * Math.PI / 5, r = k % 2 ? 12 : 30; g.lineTo(w / 2 + Math.cos(a) * r, h / 2 + Math.sin(a) * r); } g.closePath(); g.fill(); });
+      term.add(box(0.2, 16, 0.2, steel, -24, 8, 52)); const f = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.6, 8, 1), M(0xffffff, 0.9, 0, { map: fl, side: THREE.DoubleSide })); f.position.set(-24, 14.4, 54.2); f.rotation.y = Math.PI / 2 + 0.3; term.add(f); term.userData.flag = f; }
+    // curved huts down the line
+    for (let i = 0; i < 6; i++) { const hut = new THREE.Mesh(new THREE.CylinderGeometry(6, 6, 22, 18, 1, false, Math.PI / 2, Math.PI), M(0x6a6f62, 0.8, 0.3)); hut.rotation.x = Math.PI / 2; hut.position.set(10, 0, 92 + i * 30); hut.castShadow = true; term.add(hut, box(0.3, 4.4, 2.6, M(0x23261f, 0.8), -6.05, 2.2, 92 + i * 30)); } }
   // control tower: flared concrete shaft, a ring of slanted glass, roof with aerials
   const tower = new THREE.Group(); tower.position.set(215, 0, -210); scene.add(tower);
   const shaft = new THREE.Mesh(new THREE.LatheGeometry([[5.6, 0], [4.3, 8], [3.6, 30], [3.8, 46], [6.2, 52]].map(([r, y]) => new THREE.Vector2(r, y)), 28), white); tower.add(shaft);
-  for (const y of [14, 26, 38]) { const band = new THREE.Mesh(new THREE.CylinderGeometry(3.95, 4.05, 1.1, 28), M(0x16386e, 0.5, 0.2)); band.position.y = y; tower.add(band); }
+  for (const y of [14, 26, 38]) { const band = new THREE.Mesh(new THREE.CylinderGeometry(3.95, 4.05, 1.1, 28), M(0x4b5236, 0.6, 0.15)); band.position.y = y; tower.add(band); }
   const cabT = tex(512, 64, (g, w, h) => { const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9fd6ea'); gr.addColorStop(1, '#2f5f7c'); g.fillStyle = gr; g.fillRect(0, 0, w, h); g.fillStyle = '#e9edf1'; for (let i = 0; i <= 16; i++) g.fillRect(i * 32 - 2, 0, 4, h); g.fillRect(0, 0, w, 4); g.fillRect(0, h - 5, w, 5); });
   const deck = new THREE.Mesh(new THREE.CylinderGeometry(8.6, 6.4, 2.2, 28), white); deck.position.y = 53; tower.add(deck);
   const cab = new THREE.Mesh(new THREE.CylinderGeometry(9.4, 7.4, 5.6, 28, 1, true), M(0xffffff, 0.1, 0.5, { map: cabT, emissive: 0x24506a, emissiveIntensity: 0.4 })); cab.position.y = 56.9; tower.add(cab);
@@ -222,14 +289,12 @@ function airport() {
   for (const z of [-110, 0, 110]) { const l = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 150), lineM); l.rotation.x = -Math.PI / 2; l.rotation.z = Math.PI / 2 + (z === 0 ? -0.25 : 0); l.position.set(40, 0.03, z); scene.add(l); const b = new THREE.Mesh(new THREE.PlaneGeometry(26, 0.45), wl); b.rotation.x = -Math.PI / 2; b.position.set(98, 0.03, z + 14); scene.add(b); const b2 = b.clone(); b2.position.z = z - 26; scene.add(b2); }
   const tl = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 380), lineM); tl.rotation.x = -Math.PI / 2; tl.position.set(-36, 0.03, 0); scene.add(tl);
   { const o = buildPlane({ healthy: true }); addGear(o); o.root.position.set(74, GEAR_Y, -116); o.root.rotation.y = -Math.PI / 2; scene.add(o.root); const o2 = o.root.clone(); o2.position.z = 104; scene.add(o2); }
-  { const tg = tug(); tg.position.set(45.6, 0, 26); scene.add(shade(tg)); for (let k = 0; k < 4; k++) { const c = bagCart(); c.position.set(49.9 + k * 3.7, 0, 26); scene.add(shade(c)); }
-    const belt = new THREE.Group(); belt.add(rbox(4.6, 0.6, 1.6, 0.1, M(0xe9e9e6, 0.6, 0.1), 0, 0.75, 0), box(6.4, 0.16, 0.9, M(0x2a2c2f, 0.8), 1.2, 1.9, 0)); belt.children[1].rotation.z = 0.32; for (const [x, z] of [[-1.5, -0.8], [-1.5, 0.8], [1.5, -0.8], [1.5, 0.8]]) belt.add(wheel(0.3, 0.2, x, 0.3, z)); belt.position.set(63, 0, 9.5); belt.rotation.y = 1.2; scene.add(shade(belt));
-    for (let k = 0; k < 9; k++) { const b = suitcase(BAGS[k * 3 % BAGS.length], 0.46 + (k % 3) * 0.05, 0.66 + (k % 4) * 0.07); b.position.set(58.2 + k * 0.7, 0.04, 12.4 + (k % 2) * 0.55); b.rotation.y = R() * 3; scene.add(shade(b)); } }
-  for (let k = 0; k < 7; k++) { const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 8), M(0xff6a1a, 0.7)); cone.position.set(58 + (k % 4) * 9, 0.3, k < 4 ? 18 : -19); scene.add(cone); }
-  // people on the move across the apron: ground crew out to the aircraft, late passengers, somebody along the terminal front
-  const walkers = [['male_adult_01', 50, 31, 74, 13, 1.35, 0], ['business_male_02', 86, 21, 57, 25, 1.25, 3], ['female_adult_01', 47, 19, 71, 27, 1.2, 7], ['female_adult_04', 48.1, 19.6, 72.1, 27.6, 1.2, 7.3], ['male_adult_05', 92, 29, 56, 31, 1.45, 11], ['business_female_01', 66, 33, 88, 16, 1.3, 5]]
-    .map(([n, a, b, c, d, sp, ph]) => { const w = walker(n, a, b, c, d, sp, ph); if (w) { w.traverse((m) => { if (m.isMesh) m.castShadow = true; }); scene.add(w); } return w; }).filter(Boolean);
-  [['male_adult_05', 61, 21, 2.4, 'stand']].forEach(([n, x, z, ry, po]) => { const q = person(n, { pose: po }); if (q) { q.position.set(x, 0, z); q.rotation.y = ry; scene.add(q); } });
+  // the trucks that brought the platoon, pallets of stores, a jeep; the platoon itself files aboard (with the aeroplane, below)
+  { const t1 = armyTruck(); t1.position.set(126, 0, 32); t1.rotation.y = 2.5; scene.add(t1); const t2 = armyTruck(0x464d32); t2.position.set(131, 0, 21); t2.rotation.y = 2.3; scene.add(t2);
+    const jp = armyJeep(); jp.position.set(60, 0, 24); jp.rotation.y = 0.6; scene.add(jp);
+    for (const [x, z, ry] of [[64, -12, 0.2], [67.5, -14.5, 0.1], [96, 22, 0.5]]) { const p = cratePallet(R() < 0.5 ? 6 : 9); p.position.set(x, 0, z); p.rotation.y = ry; scene.add(p); } }
+  for (let k = 0; k < 6; k++) { const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 8), M(0xff6a1a, 0.7)); cone.position.set(58 + (k % 3) * 9, 0.3, k < 3 ? 18 : -19); scene.add(cone); }
+  const walkers = [];
   // the same dark conifers as the island, in belts around the field and thick on the hills behind
   { const tg = [], cone = (r, h, y) => { const c = new THREE.ConeGeometry(r, h, 6); c.translate(0, y, 0); return c.toNonIndexed(); };
     const crown = mergeGeo([cone(3.2, 6.5, 6.2), cone(2.4, 5.8, 10), cone(1.4, 5.2, 14)]), trunk = new THREE.CylinderGeometry(0.35, 0.5, 4, 6).translate(0, 2, 0);
@@ -250,7 +315,7 @@ function airport() {
     const fence = new THREE.Mesh(new THREE.PlaneGeometry(3600, 2.6), new THREE.MeshBasicMaterial({ map: ft, transparent: true, side: THREE.DoubleSide })); fence.rotation.y = Math.PI / 2; fence.position.set(-262, 1.3, 0); scene.add(fence, box(0.1, 0.1, 3600, post, -262, 2.6, 0));
     const fp = new THREE.InstancedMesh(new THREE.BoxGeometry(0.12, 2.9, 0.12), post, 360), dd = new THREE.Object3D(); for (let k = 0; k < 360; k++) { dd.position.set(-262, 1.45, -1800 + k * 10); dd.updateMatrix(); fp.setMatrixAt(k, dd.matrix); } scene.add(fp);
     // fuel bowser and ground power by the aircraft
-    const bow = new THREE.Group(), tank = new THREE.Mesh(new THREE.CapsuleGeometry(1.15, 4.6, 6, 18), M(0xf3f4f5, 0.35, 0.4)); tank.rotation.z = Math.PI / 2; tank.position.set(-0.6, 1.9, 0); bow.add(tank, rbox(2.0, 1.9, 2.3, 0.2, M(0xc8271e, 0.5, 0.2), 3.6, 1.45, 0), box(1.2, 0.8, 2.32, M(0x10161c, 0.1, 0.8), 3.9, 1.95, 0), box(7.6, 0.25, 2.2, M(0x2a2c2f, 0.8), 0.6, 0.72, 0)); for (const [x, z] of [[-2.4, -1], [-2.4, 1], [-1.2, -1], [-1.2, 1], [3.6, -1], [3.6, 1]]) bow.add(wheel(0.45, 0.3, x, 0.45, z)); bow.position.set(84, 0, -19); bow.rotation.y = 0.5; scene.add(shade(bow));
+    const bow = new THREE.Group(), tank = new THREE.Mesh(new THREE.CapsuleGeometry(1.15, 4.6, 6, 18), M(0x59603f, 0.7, 0.2)); tank.rotation.z = Math.PI / 2; tank.position.set(-0.6, 1.9, 0); bow.add(tank, rbox(2.0, 1.9, 2.3, 0.2, M(0x4a5135, 0.8, 0.15), 3.6, 1.45, 0), box(1.2, 0.8, 2.32, M(0x10161c, 0.1, 0.8), 3.9, 1.95, 0), box(7.6, 0.25, 2.2, M(0x2a2c2f, 0.8), 0.6, 0.72, 0)); for (const [x, z] of [[-2.4, -1], [-2.4, 1], [-1.2, -1], [-1.2, 1], [3.6, -1], [3.6, 1]]) bow.add(wheel(0.45, 0.3, x, 0.45, z)); bow.position.set(84, 0, -19); bow.rotation.y = 0.5; scene.add(shade(bow));
     const gpu = new THREE.Group(); gpu.add(rbox(2.2, 1.2, 1.3, 0.12, M(0xe9c21c, 0.6, 0.2), 0, 0.95, 0)); for (const [x, z] of [[-0.7, -0.65], [-0.7, 0.65], [0.7, -0.65], [0.7, 0.65]]) gpu.add(wheel(0.25, 0.16, x, 0.25, z)); gpu.position.set(66, 0, -9); gpu.rotation.y = 0.3; scene.add(shade(gpu)); }
   // hangars, apron floodlights, service trucks, far hills
   { const skinT = tex(256, 64, (g, ww, hh) => { for (let i = 0; i < ww; i += 4) { g.fillStyle = i % 8 ? '#aab0b6' : '#8d9399'; g.fillRect(i, 0, 4, hh); } for (let i = 0; i < 30; i++) { g.fillStyle = `rgba(110,70,40,${R() * 0.15})`; g.fillRect(R() * ww, 0, 3 + R() * 8, hh); } }, [0.05, 0.08]);
@@ -274,16 +339,30 @@ function airport() {
   // the aeroplane
   const plane = buildPlane({ healthy: true }); addGear(plane); scene.add(shade(plane.root));
   const P = plane.root; const park = () => { P.position.set(72, GEAR_Y, 0); P.rotation.set(0, -Math.PI / 2 - 0.25, 0); };
-  park();
-  const look = new THREE.Vector3();
+  park(); P.updateMatrixWorld(true); const ramp = plane.ramp && plane.ramp.userData.open; if (ramp) ramp(1);
+  // the platoon files across the apron and up the ramp into the hold; Rana is the last man, the one the camera follows
+  const L2W = (x, y, z) => { const v = P.localToWorld(new THREE.Vector3(x, y, z)); return [v.x, v.y, v.z]; };
+  const file = [[121, 0, 40], [99, 0, 22], L2W(0, -GEAR_Y, -19.5), L2W(0, -GEAR_Y, -11.9), L2W(0, -1.45, -7.0), L2W(0, -1.45, 0.5)];
+  const MEN = ['male_adult_05', 'business_male_02', 'pilot_male_01', 'male_adult_01', 'pilot_male_02'], SP = 1.3;
+  let footD = 0; for (let i = 0; i < 3; i++) footD += Math.hypot(file[i + 1][0] - file[i][0], file[i + 1][1] - file[i][1], file[i + 1][2] - file[i][2]);
+  const aD0 = footD - 1.6 - 3.6 * SP;                                                                       // where Rana is when the film starts: at the foot of the ramp as the second caption comes up
+  for (let i = 1; i <= 9; i++) { const w = boarder(MEN[(i + 3) % MEN.length], file, SP, aD0 + i * 2.7 + (R() - 0.5) * 0.4, { soldier: i % 2 ? 'b' : 'a' }); if (w) { scene.add(w); walkers.push(w); } }
+  const alex = boarder('male_adult_01', file, SP, aD0, { soldier: 'a' }); if (alex) { scene.add(alex); walkers.push(alex); }
+  // the loadmaster at the foot of the ramp, and a sergeant with the manifest
+  for (const [n, lx, lz, ry, sd] of [['male_adult_05', 4.3, -12.4, 0.5, 'b'], ['business_male_02', -7.5, -19.5, -0.6, 'a']]) { const q = person(n, { pose: 'stand', soldier: sd, helmet: true }); if (!q) continue; const w = L2W(lx, -GEAR_Y, lz); q.position.set(w[0], 0, w[2]); q.rotation.y = P.rotation.y + Math.PI + ry; q.traverse((m) => { if (m.isMesh) m.castShadow = true; }); scene.add(q); }
+  const look = new THREE.Vector3(), fwd = new THREE.Vector3();
   return {
     scene, cam,
     update(t, line, lt, dt) {
       for (const p of plane.props) p.g.rotation.z += p.rate * dt * (line < 2 ? 0.55 : 1);
       if (line < 2) for (const w of walkers) w.userData.walk(t);
-      if (line === 0) { park(); const k = ease(lt / 3.8); cam.fov = 36; cam.position.set(lerp(22, 32, k), lerp(5.5, 4.2, k), lerp(58, 46, k)); look.set(78, 6, -6); }
-      else if (line === 1) { park(); const k = ease(lt / 3.2); cam.fov = 36; cam.position.set(lerp(40, 46, k), lerp(2.2, 3.0, k), lerp(34, 29, k)); look.set(76, 5.4, -4); }
+      if (term.userData.flag) term.userData.flag.rotation.y = Math.PI / 2 + 0.3 + Math.sin(t * 2.1) * 0.12;
+      if (line === 0) { park(); if (ramp) ramp(1); const k = ease(lt / 3.8); cam.fov = 38; cam.position.set(lerp(112, 106, k), lerp(4.2, 3.4, k), lerp(52, 44, k)); look.set(84, 3.2, 6); }        // the file of men, the transport with its ramp down
+      else if (line === 1) { park(); if (ramp) ramp(1);                                                                                                         // behind Rana as he walks up into the hold
+        if (alex) { alex.userData.walkD(footD - 1.6 + lt * SP); const p = alex.position; fwd.set(Math.sin(alex.rotation.y), 0, Math.cos(alex.rotation.y)); cam.fov = 44; cam.position.set(p.x - fwd.x * 2.6 + fwd.z * 0.55, p.y + 1.95, p.z - fwd.z * 2.6 - fwd.x * 0.55); look.set(p.x + fwd.x * 6, p.y + 1.35, p.z + fwd.z * 6); }
+        else { const k = ease(lt / 3.2); cam.fov = 36; cam.position.set(lerp(40, 46, k), lerp(2.2, 3.0, k), lerp(34, 29, k)); look.set(76, 5.4, -4); } }
       else {                                                                                        // the take-off roll and rotation
+        if (ramp) ramp(0); for (const w of walkers) w.visible = false;
         const a = 5.2, tt = lt + 5.0, z = -640 + 0.5 * a * tt * tt, v = a * tt, up = Math.max(0, tt - 9.2);
         P.position.set(-190, GEAR_Y + up * up * 3.4, z); P.rotation.set(-Math.min(0.2, Math.max(0, tt - 8.4) * 0.16), 0, 0);
         cam.fov = 32; cam.position.set(-146, 2.2, -395); look.set(-190, P.position.y + 1, z + v * 0.2);
@@ -341,94 +420,109 @@ function gate() {
   };
 }
 
-// ---------------------------------------------------------------------------------------------------------------- cabin
+// ---------------------------------------------------------------------------------------------------------------- inside the transport
+// The cargo hold of Raven-6: a ribbed tube lined with quilted insulation, a steel deck with roller tracks, red webbing seats down both walls
+// and the platoon in them, helmets on, rifles between their knees; pallets lashed down the middle; red combat lighting and grey daylight at
+// the portholes. `wreck` gives the same hold after the crash: dark, torn webbing, the deck tilted, burnt men who do not move.
+function holdInterior(scene, { wreck = false, LEN = 16 } = {}) {
+  const ribT = tex(256, 256, (g, w, h) => {
+    g.fillStyle = wreck ? '#3d3f38' : '#8b947a'; g.fillRect(0, 0, w, h);
+    for (let y = 0; y < h; y += 32) for (let x = 0; x < w; x += 32) { const gr = g.createRadialGradient(x + 16, y + 16, 2, x + 16, y + 16, 22); gr.addColorStop(0, 'rgba(255,255,255,.10)'); gr.addColorStop(1, 'rgba(0,0,0,.16)'); g.fillStyle = gr; g.fillRect(x, y, 32, 32); }   // quilted blankets
+    g.fillStyle = wreck ? '#1a1a18' : '#4c5048'; for (let y = 0; y < h; y += 64) g.fillRect(0, y, w, 7);                                                // frames: rings round the tube
+    g.fillStyle = 'rgba(0,0,0,.25)'; for (let x = 0; x < w; x += 64) g.fillRect(x, 0, 3, h);                                                             // stringers: along it
+    if (wreck) for (let i = 0; i < 40; i++) { g.fillStyle = `rgba(0,0,0,${0.2 + R() * 0.4})`; g.beginPath(); g.arc(R() * w, R() * h, 6 + R() * 30, 0, TAU); g.fill(); }
+  }, [7, LEN / 2.4]);
+  const shell = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 2.2, LEN, 40, 1, true), M(0xffffff, 0.92, 0.05, { map: ribT, side: THREE.BackSide })); shell.rotation.x = Math.PI / 2; shell.position.y = 0.9; scene.add(shell);
+  const deckT = tex(128, 128, (g, w, h) => { g.fillStyle = '#3b3e3b'; g.fillRect(0, 0, w, h); for (let i = 0; i < 400; i++) { g.fillStyle = `rgba(${R() < 0.5 ? '255,255,255' : '0,0,0'},${0.04 + R() * 0.06})`; g.fillRect(R() * w, R() * h, 2, 2); } g.fillStyle = '#26282a'; g.fillRect(20, 0, 10, h); g.fillRect(w - 30, 0, 10, h); g.fillStyle = '#5a5e5f'; for (let y = 0; y < h; y += 16) { g.fillRect(21, y + 4, 8, 6); g.fillRect(w - 29, y + 4, 8, 6); } }, [2, LEN / 2]);
+  scene.add(box(4.0, 0.1, LEN, M(0xffffff, 0.7, 0.4, { map: deckT }), 0, -0.05, 0));
+  // webbing seats: aluminium tube frame, red nylon webbing for the seat and the back, down both walls
+  const webT = tex(64, 64, (g, w, h) => { g.clearRect(0, 0, w, h); g.fillStyle = wreck ? '#3a1612' : '#8f2a20'; for (let i = 0; i < w; i += 8) { g.fillRect(i, 0, 5, h); g.fillRect(0, i, w, 5); } }, [LEN * 2, 3]);
+  const webM = M(0xffffff, 0.95, 0, { map: webT, transparent: true, alphaTest: 0.3, side: THREE.DoubleSide }), tube = M(0xa7acae, 0.4, 0.8);
+  for (const sd of [-1, 1]) {
+    const seat = box(0.46, 0.04, LEN - 2.4, webM, sd * 1.5, 0.46, 0), back = box(0.03, 0.85, LEN - 2.4, webM, sd * 1.76, 0.98, 0); if (wreck) { seat.rotation.z = sd * 0.08; back.rotation.z = -sd * 0.12; } scene.add(seat, back);
+    for (const [y, x] of [[0.46, 1.27], [1.42, 1.78], [0.5, 1.76]]) { const t2 = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, LEN - 2.4, 8), tube); t2.rotation.x = Math.PI / 2; t2.position.set(sd * x, y, 0); scene.add(t2); }
+    for (let z = -LEN / 2 + 1.4; z <= LEN / 2 - 1.4; z += 1.25) { const p = box(0.035, 0.46, 0.035, tube, sd * 1.27, 0.23, z); if (wreck && R() < 0.3) p.rotation.x = 0.4; scene.add(p); }
+  }
+  // portholes, one every few metres: grey daylight
+  const glow = glowTex(), win = new THREE.MeshBasicMaterial({ color: wreck ? 0x55606a : 0xc8d6e2 });
+  for (let z = -LEN / 2 + 2; z < LEN / 2 - 1; z += 3.1) for (const sd of [-1, 1]) { const w = new THREE.Mesh(new THREE.CircleGeometry(0.17, 16), win); w.position.set(sd * 1.97, 1.62, z); w.rotation.y = -sd * Math.PI / 2; scene.add(w); if (!wreck) scene.add(sprite(glow, 0xdce6f0, 0.8, sd * 1.9, 1.62, z, 0.5)); }
+  // pallets lashed down the middle, aft by the ramp
+  for (const z of [LEN / 2 - 1.8, LEN / 2 - 3.8]) { const p = cratePallet(9); p.position.set(0, 0, z); p.rotation.y = Math.PI / 2; if (wreck) { p.position.x = (R() - 0.5) * 0.8; p.rotation.y += (R() - 0.5) * 0.8; p.rotation.z = (R() - 0.5) * 0.2; } scene.add(p); }
+  // the forward bulkhead with the crew door and a map board; the ramp closes the aft end
+  scene.add(box(4.2, 3.4, 0.1, M(wreck ? 0x26271f : 0x5d6352, 0.9), 0, 1.0, -LEN / 2), box(0.8, 1.8, 0.06, M(0x2f332b, 0.8), -1.2, 0.9, -LEN / 2 + 0.06));
+  const mapT = tex(256, 160, (g, w, h) => { g.fillStyle = '#d8d0b0'; g.fillRect(0, 0, w, h); g.fillStyle = '#7fa0b8'; g.fillRect(0, 0, w, h); g.fillStyle = '#9cb07a'; g.beginPath(); g.ellipse(w * 0.5, h * 0.52, 78, 52, 0.3, 0, TAU); g.fill(); g.fillStyle = '#6b5a40'; g.beginPath(); g.arc(w * 0.38, h * 0.46, 12, 0, TAU); g.fill();
+    g.strokeStyle = '#b8241c'; g.lineWidth = 3; g.beginPath(); g.arc(w * 0.56, h * 0.55, 9, 0, TAU); g.stroke(); g.fillStyle = '#1a1a14'; g.font = '700 16px Arial'; g.fillText('SITE 7', w * 0.6, h * 0.5); g.fillText('OPERATION RECALL', 10, 22); });
+  const board = new THREE.Mesh(new THREE.PlaneGeometry(1.5, 0.95), M(0xffffff, 0.8, 0, { map: mapT })); board.position.set(0.7, 1.55, -LEN / 2 + 0.07); scene.add(board);
+  scene.add(box(3.2, 2.6, 0.1, M(wreck ? 0x1d1e19 : 0x4c5149, 0.9), 0, 1.1, LEN / 2));
+  return { LEN, seatX: 1.47 };
+}
+
 function cabin() {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 2, 0.05, 200), glow = glowTex();
-  scene.background = new THREE.Color(0x0b0d12); scene.fog = new THREE.Fog(0x1a1e26, 9, 30);
-  scene.add(new THREE.HemisphereLight(0xe6dcea, 0x8a7c70, 1.9)); { const sn = new THREE.DirectionalLight(SKY.sun, 2.0); sn.position.set(-1, 0.45, 0.3); scene.add(sn); }
-  const LEN = 26, shell = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, LEN, 40, 1, true), M(0xe4e2dc, 0.85, 0, { side: THREE.BackSide })); shell.rotation.x = Math.PI / 2; shell.position.y = 0.95; scene.add(shell);
-  const carpet = tex(64, 64, (g, w, h) => { g.fillStyle = '#1c2740'; g.fillRect(0, 0, w, h); for (let i = 0; i < 500; i++) { g.fillStyle = `rgba(120,150,220,${R() * 0.12})`; g.fillRect(R() * w, R() * h, 2, 2); } }, [6, 40]);
-  scene.add(box(4.5, 0.1, LEN, M(0xffffff, 1, 0, { map: carpet }), 0, -0.05, 0));
-  for (const s of [-1, 1]) { scene.add(box(0.95, 0.42, LEN, M(0xd9d7d0, 0.6), s * 1.5, 2.02, 0), box(0.06, 0.03, LEN, new THREE.MeshBasicMaterial({ color: 0xfff3da }), s * 0.98, 1.84, 0)); }
-  scene.add(box(0.5, 0.04, LEN, new THREE.MeshBasicMaterial({ color: 0xf4f7ff }), 0, 2.36, 0));
-  for (let z = -11; z <= 11; z += 3.2) { const l = new THREE.PointLight(0xffeed8, 9, 9, 1.6); l.position.set(0, 2.15, z); scene.add(l); }
-  // windows: bright morning outside
-  const win = tex(64, 96, (g, w, h) => { g.clearRect(0, 0, w, h); const r = 22; g.beginPath(); g.moveTo(r, 4); g.arcTo(w - 4, 4, w - 4, h - 4, r); g.arcTo(w - 4, h - 4, 4, h - 4, r); g.arcTo(4, h - 4, 4, 4, r); g.arcTo(4, 4, w - 4, 4, r); g.closePath(); const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#9fd0ff'); gr.addColorStop(0.62, '#e6f4ff'); gr.addColorStop(0.7, '#ffffff'); gr.addColorStop(1, '#cfe2f2'); g.fillStyle = gr; g.fill(); g.lineWidth = 5; g.strokeStyle = '#b8b6ae'; g.stroke(); });
-  const wm = new THREE.MeshBasicMaterial({ map: win, transparent: true });
-  for (let z = -12; z <= 12; z += 0.84) for (const s of [-1, 1]) { const w = new THREE.Mesh(new THREE.PlaneGeometry(0.3, 0.42), wm); w.position.set(s * 2.08, 1.12, z + 0.2); w.rotation.y = -s * Math.PI / 2; w.rotation.x = 0; scene.add(w); if (Math.round(z * 10) % 3 === 0) scene.add(sprite(glow, 0xdcecff, 1.5, s * 1.9, 1.12, z + 0.2, 0.32)); }
-  // seats (2 + 2) and the passengers in them
-  const XS = [-1.56, -1.0, 1.0, 1.56], rows = []; for (let z = -11.2; z <= 11.3; z += 0.84) rows.push(z);
-  const SL = []; for (const z of rows) for (const x of XS) SL.push({ x, z: z - 0.02 }); scene.add(makeSeats(SL));
-  const PAX = ['male_adult_01', 'female_adult_01', 'business_male_02', 'female_adult_04', 'male_adult_05', 'business_female_01'];
-  let pi = 0; for (const z of rows) for (const x of XS) { if (z < -8.5 || z > 6 || R() > 0.62 || pi >= 22) continue; const asleep = R() < 0.3, p = person(PAX[(pi++ * 5 + ((R() * 3) | 0)) % PAX.length], { pose: asleep ? 'sleep' : 'sit', look: (R() - 0.5) * 0.7, loll: (R() - 0.5) * 0.8, nod: 0.15 + R() * 0.3 }); if (!p) continue; p.position.set(x, 0, z); p.scale.setScalar(0.95 + R() * 0.08); scene.add(p); }
-  // the flight attendant with her trolley, further up the aisle
-  const fa = new THREE.Group();      // (no cabin crew in the aisle)
-  const cart = new THREE.Group(); cart.add(box(0.36, 0.95, 0.8, M(0xb9bec6, 0.35, 0.7), 0, 0.52, 0), box(0.38, 0.03, 0.82, M(0x70757c, 0.4, 0.6), 0, 1.01, 0));
-  for (let k = 0; k < 6; k++) { const c = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.026, 0.09, 10), M([0xffffff, 0xd94a3a, 0x3a7bd9][k % 3], 0.4)); c.position.set((k % 2 - 0.5) * 0.16, 1.07, (k / 2 | 0) * 0.2 - 0.2); cart.add(c); }
-  const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.06, 0.2, 12), M(0xdadde2, 0.2, 0.9)); pot.position.set(0, 1.12, 0.3); cart.add(pot); cart.position.set(0, 0, 3.9);
+  scene.background = new THREE.Color(0x0b0c0e); scene.fog = new THREE.Fog(0x1c1517, 7, 24);
+  scene.add(new THREE.HemisphereLight(0xd2ccc6, 0x3c3430, 1.55)); { const day = new THREE.DirectionalLight(0xc6d4e2, 0.9); day.position.set(-1, 0.6, 0.2); scene.add(day); const d2 = new THREE.DirectionalLight(0xc6d4e2, 0.5); d2.position.set(1, 0.5, -0.3); scene.add(d2); }
+  const LEN = holdInterior(scene, { LEN: 16 }).LEN;
+  const reds = []; for (let z = -LEN / 2 + 1.6; z < LEN / 2; z += 3.0) { const l = new THREE.PointLight(0xff3a28, 3.2, 6, 1.7); l.position.set(0, 2.75, z); scene.add(l); reds.push(l); scene.add(sprite(glow, 0xff4030, 0.4, 0, 3.0, z, 0.8)); }
+  // the platoon down both walls, facing in, helmets on, a rifle standing between every pair of knees; Rana on the port side, mid-hold
+  const MEN = ['male_adult_05', 'business_male_02', 'pilot_male_01', 'pilot_male_02', 'male_adult_01'], AZ = -0.6; let alex = null, mi = 0;
+  for (const sd of [-1, 1]) for (let z = -LEN / 2 + 1.9; z <= LEN / 2 - 5.2; z += 0.78) {
+    const me = sd < 0 && Math.abs(z - AZ) < 0.39; if (!me && R() < 0.1) continue;
+    const asleep = !me && R() < 0.22, p = person(me ? 'male_adult_01' : MEN[mi++ % MEN.length], { pose: asleep ? 'sleep' : 'sit', soldier: mi % 2 ? 'a' : 'b', helmet: true, look: me ? 0.15 : (R() - 0.5) * 0.7, nod: 0.3 + R() * 0.25, loll: (R() - 0.5) * 0.6 });
+    if (!p) continue; p.position.set(sd * 1.47, 0.02, z); p.rotation.y = -sd * Math.PI / 2; scene.add(p); if (me) alex = p;
+    const rf = new THREE.Mesh(kitGeo().rifle, KITM.rifle); rf.position.set(sd * 1.02, 0.47, z + 0.06); rf.rotation.set(0, 0, sd * 0.14); scene.add(rf);
+  }
+  // Major Hale at the map board on the forward bulkhead: the briefing
+  const hale = person('business_male_02', { pose: 'stand', soldier: 'b' }); if (hale) { hale.position.set(-0.1, 0, -LEN / 2 + 0.9); hale.rotation.y = 0.15; scene.add(hale); }
   const look = new THREE.Vector3();
   return {
     scene, cam,
     update(t, line, lt) {
-      const sway = Math.sin(t * 0.9) * 0.012, bob = Math.sin(t * 1.3) * 0.008;
-      if (line === 0) { const k = ease(lt / 10); cam.fov = 50; cam.position.set(0.02 + sway, 1.52 + bob, lerp(-10.2, -6.4, k)); look.set(0, 1.25, 8); fa.position.z = 7.5; cart.position.z = 7.0; }
-      else if (line === 1) { const k = ease(lt / 7); fa.position.z = lerp(3.4, 1.9, k); cart.position.z = fa.position.z - 0.55; fa.rotation.y = Math.PI; cam.fov = 42; cam.position.set(-0.3 + sway, 1.22 + bob, -1.3); look.set(0.05, 1.42, fa.position.z); }
-      else { const k = ease(lt / 9); fa.position.z = 6.5; cart.position.z = 5.95; fa.rotation.y = 0; cam.fov = 44; cam.position.set(sway, lerp(1.95, 1.8, k) + bob, lerp(-5.6, -3.4, k)); look.set(0, 1.05, 7); }      // over the heads, down the length of the cabin
+      const sway = Math.sin(t * 0.9) * 0.012 + (line > 0 ? Math.sin(t * 7.3) * 0.006 : 0), bob = Math.sin(t * 1.3) * 0.008;
+      for (const l of reds) l.intensity = 3.2 * (line === 2 && Math.sin(t * 31) > 0.85 ? 0.4 : 1);
+      if (line === 0) { const k = ease(lt / 4.8); cam.fov = 50; cam.position.set(0.25 + sway, 1.72 + bob, lerp(-LEN / 2 + 2.2, -LEN / 2 + 3.8, k)); look.set(0, 1.0, LEN / 2); }                   // down the hold, past the rows of men
+      else if (line === 1) { const k = ease(lt / 4.2); cam.fov = 40; cam.position.set(1.05 + sway, 1.42 + bob, lerp(-1.4, -2.0, k)); look.set(0.1, 1.55, -LEN / 2); }                           // over their helmets, to Hale and the map
+      else { const k = ease(lt / 3.8); cam.fov = lerp(36, 30, k); cam.position.set(-0.25 + sway, 1.18 + bob, AZ + 0.55); look.set(-1.47, 1.12, AZ - 0.05); }                                     // Rana
       cam.updateProjectionMatrix(); cam.lookAt(look);
     },
   };
 }
 
 // ---------------------------------------------------------------------------------------------------------------- after the crash
-// The same cabin, minutes later: dark, smoke, a fire somewhere behind, daylight through the break in the hull. The same seats,
-// some torn loose; the same passengers, none of them moving. The last shot finds the one man who does.
+// The same hold, minutes later: dark, smoke, a fire forward, grey daylight where the tail used to be. The webbing hangs torn, the pallets
+// have broken their straps, and the men are still in their places. The last shot finds Rana's: empty.
 function after() {
   const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(44, 2, 0.05, 120), glow = glowTex(), puff = puffTex();
   scene.background = new THREE.Color(0x060504); scene.fog = new THREE.Fog(0x14100c, 2.5, 17);
   scene.add(new THREE.HemisphereLight(0x8c97a8, 0x2a1c12, 0.55));
-  const LEN = 18, shell = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 2.3, LEN, 32, 1, true), M(0x4a4640, 1, 0, { side: THREE.BackSide })); shell.rotation.x = Math.PI / 2; shell.position.y = 0.95; scene.add(shell);
-  scene.add(box(4.5, 0.1, LEN, M(0x10141c, 1), 0, -0.05, 0));
-  for (const sd of [-1, 1]) { const bin = box(0.95, 0.42, LEN, M(0x5c5952, 0.8), sd * 1.5, 2.02, 0); bin.rotation.z = sd * 0.05; scene.add(bin); }
+  const LEN = holdInterior(scene, { LEN: 16, wreck: true }).LEN;
   // the break: the tube ends in torn metal and grey daylight
-  const day = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), new THREE.MeshBasicMaterial({ color: 0xb9c2c6, fog: false })); day.position.set(0, 1, 8.6); day.rotation.y = Math.PI; scene.add(day);
-  for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, t = new THREE.Mesh(new THREE.ConeGeometry(0.3 + R() * 0.3, 0.8 + R() * 1.3, 3), M(0x2c2a28, 0.8, 0.4)); t.position.set(Math.cos(a) * 2.2, 0.95 + Math.sin(a) * 2.2, 8.2); t.rotation.set(0, 0, a - Math.PI / 2 + (R() - 0.5) * 0.6); scene.add(t); }
-  const sun = new THREE.SpotLight(0xcfd8e2, 60, 22, 0.5, 0.8, 1.2); sun.position.set(0.5, 2.2, 9.5); sun.target.position.set(-0.3, 0.6, 0); scene.add(sun, sun.target);
-  const fire = new THREE.PointLight(0xff7a2a, 14, 11, 1.6); fire.position.set(1.5, 0.7, -7); scene.add(fire); const fire2 = new THREE.PointLight(0xff5a1a, 6, 7, 1.6); fire2.position.set(-1.7, 0.4, 3.4); scene.add(fire2);
-  const fg = sprite(glow, 0xff6a1a, 1.6, -1.8, 0.35, 3.4, 0.8); scene.add(fg);
-  // seats: the rows still stand, more or less
-  const SL = [], PP = [], XS = [-1.56, -1.0, 1.0, 1.56];
-  for (let z = -7.4; z <= 6.5; z += 0.84) for (const x of XS) { const q = R(); if (q < 0.12) continue; const loose = q < 0.3; SL.push({ x: x + (loose ? (R() - 0.5) * 0.3 : 0), z, y: loose ? 0.02 : 0, ry: loose ? (R() - 0.5) * 0.9 : (R() - 0.5) * 0.05, rx: loose ? (R() - 0.3) * 0.7 : (R() - 0.5) * 0.06, rz: loose ? (R() - 0.5) * 0.7 : 0 }); if (!loose && R() < 0.55 && PP.length < 12 && !(x === -1.0 && Math.abs(z + 1.52) < 0.3)) PP.push([x, z]); }
-  for (let q = SL.length - 1; q >= 0; q--) if (Math.abs(SL[q].x + 1.0) < 0.2 && Math.abs(SL[q].z + 1.52) < 0.3) { SL[q].ry = 0; SL[q].rx = 0; SL[q].rz = 0; }
-  SL.push({ x: 0.2, z: 2.2, y: 0.25, rx: 1.5, ry: 0.6 }, { x: -0.3, z: 5.2, y: 0.3, rx: -1.4, ry: 2.2 }); scene.add(makeSeats(SL, { worn: true }));
-  const PAX = ['female_adult_01', 'business_male_02', 'female_adult_04', 'male_adult_05', 'business_female_01'];
-  PP.forEach(([x, z], i) => { const p = person(PAX[i % PAX.length], { burnt: true, pose: 'sleep', nod: 0.45 + R() * 0.35, loll: (R() < 0.5 ? -1 : 1) * (0.3 + R() * 0.5) }); if (!p) return; p.position.set(x, 0, z); p.rotation.z = (R() - 0.5) * 0.25; scene.add(p); });
-  // outside, a little way from the wreck: the one who was thrown clear, face up in the grass
-  const out = new THREE.Group(); out.position.set(400, 0, 0); out.visible = false; scene.add(out);
-  { const gr = new THREE.Mesh(new THREE.CircleGeometry(160, 24), M(0x3f4f30, 1)); gr.rotation.x = -Math.PI / 2; out.add(gr);
-    const wr = buildPlane(); wr.root.position.set(-6, 1.3, 26); wr.root.rotation.set(0.05, 2.2, 0.22); wr.tail.position.add(new THREE.Vector3(1.5, -0.5, -5)); wr.tail.rotation.set(-0.1, 0.3, 0.5); wr.root.traverse((n) => { if (n.isMesh) { n.material = n.material.clone(); n.material.color.multiplyScalar(0.3); n.material.roughness = 1; n.material.metalness = 0; } }); out.add(wr.root);
-    for (let k = 0; k < 7; k++) { const f = sprite(glow, k % 2 ? 0xff7a20 : 0xffc060, 5 + R() * 6, -6 + (R() - 0.5) * 22, 2 + R() * 3, 26 + (R() - 0.5) * 12, 0.85); f.userData.ph = R() * 6; f.userData.fire = 1; out.add(f); }
-    for (let k = 0; k < 18; k++) { const sp = sprite(puff, 0x1a1918, 9 + R() * 12, -6 + (R() - 0.5) * 20, 6 + k * 2.6, 26 + (R() - 0.5) * 10 - k * 0.8, 0.5, false); out.add(sp); }
-    for (let k = 0; k < 16; k++) { const d = box(0.4 + R() * 1.6, 0.1, 0.3 + R() * 1.2, M(k % 3 ? 0x2a2a2a : 0x8a8f96, 0.8, 0.3), (R() - 0.5) * 24, 0.06, 4 + R() * 18); d.rotation.y = R() * 3; out.add(d); }
-    out.add(makeSeats([{ x: 3.2, z: 5, y: 0.2, rx: 1.3, ry: 0.5 }, { x: -4.5, z: 9, y: 0.02, ry: 2.4, rz: 0.4 }], { worn: true }));
-    const al = person('male_adult_01', { arm: 0.25 }); if (al) { al.rotation.set(-Math.PI / 2, 0, 0.5); al.position.set(0.3, 0.16, 0.9); out.add(al); }
-    const fl = new THREE.PointLight(0xff7a2a, 40, 60, 1.4); fl.position.set(-6, 4, 24); out.add(fl); out.add(new THREE.HemisphereLight(0xb9c4d0, 0x4a4a3c, 2.1)); }
-  // seat 14A is empty: belt torn, the window beside it gone
-  const head = null, hq = null; const lift = new THREE.Quaternion(), e3 = new THREE.Euler();
-  scene.add(sprite(glow, 0xdfe6ea, 2.2, -2.15, 1.15, -1.5, 0.55));
-  // oxygen masks hanging, smoke drifting
-  const masks = new THREE.Group(); for (let z = -7; z <= 6.5; z += 0.84) for (const x of [-1.3, 1.3]) { if (R() < 0.3) continue; const len = 0.35 + R() * 0.35, m = new THREE.Group(); m.add(box(0.006, len, 0.006, M(0xd8d8d0, 0.8), 0, -len / 2, 0)); const cup = new THREE.Mesh(new THREE.ConeGeometry(0.045, 0.07, 10, 1, true), M(0xe0b82a, 0.6, 0, { side: THREE.DoubleSide })); cup.position.y = -len - 0.03; m.add(cup); m.position.set(x + (R() - 0.5) * 0.3, 1.84, z); m.userData.ph = R() * 6; masks.add(m); } scene.add(masks);
+  const day = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), new THREE.MeshBasicMaterial({ color: 0xb9c2c6, fog: false })); day.position.set(0, 1, LEN / 2 - 0.2); day.rotation.y = Math.PI; scene.add(day);
+  for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, tt = new THREE.Mesh(new THREE.ConeGeometry(0.3 + R() * 0.3, 0.8 + R() * 1.3, 3), M(0x2c2a28, 0.8, 0.4)); tt.position.set(Math.cos(a) * 2.1, 0.9 + Math.sin(a) * 2.1, LEN / 2 - 0.5); tt.rotation.set(0, 0, a - Math.PI / 2 + (R() - 0.5) * 0.6); scene.add(tt); }
+  const sun = new THREE.SpotLight(0xcfd8e2, 60, 22, 0.5, 0.8, 1.2); sun.position.set(0.5, 2.2, LEN / 2 + 1.5); sun.target.position.set(-0.3, 0.6, 0); scene.add(sun, sun.target);
+  const fire = new THREE.PointLight(0xff7a2a, 14, 11, 1.6); fire.position.set(1.2, 0.7, -LEN / 2 + 1.2); scene.add(fire); const fire2 = new THREE.PointLight(0xff5a1a, 6, 7, 1.6); fire2.position.set(-1.4, 0.4, 3.0); scene.add(fire2);
+  const fg = sprite(glow, 0xff6a1a, 1.6, -1.4, 0.35, 3.0, 0.8); scene.add(fg);
+  // the men, where they sat; Rana's place empty, its webbing torn
+  const MEN = ['male_adult_05', 'business_male_02', 'pilot_male_01', 'pilot_male_02'], AZ = -0.6; let mi = 0;
+  for (const sd of [-1, 1]) for (let z = -LEN / 2 + 1.9; z <= LEN / 2 - 5.2; z += 0.78) {
+    if (sd < 0 && Math.abs(z - AZ) < 0.39) continue; if (R() < 0.3) continue;
+    const p = person(MEN[mi++ % MEN.length], { burnt: true, pose: 'sleep', soldier: 'a', helmet: R() < 0.7, nod: 0.45 + R() * 0.35, loll: (R() < 0.5 ? -1 : 1) * (0.3 + R() * 0.5) }); if (!p) continue;
+    p.position.set(sd * 1.47, 0.02, z); p.rotation.y = -sd * Math.PI / 2; p.rotation.z = (R() - 0.5) * 0.2; scene.add(p);
+  }
+  { const torn = M(0x3a1612, 1, 0, { side: THREE.DoubleSide }); for (let k = 0; k < 7; k++) { const st = box(0.05, 0.5 + R() * 0.4, 0.04, torn, -1.6 + (R() - 0.5) * 0.3, 0.75, AZ + (R() - 0.5) * 0.7); st.rotation.set((R() - 0.5) * 0.6, 0, (R() - 0.5) * 0.6); scene.add(st); } }
+  const helmet = new THREE.Mesh(kitGeo().helmet, KITM.helmet); helmet.position.set(-0.9, 0.08, AZ + 0.5); helmet.rotation.set(0.3, 0.6, 2.6); scene.add(helmet);     // his helmet, on the deck
+  // webbing straps hanging, smoke drifting
+  const straps = new THREE.Group(); for (let z = -LEN / 2 + 2; z <= LEN / 2 - 2; z += 0.9) for (const x of [-1.6, 1.6]) { if (R() < 0.4) continue; const len = 0.35 + R() * 0.5, m = new THREE.Group(); m.add(box(0.04, len, 0.01, M(0x3a1612, 1), 0, -len / 2, 0)); m.position.set(x, 1.45, z); m.userData.ph = R() * 6; straps.add(m); } scene.add(straps);
   const smoke = []; for (let k = 0; k < 16; k++) { const sp = sprite(puff, 0x8a8782, 2.5 + R() * 2.5, (R() - 0.5) * 3, 1.2 + R() * 1.1, -8 + R() * 16, 0.16 + R() * 0.12, false); sp.userData.v = 0.12 + R() * 0.2; scene.add(sp); smoke.push(sp); }
   const look = new THREE.Vector3();
   return {
     scene, cam,
     update(t, line, lt) {
       fire.intensity = 12 + Math.sin(t * 9) * 3 + Math.sin(t * 23) * 2; fire2.intensity = 5 + Math.sin(t * 11 + 1) * 2; fg.material.opacity = 0.6 + Math.sin(t * 13) * 0.2;
-      for (const m of masks.children) m.rotation.z = Math.sin(t * 1.3 + m.userData.ph) * 0.12;
-      for (const sp of smoke) { sp.position.z += sp.userData.v * 0.016; if (sp.position.z > 8) sp.position.z = -8; }
-      if (line === 0) { const k = ease(lt / 12); cam.fov = 46; cam.position.set(0.05, 1.35, lerp(-7.6, -4.6, k)); look.set(0, 1.0, 8); }                        // down the aisle toward the light
-      else if (line === 1) { const k = ease(lt / 10); cam.fov = 38; cam.position.set(0.2, 1.25, lerp(3.2, 0.6, k)); look.set(lerp(1.4, -1.2, k), 0.95, lerp(1.6, -0.6, k)); }   // across the faces
-      if (false) { const k = ease(lt / 8); cam.fov = 40; cam.position.set(400 + lerp(7.5, 6, k), lerp(2.4, 1.9, k), lerp(-13, -10.5, k)); look.set(399, 1.6, 10); for (const f of out.children) if (f.userData.fire) f.material.opacity = 0.6 + 0.3 * Math.sin(t * 11 + f.userData.ph); }
-      else { const k = ease(lt / 7); cam.fov = lerp(40, 30, k); cam.position.set(0.25, 1.2, lerp(0.2, -0.3, k)); look.set(-1.1, 0.9, -1.5); if (head && hq) { const u = ease(clamp((lt - 2.2) / 2.4, 0, 1)); head.quaternion.copy(hq).multiply(lift.setFromEuler(e3.set(-0.5 * u, 0.25 * u, 0))); } }
+      for (const m of straps.children) m.rotation.z = Math.sin(t * 1.3 + m.userData.ph) * 0.12;
+      for (const sp of smoke) { sp.position.z += sp.userData.v * 0.016; if (sp.position.z > LEN / 2) sp.position.z = -LEN / 2; }
+      if (line === 0) { const k = ease(lt / 12); cam.fov = 46; cam.position.set(0.05, 1.35, lerp(-LEN / 2 + 1.0, -LEN / 2 + 4.0, k)); look.set(0, 1.0, LEN / 2); }          // down the hold toward the light
+      else if (line === 1) { const k = ease(lt / 10); cam.fov = 38; cam.position.set(0.2, 1.25, lerp(2.6, 0.4, k)); look.set(lerp(1.4, -1.2, k), 0.95, lerp(1.0, -1.0, k)); }   // across the faces
+      else { const k = ease(lt / 7); cam.fov = lerp(40, 30, k); cam.position.set(0.25, 1.2, lerp(AZ + 1.6, AZ + 1.1, k)); look.set(-1.4, 0.75, AZ); }                         // his place in the webbing: empty
       cam.updateProjectionMatrix(); cam.lookAt(look);
     },
   };
@@ -536,7 +630,7 @@ function dive() {
   const fire = sprite(glow, 0xff5a10, 9, 0, 0, 0, 0), fire2 = sprite(glow, 0xffc040, 4, 0, 0, 0, 0), flash = sprite(glow, 0xfff2c0, 60, 0, 0, 0, 0); scene.add(fire, fire2, flash);
   const trail = []; for (let i = 0; i < 60; i++) { const s = sprite(puff, 0x1c1b1a, 6, 0, -999, 0, 0, false); scene.add(s); trail.push({ s, age: 99 }); }
   // a skein of geese crossing the flight path: body, neck, two wings that beat, flying their own course at their own speed
-  const TH = 3.0, VB = new THREE.Vector3(0.9, 0.04, 0.34).normalize().multiplyScalar(19), EH = new THREE.Vector3(Math.sin(0.3 * TH) * 6 + 6, 1897.8, 400 + TH * 105 + 3.2);
+  const TH = 3.0, VB = new THREE.Vector3(0.9, 0.04, 0.34).normalize().multiplyScalar(19), EH = new THREE.Vector3(Math.sin(0.3 * TH) * 6 + 10.4, 1901.0, 400 + TH * 105 + 8.2);      // (the transport's outer port engine, high on the wing)
   const birds = []; { const bm = M(0x4a4038, 0.9), wm = M(0x2c2622, 0.9, 0, { side: THREE.DoubleSide }), white = M(0xd8d4cc, 0.9);
     const bodyG = new THREE.SphereGeometry(0.16, 10, 8).scale(1, 0.9, 2.6), neckG = new THREE.CylinderGeometry(0.035, 0.05, 0.42, 6).rotateX(Math.PI / 2 - 0.25).translate(0, 0.06, 0.55), headG = new THREE.SphereGeometry(0.06, 8, 6).scale(1, 1, 1.5).translate(0, 0.12, 0.78), tailG = new THREE.ConeGeometry(0.1, 0.3, 6).rotateX(-Math.PI / 2).translate(0, 0, -0.5);
     const wingG = new THREE.BufferGeometry(); wingG.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.22, 0.75, 0, 0.12, 0.7, 0, -0.14, 0, 0, 0.22, 0.7, 0, -0.14, 0, 0, -0.2, 0.75, 0, 0.12, 1.5, 0, -0.1, 0.7, 0, -0.14], 3)); wingG.computeVertexNormals();
@@ -553,18 +647,18 @@ function dive() {
       const td = Math.max(0, t - TH), v = 105, pitch = td <= 0 ? 0 : lerp(0.02, 0.42, ease(sat(td / 7))), roll = td <= 0 ? Math.sin(t * 0.5) * 0.02 : lerp(0, 0.34, ease(sat(td / 5))) + Math.sin(t * 1.1) * 0.06;
       y = Math.max(160, y - v * Math.sin(pitch) * dt); const z = 400 + t * v;
       if (hit) fan = Math.max(0, fan - dt * 2.4);                                                              // the fan of the struck engine winds down and stops
-      plane.props.forEach((p, i) => { p.g.rotation.z += p.rate * dt * (i === 1 ? fan : 1); });
+      plane.props.forEach((p, i) => { p.g.rotation.z += p.rate * dt * (i === 3 ? fan : 1); });
       P.position.set(Math.sin(t * 0.3) * 6, y, z); P.rotation.set(pitch, hit ? Math.sin(t * 0.7) * 0.05 : 0, roll + (hit ? Math.sin(t * 19) * 0.006 : 0), 'YXZ'); P.updateMatrixWorld();
-      e.set(6, -2.2, 2.2).applyMatrix4(P.matrixWorld);                                                         // the engine under the port wing
+      e.set(10.4, 1.0, 3.4).applyMatrix4(P.matrixWorld);                                                       // the outer port engine
       for (const b of birds) { b.g.visible = !(b.eaten && t >= TH); b.g.position.copy(EH).addScaledVector(VB, t - TH).add(b.off); const f = Math.sin(t * 15 + b.ph) * 0.75; b.wl.rotation.z = f; b.wr.rotation.z = -f; b.g.position.y += Math.sin(t * 15 + b.ph + 1.5) * 0.05; }
-      if (t >= TH && !hit) { hit = true; plane.eng[1].g.traverse((n) => { if (n.isMesh && n.material.color) { n.material = n.material.clone(); n.material.color.multiplyScalar(0.16); n.material.roughness = 1; n.material.metalness = 0; n.material.envMapIntensity = 0; } }); for (const q of deb) { q.d.visible = true; q.d.position.copy(e); q.v.set((R() - 0.5) * 30, R() * 14, v * 0.7 - R() * 50); } }
+      if (t >= TH && !hit) { hit = true; plane.eng[3].g.traverse((n) => { if (n.isMesh && n.material.color) { n.material = n.material.clone(); n.material.color.multiplyScalar(0.16); n.material.roughness = 1; n.material.metalness = 0; n.material.envMapIntensity = 0; } }); for (const q of deb) { q.d.visible = true; q.d.position.copy(e); q.v.set((R() - 0.5) * 30, R() * 14, v * 0.7 - R() * 50); } }
       const fl = 0.8 + 0.4 * Math.sin(t * 31) * Math.sin(t * 17), burn = hit ? Math.min(1, td / 0.2) : 0;
       fire.position.copy(e); fire2.position.copy(e); flash.position.copy(e); fire.material.opacity = burn; fire2.material.opacity = burn; fire.scale.setScalar((6 + Math.min(5, td * 2)) * fl); fire2.scale.setScalar(3.4 * fl); flash.material.opacity = hit ? Math.max(0, 1 - td / 0.5) : 0; flash.scale.setScalar(60 + td * 120);
       if (hit) { acc += dt; if (acc > 0.03) { acc = 0; const q = trail[ti++ % trail.length]; q.age = 0; q.s.position.copy(e); } }
       for (const q of trail) { q.age += dt; const k = q.age / 2.4; q.s.material.opacity = k < 1 ? 0.8 * (1 - k) : 0; q.s.scale.setScalar(5 + q.age * 18); q.s.position.y += dt * 3; }
       for (const q of deb) if (q.d.visible) { q.v.y -= 9.8 * dt; q.d.position.addScaledVector(q.v, dt); q.d.rotation.x += dt * 7; q.d.rotation.z += dt * 5; }
       const sh = hit ? Math.sin(t * 23) * 0.16 * Math.max(0.35, 1 - td / 2) + (td < 0.5 ? Math.sin(t * 90) * 0.5 * (1 - td / 0.5) : 0) : 0;
-      if (t < TH + 0.55) { off.set(12.5 - t * 0.5, -3.3, -10.5 + t * 0.6); cam.fov = 48; look.copy(P.position).add(q0.set(4.6, -1.9, 60)); }               // over the wing, behind the engine, looking where it is going: the geese come out of the haze
+      if (t < TH + 0.55) { off.set(7.5 - t * 0.4, 4.4, -10.5 + t * 0.6); cam.fov = 48; look.copy(P.position).add(q0.set(9.5, 1.2, 60)); }               // over the wing, behind the engine, looking where it is going: the geese come out of the haze
       else { const u = t - TH - 0.55; off.set(17 + u * 1.6, -2.5 + u * 0.5, 26 - u * 3.2); cam.fov = 40; look.copy(e); }           // outside: the engine burning, the aircraft rolling away
       cam.position.copy(P.position).add(off); cam.position.y += sh; cam.updateProjectionMatrix(); cam.lookAt(look); W.dome.position.copy(cam.position);
     },

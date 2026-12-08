@@ -102,13 +102,13 @@ function graves(kit, e, out) {
   end(c, out, [mx - 1.9, 0, ay + 0.2], [['relic', mx + 0.7, 0, gm + 1.0], ['armor', 5, 6], ['ammoP', -6, 7]]);
 }
 
-// ------------------------------------------------------------------ Crashed cargo plane (walk in through the broken tail)
+// ------------------------------------------------------------------ The crashed army transport, Raven-6 (walk in through the broken tail)
 function plane(kit, e, out) {
   const c = begin(kit, e, out), { st, g, tick, H, R, y0 } = c, gh = y0, AX = gh + 2.0, FL = gh + 0.9;
   // the aircraft itself is the same model as the plane in the crash (plane_model.js): its nose points along the site's +x and the open
   // break behind the wing (x = -11) is the way in. Everything below is what stands inside and around it.
   { const [wx, wz] = st.W(0, 0), w = buildWreck(); w.position.set(wx, AX, wz); w.rotation.y = Math.PI / 2 - st.phi; g.add(w); }
-  st.put('woodDark', boxG(19.4, 0.14, 3.5, 1.5), -1.3, FL - 0.07, 0); st.put('woodDark', boxG(2.9, 0.14, 2.5, 1.5), 9.8, FL - 0.07, 0);              // cabin floor
+  st.put('metal', boxG(19.4, 0.14, 3.5, 1.5), -1.3, FL - 0.07, 0); st.put('metal', boxG(2.9, 0.14, 2.5, 1.5), 9.8, FL - 0.07, 0);              // the steel cargo deck
   st.floor(-0.5, 0, 10.5, 1.85, FL);
   st.colBox(0, 2.05, 11, 0.2, gh + 5.2); st.colBox(0, -2.05, 11, 0.2, gh + 5.2); st.colBox(12, 0, 1.8, 2.3, gh + 5.2);
   H.slab(st, -16, -10.8, 0, 1.2, gh + 0.05, FL, 'metal', 0.18);
@@ -118,22 +118,23 @@ function plane(kit, e, out) {
   tick.push(H.lantern(st, g, -6.5, 0, FL + 2.5, { glow: 'glowOrange', color: 0xffb060, base: 7, dist: 15, day: 0.9, size: 0.07 }));
   tick.push(H.lantern(st, g, 1.5, 0, FL + 2.5, { glow: 'glowOrange', color: 0xffb060, base: 7, dist: 15, day: 0.9, size: 0.07 }));
   // interior
-  // the passenger cabin, as it was in the air: rows of seats two and two with the aisle between, now with rows torn loose, tipped
-  // over or missing where the fuselage broke. (The same seats as in the opening scenes.)
-  { const SL = [];
-    for (let lx = -9.6; lx <= 6.6; lx += 0.9) for (const lz of [-1.56, -1.0, 1.0, 1.56]) {
-      const q = R(); if (q < 0.14) continue;                                             // ripped out
-      const loose = q < 0.32; SL.push({ x: lx + (loose ? (R() - 0.5) * 0.3 : 0), y: FL + (loose ? 0.03 : 0), z: lz, ry: Math.PI / 2 + (loose ? (R() - 0.5) * 1.0 : (R() - 0.5) * 0.05), rx: loose ? (R() - 0.35) * 0.8 : (R() - 0.5) * 0.05, rz: loose ? (R() - 0.5) * 0.7 : 0 });
+  // the hold, as it was in the air: red webbing seats down both walls on their tube frames, now torn and sagging, and the men of the
+  // platoon still in their places, burned where they sat (the same hold as in the opening scenes)
+  { const W2 = [];
+    for (const lz of [-1.52, 1.52]) {
+      const sd = Math.sign(lz);
+      for (let lx = -9.6; lx <= 6.6; lx += 2.0) { const sag = R() < 0.3; st.put('webbing', boxG(1.96, 0.04, 0.44, 1), lx + 1.0, FL + (sag ? 0.32 : 0.46), lz - sd * 0.0, 0, sag ? sd * 0.25 : 0, 0); if (R() < 0.85) st.put('webbing', boxG(1.96, 0.8, 0.03, 1), lx + 1.0, FL + 0.95, lz + sd * 0.27, 0, (R() - 0.5) * 0.12, 0); }
+      st.put('metal', cylG(0.022, 0.022, 16.6, 6, 1), -1.4, FL + 0.46, lz - sd * 0.22, 0, 0, Math.PI / 2); st.put('metal', cylG(0.022, 0.022, 16.6, 6, 1), -1.4, FL + 1.38, lz + sd * 0.28, 0, 0, Math.PI / 2);
+      for (let lx = -9.4; lx <= 6.6; lx += 1.25) st.put('metal', boxG(0.035, 0.46, 0.035, 1), lx, FL + 0.23, lz - sd * 0.22);
+      for (let lx = -9.2; lx <= 6.2; lx += 0.78) { if (R() < 0.55) continue; W2.push({ x: lx, z: lz - sd * 0.05, ry: sd > 0 ? Math.PI : 0 }); }
     }
-    SL.push({ x: -4.4, y: FL + 0.26, z: 0.25, ry: 0.7, rx: 1.5 }, { x: 3.1, y: FL + 0.28, z: -0.2, ry: 2.6, rx: -1.45 }, { x: -12.6, y: st.gy(-12.6, 1.6) + 0.25, z: 1.6, ry: 1.1, rx: 1.4 }, { x: -14.2, y: st.gy(-14.2, -1.9) + 0.02, z: -1.9, ry: -0.6, rx: -0.2, rz: 0.3 });
-    SL.push({ x: 8.5, y: FL, z: 0.7, ry: Math.PI / 2 }, { x: 8.5, y: FL, z: -0.7, ry: Math.PI / 2 });                                                   // the two cockpit seats
-    const sg = makeSeats(SL, { worn: true, shadows: true }), [wx, wz] = st.W(0, 0); sg.position.set(wx, 0, wz); sg.rotation.y = -st.phi; g.add(sg);
-    // the others never left: burned in their seats
-    const sat = SL.filter((q) => Math.abs(q.ry - Math.PI / 2) < 0.06 && q.x < 7).filter((q, i) => i % 3 === 0).slice(0, 12), WHO = ['male_adult_05', 'female_adult_01', 'business_male_02'];
-    loadPeople(WHO).then(() => sat.forEach((q, i) => { const b = person(WHO[i % 3], { burnt: true, pose: 'sleep', nod: 0.4 + (i % 4) * 0.12, loll: (i % 2 ? -1 : 1) * (0.3 + (i % 3) * 0.2) }); if (!b) return; b.position.set(q.x, q.y, q.z); b.rotation.y = Math.PI / 2; b.traverse((n) => { n.castShadow = false; }); sg.add(b); }));
+    for (const [lx, lz, ry] of [[-6.2, 0.3, 0.6], [-5.1, -0.2, 1.9], [2.4, 0.4, 0.3]]) { st.put('crate2', boxG(0.9, 0.55, 0.6, 0.8), lx, FL + 0.28, lz, ry, 0, (R() - 0.5) * 0.3); }      // ammunition boxes thrown loose
+    const hg = new THREE.Group(), [wx, wz] = st.W(0, 0); hg.position.set(wx, 0, wz); hg.rotation.y = -st.phi; g.add(hg);
+    const WHO = ['male_adult_05', 'business_male_02', 'pilot_male_01'], sat = W2.slice(0, 12);
+    loadPeople(WHO).then(() => sat.forEach((q, i) => { const b = person(WHO[i % 3], { burnt: true, soldier: 'a', helmet: i % 3 !== 1, pose: 'sleep', nod: 0.4 + (i % 4) * 0.12, loll: (i % 2 ? -1 : 1) * (0.3 + (i % 3) * 0.2) }); if (!b) return; b.position.set(q.x, FL, q.z); b.rotation.y = q.ry; b.traverse((n) => { n.castShadow = false; }); hg.add(b); }));
   }
-  st.colBox(-1.5, 1.24, 8.6, 0.6, FL + 1.0); st.colBox(-1.5, -1.24, 8.6, 0.6, FL + 1.0);                 // the seat blocks; the aisle stays clear
-  st.put('metal', boxG(0.8, 0.9, 0.36, 1), -3.2, FL + 0.2, 0.2, 0.4, 1.4, 0);                              // the drinks trolley, on its side in the aisle
+  st.colBox(-1.5, 1.5, 8.6, 0.36, FL + 1.0); st.colBox(-1.5, -1.5, 8.6, 0.36, FL + 1.0);                 // the seats along the walls; the middle of the hold stays clear
+  st.put('crate', boxG(1.1, 0.7, 0.8, 1), -3.2, FL + 0.35, 0.2, 0.4, 0, 0.2);                               // a pallet crate broken loose, across the deck
   const ny = FL + 1.05; st.put('black', boxG(0.7, 0.95, 1.6, 1), 10.4, FL + 0.5, 0); st.colBox(10.4, 0, 0.4, 0.9, FL + 1.0);
   st.put('glowGreen', boxG(0.06, 0.3, 0.7, 1), 10.02, FL + 0.8, 0);
   tick.push(H.lantern(st, g, 9.4, 0, FL + 1.5, { glow: 'glowGreen', color: 0x78ff9a, base: 5, dist: 12, day: 0.6, size: 0.06 }));

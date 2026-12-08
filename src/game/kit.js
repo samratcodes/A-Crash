@@ -50,7 +50,7 @@ export function makeKit(scene, ctx) {
     glowViolet: new THREE.MeshBasicMaterial({ color: 0xb48cff }),
     paintD: stdMat(0xb9c4c9, 0.5, { metalness: 0.45, side: THREE.DoubleSide }), rustD: stdMat(0x7b4a2e, 0.85, { metalness: 0.4, side: THREE.DoubleSide }),
     tar: stdMat(0x07080a, 0.12, { metalness: 0.3 }), boneD: stdMat(0xd8cdb0, 0.85, { side: THREE.DoubleSide }), gold: stdMat(0xd8a73a, 0.35, { metalness: 0.85 }),
-    skin: stdMat(0x7a5a45, 0.9),
+    skin: stdMat(0x7a5a45, 0.9), webbing: stdMat(0x5a231c, 1, { side: THREE.DoubleSide }),
     concrete: cc ? new THREE.MeshStandardMaterial({ map: cc.albedo, normalMap: cc.normal, color: 0xc4c4bc, roughness: 0.97 }) : stdMat(0x9b9d95, 0.97), concreteD: cc ? new THREE.MeshStandardMaterial({ map: cc.albedo, normalMap: cc.normal, color: 0x8a8a84, roughness: 0.98 }) : stdMat(0x6a6c66, 0.97), hazard: stdMat(0xd2ac1c, 0.7), glowRed: new THREE.MeshBasicMaterial({ color: 0xff3b30 }), tank: stdMat(0xa8d4c8, 0.05, { metalness: 0.1, transparent: true, opacity: 0.28, side: THREE.DoubleSide }), leaf: stdMat(0x2f4a24, 1, { side: THREE.DoubleSide }),
   };
   /** Local frame (lx, lz) rotated by phi around (ox, oz). Add geometry by material key and call done() once. */
