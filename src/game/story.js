@@ -363,6 +363,13 @@ export function makeStory(game, ctx) {
   function brief(to) { const L = BRIEF[to]; if (!L) return; L.forEach((line, i) => setTimeout(() => { if (st.stage === to) say(line, Math.max(4600, 1600 + line.length * 62), 'think'); }, (to === 1 ? 7000 : 5000) + i * 8500)); if (to === ST.SHARDS && game.radio && !game.radio.has) setTimeout(() => game.radio.give(true), 2500); }
   function advance(to) { if (to > st.stage) { st.stage = to; S.manual = null; save(); S.dirty = true; chapterCard(to); brief(to); } }
   S.advance = advance;
+  // a fade to black with a caption (`mid` runs while the screen is dark, `done` once it has lifted)
+  function timeSkip(text, mid, done) {
+    let el = null; try { el = document.createElement('div'); el.style.cssText = 'position:fixed;inset:0;z-index:58;pointer-events:none;opacity:0;transition:opacity 1.2s ease-in;background:#000;display:flex;align-items:center;justify-content:center;color:#efe6cf;font:500 15px/1 system-ui,sans-serif;letter-spacing:.5em;text-transform:uppercase'; el.textContent = text; document.body.appendChild(el); requestAnimationFrame(() => requestAnimationFrame(() => { el.style.opacity = '1'; })); } catch (e) { el = null; }
+    setTimeout(() => { try { mid && mid(); } catch (e) { console.warn(e); } }, 1500);
+    setTimeout(() => { if (el) { el.style.transition = 'opacity 1.6s ease-out'; el.style.opacity = '0'; } }, 3000);
+    setTimeout(() => { if (el) el.remove(); try { done && done(); } catch (e) { console.warn(e); } }, 4300);
+  }
   // the walkie-talkie: headquarters can be heard, but cannot hear him
   function collectRadio() {
     st.radio = true; audio.page(); giveJournal('plane'); save(); S.manual = null;
@@ -376,8 +383,14 @@ export function makeStory(game, ctx) {
     q(24000, () => { if (audio.sense) audio.sense(); say('…This is headquarters. That island is cursed. Another failed mission, just like the previous five.', 5200, HQ); });
     q(29600, () => say('We are assuming everyone on board is dead. Nobody survives that island. …kshhh…', 4800, HQ));
     q(34800, () => { giveJournal('hq'); say('Six missions. Six. And they have already written us off.', 4200, me); });
-    q(39600, () => { say('The sun is going down. I need walls and a roof before dark. There was a compound on the hill as we came in.', 5200, me); advance(ST.BARRACKS); S.dirty = true; });
-    q(41000, () => { say('A golden marker shows where to go. Press N for the map.', 4200, 'tip'); say('Health does not come back by itself: press B for a bandage or M for a medkit.', 4600, 'tip'); say('If an animal gets close, time slows as it strikes: press Q to push it back, then shoot.', 4800, 'tip'); });
+    // he sits in the wreck with the radio until the afternoon is nearly gone: a short fade, and the light is low and gold when it lifts
+    // (only once the last words of the call have been shown, so nothing is cut off by the fade)
+    const whenQuiet = (f, n = 0) => { if (n < 60 && ui && ((ui.subQ && ui.subQ.length) || ui.subCur)) setTimeout(() => whenQuiet(f, n + 1), 300); else f(); };
+    q(39600, () => whenQuiet(() => timeSkip('Hours later', () => { game.sky.setHours(17.1); game.sky.setWeather(0.1); }, () => {
+      if (st.stage > ST.BARRACKS) return;
+      say('The sun is going down. I need walls and a roof before dark. There was a compound on the hill as we came in.', 5200, me); advance(ST.BARRACKS); S.dirty = true;
+      say('A golden marker shows where to go. Press N for the map.', 4200, 'tip'); say('Health does not come back by itself: press B for a bandage or M for a medkit.', 4600, 'tip'); say('If an animal gets close, time slows as it strikes: press Q to push it back, then shoot.', 4800, 'tip');
+    })));
     for (const [ms, f] of C) setTimeout(() => { if (st.stage <= ST.BARRACKS) f(); }, ms);
   }
   // the barracks, piece by piece
