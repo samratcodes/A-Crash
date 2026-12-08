@@ -11,3 +11,6 @@ calm.mp3 — background music loop written for this game (generated from scratch
 
 aftermath.mp3 — sound bed of the cabin after the crash (no music): made for this game from Kokoro-82M voices (Apache-2.0) and
   generated noise (fire, wind). vo/after_*.mp3: same voice model.
+
+amb_airport.mp3, amb_takeoff.mp3, amb_cabin.mp3 — the army opening: a four-engine turboprop idling at the stand, its take-off, and the
+  drone inside the hold. Generated for this game from scratch by script (propeller harmonics and noise, no samples). Free to use.
