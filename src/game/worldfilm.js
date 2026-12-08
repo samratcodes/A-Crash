@@ -194,13 +194,13 @@ export function makeWorldFilm(game) {
         // 4  "...the centre point of the universe"  the temple
         [{ dur: 14, cam: (k) => around({ x: tp.x, y: door.y, z: tp.z }, tAng + 0.75 - 0.6 * k, 62 - 10 * k, 3 + 6 * k), look: () => new V3(tp.x, door.y - 2, tp.z), fov: 48, lab: 'The temple' }],
         // 5  "They drove the villagers from their homes"  the village
-        [vil ? see(vil, 34, 9, 'The village') : { dur: 8, cam: (k) => around(ic, 1.4, isl.R, 160), look: () => new V3(ic.x, 20, ic.z), fov: 50 }],
+        [vil ? { dur: 9, fov: 50, ...see(vil, 34, 9, 'The village') } : { dur: 8, cam: (k) => around(ic, 1.4, isl.R, 160), look: () => new V3(ic.x, 20, ic.z), fov: 50 }],
         // 6  "...learned to open doors in time"  the barracks
-        [bar ? see(bar, 52, 16, 'Site 7') : { dur: 8, cam: (k) => around(ic, 1.9, isl.R, 160), look: () => new V3(ic.x, 20, ic.z), fov: 50 }],
+        [bar ? { dur: 9, fov: 50, ...see(bar, 52, 16, 'Site 7') } : { dur: 8, cam: (k) => around(ic, 1.9, isl.R, 160), look: () => new V3(ic.x, 20, ic.z), fov: 50 }],
         // 7  "They began to break this temple"  the gateway
         [{ dur: 9, cam: (k) => new V3(gate.x + gD.x * (5.2 - 1.4 * k), gY - 0.5, gate.z + gD.z * (5.2 - 1.4 * k)), look: () => new V3(gate.x, gY, gate.z), fov: 58, lab: 'The portal' }],
         // 8  "So the guardians woke"  the dark of the jungle
-        [jun ? { ...see({ x: jun.x, z: jun.z }, 75, 26, 'The guardians', 0.2), fov: 38 } : { dur: 8, cam: (k) => around(ic, 2.4, isl.R, 160), look: () => new V3(ic.x, 20, ic.z), fov: 50 }],
+        [jun ? { dur: 10, ...see({ x: jun.x, z: jun.z }, 75, 26, 'The guardians', 0.2), fov: 38 } : { dur: 8, cam: (k) => around(ic, 2.4, isl.R, 160), look: () => new V3(ic.x, 20, ic.z), fov: 50 }],
         // 9  "We raised a barrier around the island"  far out, over the sea
         [{ dur: 12, far: 1, cam: (k) => around(ic, 2.6 + 0.25 * k, isl.R * 1.7, 120 + 30 * k), look: () => new V3(ic.x, 25, ic.z), fov: 46, lab: 'The barrier' }],
         // 10 "The guardians will come for you too."  the hood, and nothing in it
@@ -208,7 +208,7 @@ export function makeWorldFilm(game) {
         // 11 "Then help me."
         [{ dur: 5, cam: (k) => side(7.4 - 0.6 * k, 2.4, 1.0), look: () => head.clone().add(new V3(0, -1.1, 0)), fov: 42 }],
         // 12 "Burn what your army built"  the barracks again
-        [bar ? see(bar, 40, 10, 'The price') : { dur: 8, cam: (k) => out2(13, 3), look: () => chest, fov: 46 }],
+        [bar ? { dur: 8, fov: 48, ...see(bar, 40, 10, 'The price') } : { dur: 8, cam: (k) => out2(13, 3), look: () => chest, fov: 46 }],
         // 13 "I give you my word."
         [{ dur: 6, cam: (k) => side(2.2 + 0.4 * k, -2.4, fY + hY - 0.7), look: () => out2(9, 1.6), fov: 38 }],
         // 14 "...six crystals"  the altar

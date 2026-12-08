@@ -501,7 +501,7 @@ export class Audio {
   update(dt, st) {
     if (!this.ready || this.ctx.state !== 'running') return;
     this.t += dt;
-    const c = this.ctx, now = c.currentTime, set = (p, v, tc = 0.4) => p.setTargetAtTime(v, now, tc);
+    const c = this.ctx, now = c.currentTime, set = (p, v, tc = 0.4) => { if (Number.isFinite(v)) p.setTargetAtTime(v, now, tc); };      // a bad frame upstream must not throw here
     // lv(key, level 0..1, fade, rev 0..1): drives YOUR loop file for `key` (rev = pitch position for engines); returns true when a file is
     // in use, in which case the matching built-in layers are held silent
     const lv = (key, level, tc = 0.4, rev) => { const F = this._fileLoop(key); if (!F) return false; set(F.g.gain, level * F.vol, tc); if (rev !== undefined) set(F.s.playbackRate, F.rate * (F.lo + (F.hi - F.lo) * rev), 0.1); return true; };
