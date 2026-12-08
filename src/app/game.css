@@ -442,6 +442,7 @@ body[data-mode=story] .open-only,body[data-mode=open] .story-only{display:none!i
 body.driving #tips{opacity:0!important}
 #tips{bottom:calc(16px + var(--sb));max-width:270px;line-height:1.6}
 @media (pointer:coarse){#tips{display:none}}
+@media (max-width:1200px){#tips{bottom:calc(64px + var(--sb))}}   /* narrower screens: the key hints sit above the bottom row instead of over the bandage count */
 @media (max-width:700px),(max-height:480px){
   :root{--mh:118px}
   #mini .info,#tips,#place,#clock{display:none}
