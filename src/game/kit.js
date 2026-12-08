@@ -9,6 +9,19 @@ import { makeTorch } from './fx.js';
 export const TAU = Math.PI * 2;
 export { boxG, cylG, Parts, mulberry32, makeTorch };
 export const stdMat = (color, rough = 0.95, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
+/** A flat burn mark of radius R (lying in the xz plane): rings of soot, darkest at the heart, fading to nothing at a ragged edge.
+ *  The colour carries the alpha (rgba vertex colours), for the 'scorch' material. */
+export function scorchGeo(R, seed = 1) {
+  const RING = [0, 0.22, 0.45, 0.65, 0.8, 0.92, 1.0], A = [0.95, 0.93, 0.9, 0.8, 0.6, 0.28, 0], N = 40, pos = [], col = [], uv = [], nor = [], idx = [];
+  const wob = (k) => 1 + 0.13 * Math.sin(k * 0.9 + seed * 1.7) + 0.08 * Math.sin(k * 2.3 + seed * 3.1) + 0.05 * Math.sin(k * 5.1 + seed);
+  for (let i = 0; i < RING.length; i++) for (let k = 0; k < N; k++) {
+    const a = k / N * Math.PI * 2, r = R * RING[i] * (i >= 4 ? wob(k) : 1), x = Math.cos(a) * r, z = Math.sin(a) * r, c = 0.05 + 0.05 * RING[i];
+    pos.push(x, 0, z); nor.push(0, 1, 0); uv.push(0.5 + x / (2 * R), 0.5 + z / (2 * R)); col.push(c * 1.1, c, c * 0.85, A[i]);
+  }
+  for (let i = 0; i + 1 < RING.length; i++) for (let k = 0; k < N; k++) { const a = i * N + k, b = i * N + (k + 1) % N, c = (i + 1) * N + k, d = (i + 1) * N + (k + 1) % N; idx.push(a, b, c, b, d, c); }   // wound to face up
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(col, 4)); g.setIndex(idx); return g;
+}
 
 export function signTexture(lines, bg = '#3b3326', fg = '#f2e3b6', border = '#d9c28a') {
   const cv = document.createElement('canvas'); cv.width = 768; cv.height = 384; const c = cv.getContext('2d');
@@ -51,6 +64,8 @@ export function makeKit(scene, ctx) {
     paintD: stdMat(0xb9c4c9, 0.5, { metalness: 0.45, side: THREE.DoubleSide }), rustD: stdMat(0x7b4a2e, 0.85, { metalness: 0.4, side: THREE.DoubleSide }),
     tar: stdMat(0x07080a, 0.12, { metalness: 0.3 }), boneD: stdMat(0xd8cdb0, 0.85, { side: THREE.DoubleSide }), gold: stdMat(0xd8a73a, 0.35, { metalness: 0.85 }),
     skin: stdMat(0x7a5a45, 0.9), webbing: stdMat(0x5a231c, 1, { side: THREE.DoubleSide }),
+    // a burn mark on the ground: soot at the heart fading out into the grass (its see-through edge is in the geometry: scorchGeo)
+    scorch: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     concrete: cc ? new THREE.MeshStandardMaterial({ map: cc.albedo, normalMap: cc.normal, color: 0xc4c4bc, roughness: 0.97 }) : stdMat(0x9b9d95, 0.97), concreteD: cc ? new THREE.MeshStandardMaterial({ map: cc.albedo, normalMap: cc.normal, color: 0x8a8a84, roughness: 0.98 }) : stdMat(0x6a6c66, 0.97), hazard: stdMat(0xd2ac1c, 0.7), glowRed: new THREE.MeshBasicMaterial({ color: 0xff3b30 }), tank: stdMat(0xa8d4c8, 0.05, { metalness: 0.1, transparent: true, opacity: 0.28, side: THREE.DoubleSide }), leaf: stdMat(0x2f4a24, 1, { side: THREE.DoubleSide }),
   };
   /** Local frame (lx, lz) rotated by phi around (ox, oz). Add geometry by material key and call done() once. */
@@ -67,7 +82,7 @@ export function makeKit(scene, ctx) {
     const ramp = (lx0, lx1, lz, hz, ya, yb) => { const [x, z] = W((lx0 + lx1) / 2, lz); const o = { x, z, hx: Math.abs(lx1 - lx0) / 2, hz, c: lx1 >= lx0 ? c : -c, s: lx1 >= lx0 ? s : -s, y0: ya, y1: yb, br: Math.hypot(Math.abs(lx1 - lx0) / 2, hz) }; S.ramps.push(o); return o; };
     const done = (parent, keys) => { for (const [k, m, cast] of keys) { const mesh = P.mesh(k, mats[m] || m, cast !== false); if (mesh) parent.add(mesh); } };
     /** Finishes every material key that was used (key -> mats[key]); keys listed in `noCast` don't cast shadows. */
-    const finish = (parent = group, noCast = ['moss', 'ash', 'dirt', 'tar', 'glowCyan', 'glowGold', 'glowGreen', 'glowOrange', 'glowViolet']) => { for (const k of Object.keys(P.m)) { const mesh = P.mesh(k, mats[k], !noCast.includes(k)); if (mesh) parent.add(mesh); } };
+    const finish = (parent = group, noCast = ['moss', 'ash', 'scorch', 'dirt', 'tar', 'glowCyan', 'glowGold', 'glowGreen', 'glowOrange', 'glowViolet']) => { for (const k of Object.keys(P.m)) { const mesh = P.mesh(k, mats[k], !noCast.includes(k)); if (mesh) parent.add(mesh); } };
     return { c, s, P, y0, W, gy, put, box, colBox, colCirc, floor, ramp, done, finish, phi, ox, oz };
   }
   /** Billboard-free sign / plaque mesh on a post-less plane. */

@@ -4,7 +4,7 @@
 // and `su` (upper floors and roofs: hidden when the barracks is destroyed), plus a hidden `burnt` group shown after the fire.
 import * as THREE from 'three';
 import { begin, end } from './ruins_common.js';
-import { boxG, cylG } from './kit.js';
+import { boxG, cylG, scorchGeo } from './kit.js';
 
 export function barracks(kit, e, out) {
   const c = begin(kit, e, out), { st, g, tick, H, R } = c, K = kit;
@@ -205,7 +205,7 @@ export function barracks(kit, e, out) {
     sb.put(R() < 0.6 ? 'dark' : 'ash', boxG(s * 1.6, s * 0.5, s, 1), x, gg + s * 0.2 + R() * 0.4, z, R() * 3, (R() - 0.5) * 0.6, (R() - 0.5) * 0.6);
   }
   for (let k = 0; k < 6; k++) sb.put('dark', boxG(5 + R() * 3, 0.22, 0.22, 1), -1 + R() * 9, gA + 0.6 + R() * 1.8, -16 + R() * 6, R() * 0.6, 0, (R() - 0.5) * 0.9);   // charred beams
-  sb.put('ash', new THREE.CircleGeometry(9, 20).rotateX(-Math.PI / 2), 3, gA + 0.08, -13); sb.put('ash', new THREE.CircleGeometry(7, 18).rotateX(-Math.PI / 2), -16, gD + 0.08, 12);
+  sb.put('scorch', scorchGeo(10, 1), 3, gA + 0.08, -13); sb.put('scorch', scorchGeo(8, 2), -16, gD + 0.08, 12);
   sb.finish(gB);
   const fires = [];
   for (const [x, z, y, s] of [[1, -12, gA + 0.6, 2.4], [6, -15, gA + 0.6, 2.0], [-2, -15.5, gA + 0.4, 1.6], [8, -10.5, gA + 2.6, 1.7], [-16, 11, gD + 0.4, 2.6], [-19, 9.5, gD + 0.6, 2.0], [-13, 14.5, gD + 0.4, 1.5]]) fires.push(H.flame(gB, st, x, z, y, s));

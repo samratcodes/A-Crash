@@ -212,9 +212,14 @@ export class UI {
   }
   subtitleTick(dt) {
     const el = this.subEl;
-    if (this.subCur) { this.subT -= dt; if (this.subT <= 0) { this.subCur = null; this.subGap = 0.35; } }
-    if (!this.subCur && this.hold > 0) this.hold -= dt;
-    else if (!this.subCur && this.subQ.length) { if ((this.subGap = (this.subGap || 0) - dt) <= 0) { this.subCur = this.subQ.shift(); this.subT = this.subCur.ms / 1000; this.voPlay(this.subCur); } }
+    // while a film plays (its own voices, and the subtitles hidden) or the game is paused, spoken lines wait: nothing is talked over or missed
+    const hush = !!(this.g.cine || (this.g.getState && this.g.getState() === 'paused'));
+    if (hush !== !!this.hushed) { this.hushed = hush; this.voHold(hush); }
+    if (!hush) {
+      if (this.subCur) { this.subT -= dt; if (this.subT <= 0) { this.subCur = null; this.subGap = 0.35; } }
+      if (!this.subCur && this.hold > 0) this.hold -= dt;
+      else if (!this.subCur && this.subQ.length) { if ((this.subGap = (this.subGap || 0) - dt) <= 0) { this.subCur = this.subQ.shift(); this.subT = this.subCur.ms / 1000; this.voPlay(this.subCur); } }
+    }
     let txt = '', cls = '', key = '';
     if (this.subCur) {
       txt = this.subCur.text; const w = this.subCur.who;

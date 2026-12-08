@@ -131,16 +131,35 @@ export function buildDinoWorld(scene, ctx) {
     if (!nn) continue;
     const st = Site(nn.x, nn.z, 0.7), R = mulberry32(big ? 7 : 5);
     const eggG = (s) => new THREE.SphereGeometry(1, 10, 8).scale(0.17 * s, 0.24 * s, 0.17 * s);
+    // the store nest in the middle: the toolkit crate (or the fuel drums) lies in it among the eggs, brooded like one more egg.
+    // It has no collider, so you can step in and take what is yours.
+    { const gh = st.gy(0, 0), s = big ? 2.3 : 1.7;
+      st.put('nest', new THREE.TorusGeometry(1.15 * s, 0.3 * s, 8, 22).rotateX(Math.PI / 2), 0, gh + 0.16 * s, 0, 0.3);
+      st.put('nest', new THREE.CylinderGeometry(1.0 * s, 0.85 * s, 0.22, 16), 0, gh + 0.09, 0);
+      for (let k = 0; k < 9; k++) { const aa = k / 9 * TAU + R() * 0.4, rr = 1.15 * s + (R() - 0.5) * 0.3; st.put('woodDark', cylG(0.03, 0.04, 0.9 + R() * 0.8, 5, 1), Math.cos(aa) * rr, gh + 0.32 * s, Math.sin(aa) * rr, aa + Math.PI / 2 + (R() - 0.5) * 0.5, 0, Math.PI / 2); }   // twigs woven into the rim
+      const ne = big ? 4 : 6; for (let k = 0; k < ne; k++) { const aa = k / ne * TAU + 0.4, rr = 0.6 * s; st.put(big ? 'eggG' : 'egg', eggG(big ? 2.6 : 1.1), Math.cos(aa) * rr, gh + 0.22 + (big ? 0.42 : 0.2), Math.sin(aa) * rr, R() * 3, R() * 0.4, 0); }
+      if (!big) {
+        // the crate it came in, split open and dragged apart: boards, the lid, a torn tarp, a spanner the raptors had no use for
+        for (let k = 0; k < 6; k++) { const aa = R() * TAU, rr = 3.2 + R() * 3.5, lx = Math.cos(aa) * rr, lz = Math.sin(aa) * rr; st.put('crate', boxG(1.1 + R() * 0.4, 0.04, 0.16, 0.6), lx, st.gy(lx, lz) + 0.03, lz, R() * 3, 0, (R() - 0.5) * 0.2); }
+        { const lx = -3.6, lz = 2.2, g0 = st.gy(lx, lz); st.put('crate', boxG(1.2, 0.08, 0.8, 0.6), lx, g0 + 0.16, lz, 0.5, 0.3, 0.1); st.put('dark', boxG(0.3, 0.02, 0.08, 1), lx + 0.1, g0 + 0.24, lz, 0.5, 0.3, 0.1); }
+        { const lx = 3.0, lz = -3.4, g0 = st.gy(lx, lz); st.put('canvas', boxG(1.8, 0.03, 1.3, 1), lx, g0 + 0.05, lz, 1.1, 0.06, -0.08); st.put('canvas', boxG(0.9, 0.03, 0.7, 1), lx + 0.9, g0 + 0.18, lz + 0.4, 1.4, 0.5, 0.3); }
+        { const lx = 2.2, lz = 2.6, g0 = st.gy(lx, lz); st.put('metal', boxG(0.28, 0.03, 0.05, 1), lx, g0 + 0.03, lz, 0.8); st.put('metal', cylG(0.045, 0.045, 0.04, 8, 1), lx + 0.15, g0 + 0.03, lz + 0.1); }
+      } else {
+        // a drum that rolled out, dented and empty, and the hose from the pump
+        { const lx = -3.8, lz = 3.4, g0 = st.gy(lx, lz); st.put('rust', cylG(0.36, 0.36, 0.95, 14, 1), lx, g0 + 0.36, lz, 0.9, 0, Math.PI / 2); st.put('dark', cylG(0.37, 0.37, 0.06, 14, 1), lx + 0.3, g0 + 0.36, lz - 0.22, 0.9, 0, Math.PI / 2); }
+        { const lx = 3.4, lz = -2.6, g0 = st.gy(lx, lz); st.put('dark', new THREE.TorusGeometry(0.55, 0.04, 6, 18, Math.PI * 1.5).rotateX(Math.PI / 2), lx, g0 + 0.05, lz, 0.4); }
+      }
+    }
     const N = big ? 4 : 6;
     for (let i = 0; i < N; i++) {
-      const a = i / N * TAU + R() * 0.5, r = i === 0 ? 3.2 : 5 + R() * 8, lx = Math.cos(a) * r, lz = Math.sin(a) * r, gh = st.gy(lx, lz), s = (big ? 1.7 : 0.9) + R() * 0.4;
+      const a = i / N * TAU + R() * 0.5, r = (big ? 8 : 6.5) + R() * 8, lx = Math.cos(a) * r, lz = Math.sin(a) * r, gh = st.gy(lx, lz), s = (big ? 1.7 : 0.9) + R() * 0.4;
       st.put('nest', new THREE.TorusGeometry(1.15 * s, 0.34 * s, 8, 18).rotateX(Math.PI / 2), lx, gh + 0.2 * s, lz, R() * 3);
       st.put('nest', new THREE.CylinderGeometry(1.0 * s, 0.85 * s, 0.25, 14), lx, gh + 0.1, lz);
       const ne = big ? 5 : 3 + (R() * 3 | 0); for (let k = 0; k < ne; k++) { const aa = k / ne * TAU + R(), rr = 0.36 * s; st.put(big ? 'eggG' : 'egg', eggG(big ? 2.6 : 1), lx + Math.cos(aa) * rr, gh + 0.3 * s + (big ? 0.25 : 0), lz + Math.sin(aa) * rr, R() * 3, R() * 0.4, 0); }
       st.colCirc(lx, lz, 1.2 * s, gh + 0.5);
     }
     for (let k = 0; k < 10; k++) { const a = R() * TAU, r = 6 + R() * 14, lx = Math.cos(a) * r, lz = Math.sin(a) * r, gh = st.gy(lx, lz), l = 0.6 + R() * 1.2; st.put('bone', cylG(0.07, 0.09, l, 6, 1), lx, gh + 0.1, lz, R() * 3, 0, Math.PI / 2 + (R() - 0.5) * 0.3); }
-    st.done(group, [['nest', mats.nest], ['egg', mats.egg], ['eggG', mats.eggG], ['bone', mats.bone], ['dark', mats.dark]]);
+    st.done(group, [['nest', mats.nest], ['egg', mats.egg], ['eggG', mats.eggG], ['bone', mats.bone], ['dark', mats.dark], ['woodDark', mats.woodDark], ['crate', mats.crate], ['canvas', mats.canvas], ['metal', mats.metal], ['rust', mats.rust]]);
     out.items.push({ id, name, x: nn.x, z: nn.z, r: 24 });
   }
 

@@ -467,11 +467,18 @@ export async function generateWorld(progress = () => { }) {
     {
       const taken = [dn.portal, dn.camp, dn.nests, dn.bones, dn.lake, D.lab, D.pod, D.tarpit].filter(Boolean);
       // the strict rules first; on a crowded island they are eased step by step, so both grounds always exist (the story needs them)
-      const RULES = [[6, 85, 30, 40, 44, 110], [4, 100, 20, 30, 26, 80], [3, 130, 12, 22, 12, 55], [2, 160, 6, 14, 0, 35]];
-      const pick = (avoid) => { for (const [h0, h1, inl, vol, gap, apart] of RULES) { let best = null;
+      // ...and off the trails between the story's places, and well away from the portal, so nobody walks into a nest on the way to the lab
+      // [lowest, highest ground, from the coast, from the volcano, from other places, from the other ground, from a trail, from the portal]
+      // ...and out of the old tyrannosaur's range by the bones (creatures/trex.js) and away from the helicopter pad, where the Elder Rex
+      // fights you, so the fuel and the toolkit are guarded by the animals that brood them (dinos.js moves the other rex off them)
+      const REX = [{ x: dn.bones.x, z: dn.bones.z, m: [150, 125, 100, 80] }, ...(D.pod ? [{ x: D.pod.x, z: D.pod.z, m: [120, 100, 80, 60] }] : [])];
+      const RULES = [[6, 85, 30, 40, 44, 110, 40, 110], [4, 100, 20, 30, 26, 80, 30, 90], [3, 130, 12, 22, 12, 55, 22, 70], [2, 160, 6, 14, 0, 35, 12, 50]];
+      const legs = [['portal', 'lab'], ['lab', 'pod'], ['pod', 'tarpit'], ['tarpit', 'nests'], ['nests', 'portal']].filter(([p, q]) => D[p] && D[q]);
+      const pick = (avoid) => { for (let ri = 0; ri < RULES.length; ri++) { const [h0, h1, inl, vol, gap, apart, trail, fromPortal] = RULES[ri]; let best = null;
         for (let k = 0; k < 900; k++) {
           const a = k * 2.39996, r = DINO.R * (0.12 + 0.72 * ((k * 0.618034) % 1)), x = DINO.x + Math.cos(a) * r, z = DINO.z + Math.sin(a) * r, h = sampleH(x, z);
           if (h < h0 || h > h1 || !inland(x, z, inl) || !notVolcD(x, z, vol)) continue;
+          if (Math.hypot(x - dn.portal.x, z - dn.portal.z) < fromPortal || legs.some(([p, q]) => segDist({ x, z }, D[p], D[q]) < trail) || REX.some((q) => Math.hypot(x - q.x, z - q.z) < q.m[ri])) continue;
           if (taken.some((q) => Math.hypot(x - q.x, z - q.z) < (q.R || 30) + gap) || avoid.some((q) => Math.hypot(x - q.x, z - q.z) < apart)) continue;
           const sc = areaSlope(x, z, 16) + Math.abs(h - 25) * 0.002; if (!best || sc < best.sc) best = { x, z, y: h, sc, R: 24 };
         }

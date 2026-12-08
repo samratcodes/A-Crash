@@ -142,7 +142,7 @@ export function makeStory(game, ctx) {
   // the toolkit and the fuel are in the past, in two nesting grounds: the dinosaurs guard them like their eggs
   // the toolkit in the raptor hatchery, the fuel among the horned nests (world.js); the raptor nests stand in if a ground is ever missing
   const hatchAt = dn.hatch || (dn.nests && { x: dn.nests.x + 14, z: dn.nests.z + 10 }), hornAt = dn.horn || (dn.nests && { x: dn.nests.x - 16, z: dn.nests.z - 12 });
-  const toolSpot = hatchAt ? { x: hatchAt.x, y: groundH(hatchAt.x, hatchAt.z) + 0.85, z: hatchAt.z } : null, fuelSpot = hornAt ? { x: hornAt.x, y: groundH(hornAt.x, hornAt.z) + 1.0, z: hornAt.z } : null;
+  const toolSpot = hatchAt ? { x: hatchAt.x, y: groundH(hatchAt.x, hatchAt.z) + 0.68, z: hatchAt.z } : null, fuelSpot = hornAt ? { x: hornAt.x, y: groundH(hornAt.x, hornAt.z) + 0.88, z: hornAt.z } : null;   // in the store nest, among the eggs (dino_world.js)
   const cellSpot = slots.tarpitCell ? off(slots.tarpitCell, 0, 0, 0.95) : null;
   const chipSpot = dn.nests ? { x: dn.nests.x, y: groundH(dn.nests.x, dn.nests.z) + 1.25, z: dn.nests.z } : null;
   const aPos = tmp ? tmp.at(2.4, 0, 0) : { x: tp.x, y: 30, z: tp.z };
@@ -172,7 +172,13 @@ export function makeStory(game, ctx) {
   const cellMats = { body: new THREE.MeshStandardMaterial({ color: 0x2c3a36, roughness: 0.4, metalness: 0.7 }), glow: new THREE.MeshBasicMaterial({ color: 0x7dffb0 }), blue: new THREE.MeshBasicMaterial({ color: 0x6fd8ff }), board: new THREE.MeshStandardMaterial({ color: 0x1c4a3a, roughness: 0.5, metalness: 0.3 }) };
   function cellMesh() { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.2, 0.55, 14), cellMats.body), t = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.08, 12), cellMats.glow); t.position.y = 0.31; const r1 = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.025, 6, 16).rotateX(Math.PI / 2), cellMats.glow); r1.position.y = 0.12; const r2 = r1.clone(); r2.position.y = -0.14; g.add(b, t, r1, r2); g.scale.setScalar(1.9); g.userData = { m: g }; return g; }
   function chipMesh() { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.07, 0.36), cellMats.board), c = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.2), cellMats.blue); c.position.y = 0.06; for (let i = -2; i <= 2; i++) { const pn = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.07), cellMats.glow); pn.position.set(i * 0.09, 0.04, 0.2); g.add(pn); } g.add(b, c); g.scale.setScalar(2.1); g.userData = { m: g }; return g; }
-  function fuelMesh() { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.5, 0.18), kitMats.can), c = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 8), kitMats.dark); c.position.set(0.1, 0.3, 0); const hd = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.05), kitMats.dark); hd.position.set(-0.05, 0.27, 0); g.add(b, c, hd); g.scale.setScalar(1.9); g.userData = { m: g }; return g; }
+  // the last fuel: two small drums strapped together, still sealed (a ring at each end, a bung on top, the strap round both)
+  function fuelMesh() {
+    const g = new THREE.Group(), dG = new THREE.CylinderGeometry(0.2, 0.2, 0.62, 16), rG = new THREE.TorusGeometry(0.2, 0.018, 5, 18).rotateX(Math.PI / 2), bG = new THREE.CylinderGeometry(0.035, 0.035, 0.04, 8);
+    for (const x of [-0.21, 0.21]) { const d = new THREE.Mesh(dG, kitMats.can); d.position.x = x; g.add(d); for (const y of [-0.3, 0, 0.3]) { const r = new THREE.Mesh(rG, kitMats.dark); r.position.set(x, y, 0); g.add(r); } const b = new THREE.Mesh(bG, kitMats.dark); b.position.set(x + 0.08, 0.33, 0.05); g.add(b); }
+    const st = new THREE.Mesh(new THREE.TorusGeometry(1, 0.012, 4, 28), kitMats.dark); st.rotation.x = Math.PI / 2; st.scale.set(0.43, 0.22, 1); st.position.y = 0.12; g.add(st);
+    g.scale.setScalar(1.5); g.userData = { m: g }; return g;
+  }
 
   const smallMats = { olive: new THREE.MeshStandardMaterial({ color: 0x4b5536, roughness: 0.7, metalness: 0.2 }), black: new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.6, metalness: 0.3 }), paper: new THREE.MeshStandardMaterial({ color: 0xeee2c4, roughness: 0.95 }), wax: new THREE.MeshStandardMaterial({ color: 0xf2e8d0, roughness: 0.8, emissive: 0x3a2a10, emissiveIntensity: 0.3 }), flame: new THREE.MeshBasicMaterial({ color: 0xffc060 }), leather: new THREE.MeshStandardMaterial({ color: 0x5a2f1c, roughness: 0.8 }), gold: brass };
   const M = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
@@ -226,7 +232,7 @@ export function makeStory(game, ctx) {
     pages.push({ ...Pg, x: sl.x, y: sl.y, z: sl.z, g, m, taken: st.pages.includes(Pg.id), ph: Math.random() * 6, dim: sl.x > 0 ? 1 : 0 });
   }
   const PG = PAGES.filter((q) => q.id === 'plane' || q.id === 'hq' || q.id === 'letters' || q.id === 'records' || q.id === 'temple' || q.id === 'lab' || q.id === 'pod' || slots[q.id]);
-  S.pageCount = PG.length;
+  S.pageCount = PG.length; S.getPages = () => pages;
   const giveJournal = (id) => { if (!st.pages.includes(id)) { st.pages.push(id); save(); } };
 
   // ---- the altar on top of the temple: six sockets
@@ -628,11 +634,13 @@ export function makeStory(game, ctx) {
       case ST.PARTS: if (dim === 0) add(gate, 'Portal'); else { if (!st.tool) add(toolSpot, 'Toolkit'); if (!st.fuel) add(fuelSpot, 'Fuel'); } break;
       case ST.REPAIR: if (dim === 0) add(gate, 'Portal'); else add(heliS || slots.pod, 'Helicopter'); break;
       case ST.FLY: if (dim === 0) add(gate, 'Portal'); else if (heli() && heli().seated) add(dinoPortal, 'Portal'); else add(heliS || slots.pod, 'Helicopter'); break;
+      // the way out: a mark over the open sea, past the barrier, straight out from the island along the way the helicopter is going
+      case ST.ESCAPE: if (dim === 0) { const h = heli(), q = h && h.p ? h.p : pp; if (q) { const dx = q.x - MAIN.x, dz = q.z - MAIN.z, l = Math.hypot(dx, dz) || 1, R = MAIN.R + 200; add({ x: MAIN.x + dx / l * R, z: MAIN.z + dz / l * R, y: 40 }, 'Open sea'); } } break;
       default: break;
     }
     S._tg = T;
   }
-  S.targets = () => S._tg || [];
+  S.targets = () => S._tg || []; S.buildTargets = () => buildTargets(); S.objective = (d) => objective(d || 0);
   // the goal the beacon, the map and the compass emphasise: the player's own pick (Y / map click), else the nearest main-story goal
   S.manual = null;
   S.tracked = () => {

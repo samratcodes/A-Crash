@@ -148,6 +148,22 @@ export function makeDinos(scene, ctx) {
   if (dn.horn) { let lead = null; for (let i = 0; i < 2; i++) { const p = spot(dn.horn.x, dn.horn.z, 8, 18, 0, 300); if (!p) continue; const a = spawn('trike', p[0], p[1], i % 2, { x: dn.horn.x, z: dn.horn.z, r: 20 }); a.nest = { x: dn.horn.x, z: dn.horn.z, r: 19 }; if (lead) a.leader = lead; else lead = a; } }
   { const pack = []; for (let i = 0; i < 3; i++) { const p = spot(C.x + 80, C.z + 80, 6, 50, 150); if (!p) continue; const a = spawn('raptor', p[0], p[1], (i + 1) % 2, { x: C.x + 80, z: C.z + 80, r: 70 }); a.flank = (i - 1) * 0.6; pack.push(a); } for (const a of pack) a.pack = pack; }
 
+  // no tyrannosaur keeps house on a nesting ground: a roaming rex whose range would take in the toolkit or the fuel lives further off
+  // (the rex of the bones stays at the bones: world.js keeps the nesting grounds out of its range)
+  for (const a of list) {
+    if (a.kind !== 'trex' || a.boss || !a.home || (a.home.x === B.x && a.home.z === B.z)) continue;
+    for (const q of [dn.hatch, dn.horn]) {
+      if (!q) continue; const d = Math.hypot(a.home.x - q.x, a.home.z - q.z); if (d >= 150) continue;
+      const ux = d > 1 ? (a.home.x - q.x) / d : 1, uz = d > 1 ? (a.home.z - q.z) / d : 0; let p = null;
+      for (const [push, turn] of [0, 0.5, -0.5, 1, -1, 1.5, -1.5, 2, -2, 2.6, -2.6, Math.PI].flatMap((tn) => [[175, tn], [150, tn]])) {
+        const c = Math.cos(turn), s2 = Math.sin(turn), vx = ux * c - uz * s2, vz = ux * s2 + uz * c;
+        const c2 = spot(q.x + vx * push, q.z + vz * push, 0, 30, 150, 160);
+        if (c2 && [dn.hatch, dn.horn].every((o) => !o || Math.hypot(c2[0] - o.x, c2[1] - o.z) > 140)) { p = c2; break; }
+      }
+      if (!p) continue;
+      a.x = a.tx = p[0]; a.z = a.tz = p[1]; a.y = groundH(p[0], p[1]); a.circ.x = p[0]; a.circ.z = p[1]; a.home = { x: p[0], z: p[1], r: a.home.r };
+    }
+  }
   // ---------------------------------------------------------------- per-frame behaviour
   const out = { list, circles, hurt: null, onAlert: null, onKilled: null, nearest: 1e9, aggressive: 0, shake: 0, active: true };
   out.stomp = (a, camD) => { const k = clamp(1 - camD / 90, 0, 1) * (a.kind === 'trex' ? 1 : a.kind === 'brachio' ? 0.85 : 0.5); audio.thud(0.35 + k); out.shake = Math.max(out.shake, k * (a.kind === 'trex' ? 0.012 : 0.008)); };
