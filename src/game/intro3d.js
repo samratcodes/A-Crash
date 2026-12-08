@@ -292,7 +292,7 @@ function airport() {
   // the trucks that brought the platoon, pallets of stores, a jeep; the platoon itself files aboard (with the aeroplane, below)
   { const t1 = armyTruck(); t1.position.set(126, 0, 32); t1.rotation.y = 2.5; scene.add(t1); const t2 = armyTruck(0x464d32); t2.position.set(131, 0, 21); t2.rotation.y = 2.3; scene.add(t2);
     const jp = armyJeep(); jp.position.set(60, 0, 24); jp.rotation.y = 0.6; scene.add(jp);
-    for (const [x, z, ry] of [[64, -12, 0.2], [67.5, -14.5, 0.1], [96, 22, 0.5]]) { const p = cratePallet(R() < 0.5 ? 6 : 9); p.position.set(x, 0, z); p.rotation.y = ry; scene.add(p); } }
+    for (const [x, z, ry] of [[64, -12, 0.2], [67.5, -14.5, 0.1], [112, 4, 0.5]]) { const p = cratePallet(R() < 0.5 ? 6 : 9); p.position.set(x, 0, z); p.rotation.y = ry; scene.add(p); } }
   for (let k = 0; k < 6; k++) { const cone = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.6, 8), M(0xff6a1a, 0.7)); cone.position.set(58 + (k % 3) * 9, 0.3, k < 3 ? 18 : -19); scene.add(cone); }
   const walkers = [];
   // the same dark conifers as the island, in belts around the field and thick on the hills behind
@@ -357,7 +357,7 @@ function airport() {
       for (const p of plane.props) p.g.rotation.z += p.rate * dt * (line < 2 ? 0.55 : 1);
       if (line < 2) for (const w of walkers) w.userData.walk(t);
       if (term.userData.flag) term.userData.flag.rotation.y = Math.PI / 2 + 0.3 + Math.sin(t * 2.1) * 0.12;
-      if (line === 0) { park(); if (ramp) ramp(1); const k = ease(lt / 3.8); cam.fov = 38; cam.position.set(lerp(112, 106, k), lerp(4.2, 3.4, k), lerp(52, 44, k)); look.set(84, 3.2, 6); }        // the file of men, the transport with its ramp down
+      if (line === 0) { park(); if (ramp) ramp(1); const k = ease(lt / 3.8); cam.fov = 40; cam.position.set(lerp(104.5, 101, k), lerp(2.3, 2.0, k), lerp(23, 19.5, k)); look.set(85, 2.6, 3.5); }        // beside the file of men, the transport with its ramp down beyond them
       else if (line === 1) { park(); if (ramp) ramp(1);                                                                                                         // behind Rana as he walks up into the hold
         if (alex) { alex.userData.walkD(footD - 1.6 + lt * SP); const p = alex.position; fwd.set(Math.sin(alex.rotation.y), 0, Math.cos(alex.rotation.y)); cam.fov = 44; cam.position.set(p.x - fwd.x * 2.6 + fwd.z * 0.55, p.y + 1.95, p.z - fwd.z * 2.6 - fwd.x * 0.55); look.set(p.x + fwd.x * 6, p.y + 1.35, p.z + fwd.z * 6); }
         else { const k = ease(lt / 3.2); cam.fov = 36; cam.position.set(lerp(40, 46, k), lerp(2.2, 3.0, k), lerp(34, 29, k)); look.set(76, 5.4, -4); } }

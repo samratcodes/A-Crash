@@ -135,6 +135,8 @@ export class Player {
   _ptrLook(dt) {
     const jz = this._jz || (this._jz = document.getElementById('jz'));
     const on = this.noLock && this.active && !this.locked && !this.seated;
+    if (on && !this._steerOn) this.ptr.in = false;      // just handed back (a film ended, a menu closed): the cursor only steers once it moves again
+    this._steerOn = on;
     const W = innerWidth, H = innerHeight, m = Math.min(W, H), dz = 0.1 * m;
     if (jz) {
       const sh = on ? 'block' : 'none'; if (jz.style.display !== sh) jz.style.display = sh;

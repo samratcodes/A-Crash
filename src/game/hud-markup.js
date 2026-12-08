@@ -5,7 +5,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
 <div id="intro">
   <canvas id="titleCv"></canvas><div class="shade"></div><div id="titleFade"></div>
   <div class="tmain">
-    <header class="ttl"><small>Flight 209 &middot; 47 on board &middot; one survivor</small><h1><em>THE</em>CRASH</h1></header>
+    <header class="ttl"><small>Raven-6 &middot; 47 soldiers &middot; one survivor</small><h1><em>THE</em>CRASH</h1></header>
     <div id="tmenuWrap">
       <nav id="tmenu">
         <button data-go="open"><b>Open World</b><small>Roam freely. You cannot die.</small></button>
