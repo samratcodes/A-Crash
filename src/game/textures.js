@@ -368,5 +368,13 @@ export function makeBuildingTex() {
     const base = [118 + id * 3, 112 + id * 2, 102 + id * 2];
     return [base[0] * t * (0.4 + 0.6 * m), base[1] * t * (0.4 + 0.6 * m), base[2] * t * (0.4 + 0.6 * m), m * (0.5 + 0.5 * n)];
   }, 8);
-  return { planks, shingles, stone };
+  // old cast concrete: blotched, rain-streaked, with hairline cracks (the barracks and the other army ruins)
+  const concrete = surface(256, (u, v) => {
+    const n = tfbm(u, v, 5, 4, 140), f = tfbm(u, v, 48, 2, 141);
+    const sk = tfbmXY(u, v, 22, 1, 3, 142), streak = smoothstep(0.56, 0.78, sk) * (0.55 + 0.45 * tfbmXY(u, v, 4, 3, 2, 144));
+    const vo = tvoronoi(u, v, 3, 143), crack = (1 - smoothstep(0.0, 0.03, vo[1] - vo[0])) * smoothstep(0.42, 0.6, tfbm(u, v, 3, 2, 145));
+    const k = (0.72 + 0.36 * n + 0.1 * f) * (1 - 0.3 * streak) * (1 - 0.5 * crack);
+    return [150 * k, 148 * k, 138 * k, 0.55 + 0.25 * f - 0.5 * crack];
+  }, 3);
+  return { planks, shingles, stone, concrete };
 }

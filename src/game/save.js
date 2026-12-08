@@ -2,7 +2,7 @@
 // everything in your pockets and bag, and which pickups were taken or dropped. (Story progress itself lives in story.js; this adds the rest.)
 // The game saves by itself every few seconds, when the menu opens and when the tab is left, so "Continue" on the title screen picks up where you stopped.
 
-const KEYS = { open: 'verdant.save.open.v1', story: 'verdant.save.story.v1' }, STORY_KEY = 'verdant.story.v3', SITES_KEY = 'verdant.sites';
+const KEYS = { open: 'verdant.save.open.v1', story: 'verdant.save.story.v2' }, STORY_KEY = 'verdant.story.v4', SITES_KEY = 'verdant.sites';
 const STAGES = ['The wreck', 'Find the shards', 'Light the beacon', 'Into the dark', 'The lost world', 'The lab', 'Repair', 'Escape'];
 
 export const Saves = {

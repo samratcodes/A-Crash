@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { makeOut, begin, end, pillar } from './ruins_common.js';
 import { boxG, cylG, TAU } from './kit.js';
+import { wtower } from './ruins_army.js';
 
 // ------------------------------------------------------------------ Ancient Shrine: the arena where the Heart Stone rests (story finale site)
 function shrine(kit, e, out) {
@@ -54,13 +55,20 @@ function shrine(kit, e, out) {
 function pod(kit, e, out) {
   const c = begin(kit, e, out), { st, g, tick, H, R, y0 } = c, gh = y0;
   st.put('metal', boxG(5.8, 0.06, 0.45, 1), -4, gh + 0.15, -6.5, 0.7, 0.1, 0.12); st.put('metal', boxG(3.2, 0.06, 0.45, 1), 7, gh + 0.2, 4.5, -0.4, 0.2, 0.1);
-  st.put('ash', new THREE.CircleGeometry(6, 16).rotateX(-Math.PI / 2), -2, gh + 0.04, 0);
+  // the landing pad it was parked on: a concrete square, a yellow ring, the H, lamps at the corners and a windsock
+  { const px = -2, pz = 0, py = st.gy(px, pz); st.put('concreteD', boxG(12, 0.3, 12, 1.6), px, py - 0.11, pz, -0.4);
+    st.put('hazard', new THREE.RingGeometry(4.2, 4.55, 40).rotateX(-Math.PI / 2), px, py + 0.05, pz);
+    const c2 = Math.cos(0.4), s2 = Math.sin(0.4), P = (ox, oz) => [px + ox * c2 - oz * s2, pz + ox * s2 + oz * c2];      // lined up with the helicopter (heli.js: yaw + 0.4)
+    for (const [ox, oz, w, d] of [[-1.1, 0, 0.45, 3.2], [1.1, 0, 0.45, 3.2], [0, 0, 1.8, 0.45]]) { const [x, z] = P(ox, oz); st.put('bone', boxG(w, 0.02, d, 1), x, py + 0.05, z, -0.4); }
+    st.put('dark', new THREE.CircleGeometry(2.2, 14).rotateX(-Math.PI / 2), px + 0.6, py + 0.055, pz - 0.4);
+    for (const [ox, oz] of [[-5.8, -5.8], [5.8, -5.8], [-5.8, 5.8], [5.8, 5.8]]) { const [x, z] = P(ox, oz); st.put('metal', cylG(0.08, 0.1, 0.3, 8, 1), x, py + 0.15, z); st.put(R() < 0.5 ? 'glowRed' : 'glowGold', new THREE.SphereGeometry(0.09, 8, 6), x, py + 0.34, z); }
+    { const [x, z] = P(7.4, -6.8), gg = st.gy(x, z); st.put('metal', cylG(0.05, 0.06, 4.2, 6, 1), x, gg + 2.1, z); st.put('paintRed', new THREE.ConeGeometry(0.32, 1.6, 10, 1, true).rotateZ(Math.PI / 2), x + 0.8, gg + 4.0, z, 0.9); st.colCirc(x, z, 0.12, gg + 4.2); } }
   H.tent(st, 6, -9, 2.8, 2.9, 'canvas', 0.5); H.tent(st, 9.5, -5.5, 2.4, 2.6, 'canvas2', 1.2);
   const ty = H.table(st, 8, 5.5, 2.0, 0.9); tick.push(H.lantern(st, g, 8.3, 5.5, ty + 0.2, { base: 8, dist: 20 })); H.crate(st, 10.5, 4.5, 0.9, 0.2, 'crate2'); H.crate(st, 10.9, 5.8, 0.7, 0.5); H.barrel(st, 5, 8.5, 'metal');
   { const fx = 3, fz = 9, fg = st.gy(fx, fz); for (let k = 0; k < 8; k++) { const a = k / 8 * TAU; st.put('dark', boxG(0.3, 0.24, 0.28, 0.4), fx + Math.cos(a) * 0.7, fg + 0.11, fz + Math.sin(a) * 0.7, a); } H.flame(g, st, fx, fz, fg + 0.2, 1.2); tick.push(H.lantern(st, g, fx, fz, fg + 0.9, { base: 9, dist: 22, day: 0.3, size: 0.001 })); }
   H.rubble(st, -12, -3, 8, 5, { mat: 'metal', s: 0.9 });
   { const [hx, hz] = st.W(-2, 0), hy = st.gy(-2, 0), box = st.colBox(-2, 0, 2.9, 1.3, hy + 2.8, 0.4); out.heliSite = { x: hx, y: hy, z: hz, yaw: e.yaw, ry: 0.4, box }; }
-  H.sign(st, g, 12, 0, [['EXPEDITION 2', 70], ['Helicopter down at 03:12.', 40], ['Waiting for rescue.', 40]], 0, 2.0, 1.0, 1.6);
+  H.sign(st, g, 12, 0, [['LANDING ZONE 2', 66], ['Chronos field flight', 40], ['Aircraft grounded 03:12', 36]], 0, 2.0, 1.0, 1.6);
   end(c, out, [8, 5.5, ty + 0.25], [['rifle', 2.2, 2.5], ['ammoR', 4, -3], ['med', 7.5, 2], ['armor', 11.2, 2.7], ['med', -2, -4]]);
 }
 
@@ -235,7 +243,7 @@ function lab(kit, e, out) {
 }
 
 export function buildDinoRuins(kit, extras) {
-  const out = makeOut(), B = { lab, shrine, pod, dig, obelisks, tarpit, ribs, totems, pillars };
+  const out = makeOut(), B = { lab, shrine, pod, dig, obelisks, tarpit, ribs, totems, pillars, wtower };
   for (const e of extras) { const f = B[e.kind]; if (f) f(kit, e, out); }
   return out;
 }

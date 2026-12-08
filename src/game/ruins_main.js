@@ -6,6 +6,8 @@ import * as THREE from 'three';
 import { makeOut, begin, end, pillar } from './ruins_common.js';
 import { boxG, cylG, TAU } from './kit.js';
 import { buildMainRuins2 } from './ruins_main2.js';
+import { barracks } from './ruins_barracks.js';
+import { wtower, oldlab } from './ruins_army.js';
 
 // ------------------------------------------------------------------ Camp Alpha: Dr. Voss's expedition camp (story start)
 function camp2(kit, e, out) {
@@ -42,7 +44,15 @@ function hamlet(kit, e, out) {
   cottage(c, 10, -10, 6, 5, 2.6, -0.35, { mat: 'stone', seed: 2, skip: 0.5, minH: 0.7 });
   cottage(c, -12, 9, 6.5, 5, 2.5, 2.9, { mat: 'stone', seed: 3, skip: 0.9, minH: 0.35 });
   cottage(c, 12, 8, 7, 5.5, 2.6, 3.4, { mat: 'wood', seed: 4, skip: 0.3, minH: 0.8 });
+  // the rest of the village: ten houses in all, most of them roofless now
+  cottage(c, -1, -19, 6, 4.8, 2.5, 0.05, { mat: 'stone', seed: 5, skip: 0.6, minH: 0.5 });
+  cottage(c, 24, 1.5, 5.5, 4.6, 2.4, 1.55, { mat: 'wood', seed: 6, skip: 0.4, minH: 0.6 });
+  cottage(c, -22, -1, 6, 5, 2.5, -1.5, { mat: 'stone', seed: 7, skip: 0.7, minH: 0.4 });
+  cottage(c, 2, 19, 6.5, 5, 2.6, 3.1, { mat: 'wood', seed: 8, skip: 0.5, minH: 0.7 });
+  cottage(c, -12, -21.5, 5, 4.4, 2.3, 0.1, { mat: 'stone', seed: 9, skip: 1, minH: 0.3 });
+  cottage(c, 24, 12, 5.2, 4.4, 2.4, 3.9, { mat: 'wood', seed: 10, skip: 0.8, minH: 0.5 });
   const ty = H.table(st, -11, -9.2, 1.7, 0.9, 'wood', 0.25);
+  { const [x, z] = st.W(10.2, -10.3); out.slots.hamlet_land = { x, y: st.gy(10.2, -10.3) + 1.0, z }; }      // the Land Crystal waits in the stone house across the lane
   H.table(st, 12, 8.2, 1.4, 0.8, 'woodDark', 3.4); st.put('cloth2', boxG(1.9, 0.12, 0.9, 1), -13.2, st.gy(-13.2, -8) + 0.4, -8, -0.25); st.put('cloth', boxG(1.9, 0.12, 0.9, 1), 12.4, st.gy(12.4, 10.2) + 0.4, 10.2, -3.4);
   // village well with a little roof
   { const gh = st.gy(0, 0); st.put('stone', cylG(1.2, 1.3, 1.0, 14, 1.2), 0, gh + 0.45, 0); st.put('dark', new THREE.CircleGeometry(0.95, 14).rotateX(-Math.PI / 2), 0, gh + 0.7, 0); st.colCirc(0, 0, 1.35, gh + 1.0);
@@ -173,7 +183,7 @@ function well(kit, e, out) {
 }
 
 export function buildMainRuins(kit, extras) {
-  const out = makeOut(), B = { camp2, hamlet, graves, plane, colonnade, well };
+  const out = makeOut(), B = { camp2, hamlet, graves, plane, colonnade, well, barracks, wtower, oldlab };
   for (const e of extras) { const f = B[e.kind]; if (f) f(kit, e, out); }
   buildMainRuins2(kit, extras, out);
   return out;

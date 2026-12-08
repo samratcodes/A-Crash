@@ -35,7 +35,7 @@ export function runeTexture(color = '#7fe8ff', seed = 7) {
 
 /** ctx: {pool, S (structures), sites}. Returns the kit. */
 export function makeKit(scene, ctx) {
-  const { pool, S, sites } = ctx, M = sites.mats;
+  const { pool, S, sites } = ctx, M = sites.mats, cc = ctx.bt && ctx.bt.concrete;
   const group = new THREE.Group(); scene.add(group);
   const mats = {
     stone: M.stone, dark: M.dark, moss: M.moss, wood: M.wood, woodDark: M.woodDark,
@@ -51,7 +51,7 @@ export function makeKit(scene, ctx) {
     paintD: stdMat(0xb9c4c9, 0.5, { metalness: 0.45, side: THREE.DoubleSide }), rustD: stdMat(0x7b4a2e, 0.85, { metalness: 0.4, side: THREE.DoubleSide }),
     tar: stdMat(0x07080a, 0.12, { metalness: 0.3 }), boneD: stdMat(0xd8cdb0, 0.85, { side: THREE.DoubleSide }), gold: stdMat(0xd8a73a, 0.35, { metalness: 0.85 }),
     skin: stdMat(0x7a5a45, 0.9),
-    concrete: stdMat(0x9b9d95, 0.97), concreteD: stdMat(0x6a6c66, 0.97), hazard: stdMat(0xd2ac1c, 0.7), glowRed: new THREE.MeshBasicMaterial({ color: 0xff3b30 }), tank: stdMat(0xa8d4c8, 0.05, { metalness: 0.1, transparent: true, opacity: 0.28, side: THREE.DoubleSide }), leaf: stdMat(0x2f4a24, 1, { side: THREE.DoubleSide }),
+    concrete: cc ? new THREE.MeshStandardMaterial({ map: cc.albedo, normalMap: cc.normal, color: 0xc4c4bc, roughness: 0.97 }) : stdMat(0x9b9d95, 0.97), concreteD: cc ? new THREE.MeshStandardMaterial({ map: cc.albedo, normalMap: cc.normal, color: 0x8a8a84, roughness: 0.98 }) : stdMat(0x6a6c66, 0.97), hazard: stdMat(0xd2ac1c, 0.7), glowRed: new THREE.MeshBasicMaterial({ color: 0xff3b30 }), tank: stdMat(0xa8d4c8, 0.05, { metalness: 0.1, transparent: true, opacity: 0.28, side: THREE.DoubleSide }), leaf: stdMat(0x2f4a24, 1, { side: THREE.DoubleSide }),
   };
   /** Local frame (lx, lz) rotated by phi around (ox, oz). Add geometry by material key and call done() once. */
   function Site(ox, oz, phi, y0 = groundH(ox, oz)) {

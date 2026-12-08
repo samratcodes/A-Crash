@@ -1,9 +1,10 @@
-// Story mode — "Escape from Verdant Isle".
-// 0 wake in the wreck, take the compass -> 1 follow it to the dead portal -> 2 collect five Sun Shards, set them on the altar
-// -> 3 the portal lights, step through -> 4 find the ruined research lab -> 5 reach the crashed helicopter (kill the Elder Rex)
-// -> 6 recover the power cell from the tar pits -> 7 recover the flight computer from the raptor nests
-// -> 8 find a toolkit and fuel on Verdant Isle -> 9 repair the helicopter -> 10 fly it through the portal -> 11 fly away from the island -> 12 done.
-// Guidance is a single subtitle line (with named speakers), chapter cards, a floating objective marker and the map; nothing else is drawn on the screen.
+// Story mode — "The Cursed Island".
+// An army transport sent to retake a forgotten military island goes down on approach. One soldier lives.
+// 0 the walkie-talkie in the wreck: headquarters writes the mission off -> 1 shelter at the old barracks: the jeep key, the research
+// record book, the map and the compass -> 2 the temple: the spirit tells the island's story and sets its condition -> 3 six crystals
+// (water, land, soul, fire in three pieces, dark, unified) and the barracks burned -> 4 the portal opens into the past
+// -> 5 the research lab -> 6 the helicopter (the Elder Rex) -> 7 the power cell -> 8 the flight computer -> 9 toolkit and fuel back home
+// -> 10 repair -> 11 fly through the portal -> 12 fly away -> 13 done.
 import * as THREE from 'three';
 import { world, groundH, MAIN } from './world.js';
 import { clamp } from './noise.js';
@@ -11,39 +12,44 @@ import { pillar } from './ruins_common.js';
 import { makePortal } from './portal.js';
 
 const $ = (id) => document.getElementById(id);
-const KEY = 'verdant.story.v3', TAU = Math.PI * 2;
-const ST = { WAKE: 0, TEMPLE: 1, SHARDS: 2, LIGHT: 3, DINO: 4, BOSS: 5, CELL: 6, CHIP: 7, PARTS: 8, REPAIR: 9, FLY: 10, ESCAPE: 11, DONE: 12 };
-// Overwatch's side of the story: a search-and-rescue team out of Port Calder flying drones over the island. They brief you at every
-// chapter, slowly piece together what Project Gateway was, lose you when you cross into the other world, and fly you home at the end.
+const KEY = 'verdant.story.v4', TAU = Math.PI * 2;
+const ST = { WAKE: 0, BARRACKS: 1, TEMPLE: 2, SHARDS: 3, LIGHT: 4, DINO: 5, BOSS: 6, CELL: 7, CHIP: 8, PARTS: 9, REPAIR: 10, FLY: 11, ESCAPE: 12, DONE: 13 };
+const NC = 6;      // crystals
+// What goes through his head at the start of each chapter.
 const BRIEF = {
-  1: ['The needle does not point north. It points inland, and something in your chest pulls the same way.', 'There is a temple on this island. You have never seen it, and you know exactly where it is.'],
-  2: ['The altar is warm under your hand. Five hollows in the stone, five pieces missing. You can feel where each one lies.', 'The nearest is in the old cabin.'],
-  3: ['The stone hums through your bones. The doorway under the temple is waking.', 'Whatever took the people who built this place, the way out is through it.'],
-  4: ['The pull is gone. This is not your island any more. North, a building. Start there.'],
-  5: ['A helicopter on a pad, whole. And something very large asleep on top of it.'],
-  6: ['No power in her. The cell was taken to the tar pits. Watch your footing.'],
-  7: ['The flight computer is in the raptor nests. They hunt in packs. Keep moving, never let them reach your side.'],
-  8: ['Back. The pull returns the moment you step through. A toolkit and fuel: the old mine, the ranger station.'],
-  9: ['That is everything. Get it to the helicopter.'],
-  10: ['Rotors turning. Through the doorway, and home.'],
-  11: ['Open sea. Turn east and do not look back.'],
+  1: ['Six missions before us. Nobody came back from any of them.', 'Night is coming. That old compound on the hill: walls, a roof. Get there before dark.'],
+  2: ['Time machines. Dinosaurs. A temple at the centre of the island.', 'Whatever happened here started at that temple. That is where the map points.'],
+  3: ['Six crystals, six guardians. And the barracks has to burn.', 'Water at the lighthouse. Land in the village by the lake. Soul in the graveyard. Fire in three pieces. Dark in the caves. Unified in the jungle.'],
+  4: ['The stones are humming. The portal is awake.'],
+  5: ['Same hills. Same coastline. But the forest is too thick and too dark, and the air smells of something that has not existed for sixty million years.', 'The lab on the old maps. It is still standing here.'],
+  6: ['A helicopter on a pad, whole. And something very large asleep beside it.'],
+  7: ['No power in her. The cell was taken to the tar pits. Watch your footing.'],
+  8: ['The flight computer is in the raptor nests. To them it is just another egg. They will die for it.'],
+  9: ['A toolkit and fuel. Back through the portal: the old mine, the ranger station.'],
+  10: ['That is everything. Get it to the helicopter.'],
+  11: ['Rotors turning. Through the portal, and out.'],
+  12: ['Open sea. Past the barrier, and do not look back.'],
 };
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 
 export const PAGES = [
-  { id: 'camp2', title: 'Field Notes — Camp Alpha', by: 'Dr. Elara Voss', text: 'Project Gateway built a portal in the old temple to study a lost world of dinosaurs. The temple stones only answer to Sun Shards: five of them, hidden across the island. I will try the cabin first.' },
-  { id: 'hamlet', title: "Villager's Diary", by: 'Mara of the hamlet', text: 'The lanterns failed one by one. Something walks the forest after dark and stands very still between the trees. We leave at dawn. If you cross the jungle at night: do not stare back at it.' },
-  { id: 'graves', title: "Gravekeeper's Last Entry", by: 'Old Tomas', text: 'The dead from the sky do not rest. They rise here, pale and silent, and cling to anyone who carries a piece of the old light. Keep a torch burning; they cannot bear it.' },
-  { id: 'plane', title: 'Flight Recorder', by: 'Cockpit voice recorder, Meridian Air 209', text: 'Terrain. Terrain. Pull up. ... Captain, wake up! Where did that island come from? ... There is nothing on the chart. There is nothing on the— ' },
-  { id: 'colonnade', title: 'Carved Tablet: The Fifth Fragment', by: 'Unknown', text: 'The Fallen Shard was broken in three and sealed in the old ruins: among the graves, in the stone giant\'s grasp, and behind a trial of runes that will not wait for the slow.' },
+  { id: 'hq', title: 'Radio: last transmission', by: 'Military headquarters', text: 'Is anyone there? This is headquarters. Do you copy? ... This is headquarters. That island is cursed. Another failed mission, just like the previous five. We are assuming that everyone on board is dead. Nobody survives that island.' },
+  { id: 'letters', title: 'Letters under a bunk', by: 'Pages kept by a soldier of Site 7', text: 'My love, they will not tell us what the scientists are building. Only that we are not to go near the temple after dark. The men are frightened of the village people we moved out. Some of them never left. Kiss the children for me. I will be home before the rains. — D.' },
+  { id: 'records', title: 'Research record book', by: 'Site 7 · Chronos programme', text: 'Day 412. The temple stands on a point where time is thin. With the six crystals in resonance the portal holds open, and the other side is this island, sixty-six million years ago. Day 430. We brought the first animal through. Day 441. The command wants more space: the east wall of the temple comes down tomorrow. The villagers say the spirits will not allow it.' },
+  { id: 'camp2', title: 'Field Notes — Camp Alpha', by: 'Dr. Elara Voss', text: 'The Chronos programme opened a portal in the old temple into the island as it was, sixty-six million years ago. When the spirits broke it, the temple stones would answer only to six crystals: water, land, soul, fire, dark, and the one that unites them. I will try the lighthouse first.' },
+  { id: 'hamlet', title: "Villager's Diary", by: 'Mara of the hamlet', text: 'The soldiers gave us one day to leave. Those who stayed were buried in the gardens, and the land has not forgiven it: at night the ground opens and they climb out. The green stone the elders kept is in the stone house across the lane. Let the land keep it.' },
+  { id: 'graves', title: "Gravekeeper's Last Entry", by: 'Old Tomas', text: 'The soul stone lies among the graves, where the oldest dead are buried. The dead do not rest here: they rise pale and silent, and cling to anyone who comes for it. Keep a torch burning; they cannot bear it.' },
+  { id: 'plane', title: 'Flight Recorder', by: 'Transport Raven-6, cockpit voice recorder', text: 'Raven-6, descending through four thousand. Island in sight. ... Instruments are going crazy. Compass is spinning. ... It is like hitting a wall, the controls are dead! ... Brace, brace, brace!' },
+  { id: 'colonnade', title: 'Carved Tablet: The Fire Crystal', by: 'Unknown', text: 'The fire stone was broken in three: one piece lies in the burning ground below the volcano, one in the stone giant\'s grasp, and one here in the dark, behind a trial of runes that will not wait for the slow.' },
   { id: 'well', title: 'Moonwell Inscription', by: 'Unknown', text: 'What the sun cannot keep, the moon will keep. Those who die on this island are drawn into the dark forest. On the darkest nights the dark itself feels crowded.' },
   { id: 'hut', title: "Hermit's Letter", by: 'The Hermit', text: 'I have seen it at the edge of my lantern light: a tall one, peeking from behind the pines. It only comes when the woods are dark. Keep to open fields and firelight.' },
-  { id: 'tower', title: 'Lookout Log', by: 'Ranger Pike', text: 'Wolves took over the lighthouse after the keeper vanished. I counted two. The keeper left a glowing stone in the lantern room before he disappeared.' },
+  { id: 'tower', title: 'Lookout Log', by: 'Ranger Pike', text: 'Wolves took over the lighthouse after the keeper vanished. I counted two. The keeper left a blue stone, cold as sea water, in the lantern room before he disappeared.' },
   { id: 'radio', title: 'Radio Log: Supplies', by: 'Ranger Pike', text: 'Station inventory: six drums of aviation fuel for the gateway team\'s helicopter. The bears moved in after we left. Do not go in there unarmed.' },
-  { id: 'colossus', title: "The Stone Giant", by: 'Carved on the chest', text: 'A piece of the Fallen Shard rests in the giant\'s palm. Two great bears have made their den beneath it.' },
+  { id: 'oldlab', title: 'Field Lab B: night log', by: 'Dr. N. Ivers, Temporal Studies', text: 'Window forty-one held for nine seconds. Through it: rain, though the sky over the island was clear, and a smell like a hot swamp. Something very large moved in the trees on the far side and stopped to look at us. Command wants a ring nine metres across, at the temple. I have asked for a transfer home. It was refused.' },
+  { id: 'colossus', title: "The Stone Giant", by: 'Carved on the chest', text: 'A piece of the fire stone rests in the giant\'s palm. Two great bears have made their den beneath it.' },
   { id: 'mine', title: "Foreman's Note", by: 'Foreman Hale', text: 'Mine sealed. The toolkit stays in the cart by the shaft. The men will not speak of what they heard in the tunnels at night.' },
-  { id: 'obelisk', title: 'Sky Obelisk', by: 'Unknown', text: 'Five shards open the altar. The altar opens the gateway. The gateway leads to the world beyond, and a way home, for those clever enough to bring it back.' },
-  { id: 'lab', title: 'Terminal: Project Gateway', by: 'Gateway research team', text: 'We built the portal to study the dinosaurs. When the temple was abandoned the field helicopter went down nearby, guarded by an Elder Rex. The helicopter is our only way back.' },
+  { id: 'obelisk', title: 'Sky Obelisk', by: 'Unknown', text: 'Six crystals wake the altar. The altar wakes the gateway. The gateway opens on the island as it was, before any of us, and a way out for one who keeps faith with the land.' },
+  { id: 'lab', title: 'Terminal: Chronos field lab', by: 'Chronos research team', text: 'Portal closed behind us. Something on the other side broke it: the readings went dark all at once. The field helicopter is grounded on landing zone 2, past the tar pits, and an Elder Rex has made the clearing its own. The helicopter is our only way back.' },
   { id: 'pod', title: "Pilot's Notes", by: 'Lt. Okafor', text: 'The helicopter is still on its skids, but she is dead: no power, no flight computer, a seized rotor and a dry tank. The spare power cell is on the tar pit jetty. The raptors carried the flight computer off to their nests. Toolkit and fuel are back on the island.' },
   { id: 'dig', title: "Paleontologist's Notebook", by: 'Dr. Lindqvist', text: 'The skeleton in pit 3 is an Elder Rex, twice the size of any on record. The guardian is its living kin. It hunts by sound: gunfire carries for miles.' },
   { id: 'obelisks', title: 'Glyph Circle', by: 'Translated', text: 'THE DARK ENERGY SLEEPS BENEATH THE STONES. THE PORTAL IS A WOUND IN THE WORLD, AND IT DRAWS ALL DEAD THINGS TO IT.' },
@@ -52,21 +58,22 @@ export const PAGES = [
   { id: 'totems', title: 'Totem Grounds', by: 'Survey crew', text: 'Seven watchers, seven faces. The old tribe carved their gods so they would never be forgotten. All of them face the dark.' },
   { id: 'pillars', title: 'Broken Pillars', by: 'Survey crew', text: 'Once a hall for kings. The pedestal still holds a gift for whoever dares the trek.' },
   { id: 'shrine', title: "Voss's Last Page", by: 'E.V.', text: 'The way back is the helicopter, and the helicopter is guarded. Bring the toolkit and fuel from the island, then fly through the portal, and let it carry you out. Do it for the ones who could not.' },
-  { id: 'temple', title: 'Inscription of the Gateway', by: 'The temple wall', text: 'Those who fall from the sky do not leave the island. They wake as shadows and drift into the dark forest, and on the darkest nights you can feel them in the dark. Only one road leads off the island: light the gateway with five Sun Shards and cross into the other world.' },
+  { id: 'temple', title: 'Inscription of the Gateway', by: 'The temple wall', text: 'This stone stands at the centre of all things. Those who wound it are taken by the guardians of the jungle, the graves, the fire, the water, the air and the land. Nothing crosses the barrier they raised: not in, and not out.' },
 ];
 
 const SHARDS = [
-  { id: 'cabin', name: 'Hearth Shard', col: 0xffc46a, hint: 'The old cabin', obj: 'Find the shard hidden in the old cabin' },
-  { id: 'light', name: 'Beacon Shard', col: 0xfff0b0, hint: 'Top of the lighthouse', obj: 'Climb the lighthouse for the next shard — wolves guard it' },
-  { id: 'cave', name: 'Deep Shard', col: 0x9a86ff, hint: 'Deep in the caves', obj: 'Enter the caves — three tigers guard the shard' },
-  { id: 'ruins', name: 'Fallen Shard', col: 0xff6a8a, hint: 'Three fragments in the ruins', obj: 'Recover the three fragments hidden in the ruins' },
-  { id: 'jungle', name: 'Shadow Shard', col: 0x4cffd0, hint: 'The dark jungle', obj: 'Brave the dark jungle for the final shard' },
+  { id: 'water', name: 'Water Crystal', col: 0x58c8ff, hint: 'Top of the lighthouse', obj: 'Climb the lighthouse for the Water Crystal — wolves guard it' },
+  { id: 'land', name: 'Land Crystal', col: 0x8fe05a, hint: 'A house in the ruined village', obj: 'Search the ruined village by the lake for the Land Crystal — the dead rise there' },
+  { id: 'soul', name: 'Soul Crystal', col: 0xe8e8ff, hint: 'The graveyard', obj: 'Take the Soul Crystal from the graveyard crypt — ghosts and the dead keep it' },
+  { id: 'fire', name: 'Fire Crystal', col: 0xff6a2a, hint: 'Three fragments: volcano, colossus, colonnade', obj: 'Recover the three fragments of the Fire Crystal' },
+  { id: 'dark', name: 'Dark Crystal', col: 0x9a6aff, hint: 'Deep in the caves', obj: 'Enter the caves for the Dark Crystal — three tigers guard it' },
+  { id: 'unified', name: 'Unified Crystal', col: 0xfff2b0, hint: 'The darkest part of the jungle', obj: 'Brave the dark jungle for the Unified Crystal — every kind of guardian waits there' },
 ];
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 // stage -> chapter (the gateway lighting gets its own event card instead)
-const CHAPTERS = [['The Crash', 'Nobody else made it.'], ['The Compass', 'Follow the needle.'], ['The Five Shards', 'Wake the gateway.'], ['The Lost World', 'Where the giants still live.'], ['The Guardian', 'It hears everything.'], ['The Power Cell', 'The tar keeps what it takes.'], ['The Flight Core', 'Raptors guard what they steal.'], ['Parts & Fuel', 'Back across the portal.'], ['The Repair', 'Make her fly.'], ['The Flight', 'One more crossing.'], ['The Escape', "Don't look back."]];
-const CHAPTER_OF = { 0: 0, 1: 1, 2: 2, 4: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, 10: 9, 11: 10 }, ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
-const FLAVOR = ['Warm to the touch, as if it had been waiting for you.', 'It hums when you hold it up to the light.', 'Cold, and it tugs at the compass needle.', 'The pieces sing like glass as they join.', 'The dark thins around you. Far off, something wails.'];
+const CHAPTERS = [['The Crash', 'One survivor.'], ['The Barracks', 'Shelter before dark.'], ['The Spirit', 'The island remembers.'], ['The Six Crystals', 'Keep your word.'], ['The Past', 'Where the giants still live.'], ['The Guardian', 'It hears everything.'], ['The Power Cell', 'The tar keeps what it takes.'], ['The Nests', 'To them it is an egg.'], ['Parts & Fuel', 'Back to the present.'], ['The Repair', 'Make her fly.'], ['The Escape', 'Past the barrier.']];
+const CHAPTER_OF = { 0: 0, 1: 1, 2: 2, 3: 3, 5: 4, 6: 5, 7: 6, 8: 7, 9: 8, 10: 9, 11: 10 }, ROMAN = ['I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+const FLAVOR = ['Cold and wet to the touch, as if it had just come out of the sea.', 'It smells of earth after rain.', 'It is warm, like a hand. Something whispers your name.', 'The pieces sing like glass as they join, and the crystal burns without heat.', 'It drinks the light around it.', 'Every colour at once. The ground hums under your feet.'];
 const excerpt = (txt) => { const s = txt.match(/[^.!?]+[.!?]+/g) || [txt]; let out = ''; for (const x of s) { if (out && (out + x).length > 150) break; out += x; } return out.trim(); };
 const fmtT = (s) => { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60); return (h ? h + ' h ' : '') + m + ' min'; };
 
@@ -79,7 +86,8 @@ export function makeStory(game, ctx) {
   const fmtD = (d) => (d >= 1000 ? (d / 1000).toFixed(1) + ' km' : Math.round(d / 5) * 5 + ' m');
 
   // ------------------------------------------------------------------ state + persistence
-  const st = { stage: 0, compass: false, got: [0, 0, 0, 0, 0], put: [0, 0, 0, 0, 0], frag: [0, 0, 0], pages: [], cell: 0, chip: 0, tool: 0, fuel: 0, templeSeen: false, bossDead: false, repaired: false, t: 0, deaths: 0, intro: false, vars: {} };
+  const fresh = () => ({ stage: 0, compass: false, radio: false, candle: 0, key: 0, book: 0, can: 0, jeep: 0, razed: 0, got: [0, 0, 0, 0, 0, 0], put: [0, 0, 0, 0, 0, 0], frag: [0, 0, 0], pages: [], cell: 0, chip: 0, tool: 0, fuel: 0, templeSeen: false, bossDead: false, repaired: false, t: 0, deaths: 0, intro: false, vars: {} });
+  const st = fresh();
   function load() { try { const s = JSON.parse(localStorage.getItem(KEY) || 'null'); if (s && typeof s.stage === 'number') Object.assign(st, s); } catch (e) { /* storage unavailable */ } }
   function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { /* ignore */ } }
   load(); S.st = st; S.save = save; S.gate = () => gate; S.getThings = () => things; S.getSlots = () => slots; S.ruins = ruins;
@@ -117,13 +125,27 @@ export function makeStory(game, ctx) {
   S.jungleDeep = { x: jungle.x, z: jungle.z, trees: game.grid && game.grid.countTrees ? game.grid.countTrees(jungle.x, jungle.z, 12) : 0 };
   const jungleSpot = { x: jungle.x, y: jungle.y + 1.0, z: jungle.z };
   const off = (p, dx, dz, dy = 0.9) => ({ x: p.x + dx, y: p.y + dy, z: p.z + dz });
-  const fragSpots = [slots.graves ? off(slots.graves, 1.3, 0.8) : null, slots.colossus ? off(slots.colossus, 0.8, 1.3, 1.1) : null, slots.colonnade ? off(slots.colonnade, 0, 0, 1.1) : null];
+  // the Fire Crystal's first piece lies on the volcano's flank, on a spur of rock between two lava rivers
+  const volc = world.volcanoes.slice().sort((p, q) => Math.hypot(p.x - MAIN.x, p.z - MAIN.z) - Math.hypot(q.x - MAIN.x, q.z - MAIN.z))[0];
+  const firePos = (() => {
+    if (!volc) return null; const F = volc.flows || []; let best = null;
+    const ok = (x, z) => { const h = groundH(x, z); return h > 4 && Math.hypot(x - volc.x, z - volc.z) > volc.Rl + 14; };
+    for (const f of F) { if (!f || f.length < 4) continue; const k = Math.floor(f.length * 0.45), a = f[k], b = f[Math.min(f.length - 1, k + 1)], dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz) || 1;
+      for (const sd of [1, -1]) { const x = a[0] - dz / L * 7 * sd, z = a[1] + dx / L * 7 * sd; if (ok(x, z)) { best = { x, z }; break; } } if (best) break; }
+    if (!best) { const a = Math.atan2(MAIN.z - volc.z, MAIN.x - volc.x); best = { x: volc.x + Math.cos(a) * (volc.Rr + 12), z: volc.z + Math.sin(a) * (volc.Rr + 12) }; }
+    return { x: best.x, y: groundH(best.x, best.z) + 1.1, z: best.z };
+  })();
+  const fragSpots = [firePos, slots.colossus ? off(slots.colossus, 0.8, 1.3, 1.1) : null, slots.colonnade ? off(slots.colonnade, 0, 0, 1.1) : null];
+  const landPos = slots.hamlet_land ? { x: slots.hamlet_land.x, y: slots.hamlet_land.y, z: slots.hamlet_land.z } : slots.hamlet ? off(slots.hamlet, 0, 0, 0.6) : (() => { const q = cabinL(-1.1, 1.3); return { x: q.x, z: q.z, y: cab.y + 1.5 }; })();
+  const soulPos = slots.graves ? off(slots.graves, 1.3, 0.8) : null;
+  const BK = (k) => slots['barracks_' + k] || null, bkE = ex('barracks');
   const toolSpot = slots.mine ? off(slots.mine, 1.0, 0.6, 0.7) : null, fuelSpot = slots.radio ? off(slots.radio, 1.0, 0.6, 0.7) : null;
   const cellSpot = slots.tarpitCell ? off(slots.tarpitCell, 0, 0, 0.95) : null;
   const chipSpot = dn.nests ? { x: dn.nests.x, y: groundH(dn.nests.x, dn.nests.z) + 1.25, z: dn.nests.z } : null;
   const aPos = tmp ? tmp.at(2.4, 0, 0) : { x: tp.x, y: 30, z: tp.z };
   const gate = tmp ? tmp.gate : { lit: true, x: tp.x, y: 30, z: tp.z };
-  S.spots = { start: startLoc, cabinPos, lightPos, cavePos, jungleSpot, fragSpots, toolSpot, fuelSpot, cellSpot, chipSpot, aPos, gate };
+  const crystalPos = [lightPos, landPos, soulPos, null, cavePos, jungleSpot];
+  S.spots = { start: startLoc, cabinPos, lightPos, landPos, soulPos, firePos, cavePos, jungleSpot, fragSpots, toolSpot, fuelSpot, cellSpot, chipSpot, aPos, gate, barracks: slots.barracks };
 
   // ------------------------------------------------------------------ world objects
   const root = new THREE.Group(); scene.add(root);
@@ -149,6 +171,15 @@ export function makeStory(game, ctx) {
   function chipMesh() { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(0.5, 0.07, 0.36), cellMats.board), c = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.06, 0.2), cellMats.blue); c.position.y = 0.06; for (let i = -2; i <= 2; i++) { const pn = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.02, 0.07), cellMats.glow); pn.position.set(i * 0.09, 0.04, 0.2); g.add(pn); } g.add(b, c); g.scale.setScalar(2.1); g.userData = { m: g }; return g; }
   function fuelMesh() { const g = new THREE.Group(), b = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.5, 0.18), kitMats.can), c = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.1, 8), kitMats.dark); c.position.set(0.1, 0.3, 0); const hd = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.05, 0.05), kitMats.dark); hd.position.set(-0.05, 0.27, 0); g.add(b, c, hd); g.scale.setScalar(1.9); g.userData = { m: g }; return g; }
 
+  const smallMats = { olive: new THREE.MeshStandardMaterial({ color: 0x4b5536, roughness: 0.7, metalness: 0.2 }), black: new THREE.MeshStandardMaterial({ color: 0x1c1c1c, roughness: 0.6, metalness: 0.3 }), paper: new THREE.MeshStandardMaterial({ color: 0xeee2c4, roughness: 0.95 }), wax: new THREE.MeshStandardMaterial({ color: 0xf2e8d0, roughness: 0.8, emissive: 0x3a2a10, emissiveIntensity: 0.3 }), flame: new THREE.MeshBasicMaterial({ color: 0xffc060 }), leather: new THREE.MeshStandardMaterial({ color: 0x5a2f1c, roughness: 0.8 }), gold: brass };
+  const M = (geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); return m; };
+  function walkieMesh() { const g = new THREE.Group(); g.add(M(new THREE.BoxGeometry(0.16, 0.36, 0.07), smallMats.olive), M(new THREE.CylinderGeometry(0.012, 0.016, 0.3, 6), smallMats.black, 0.045, 0.32, 0), M(new THREE.BoxGeometry(0.11, 0.09, 0.01), smallMats.black, 0, 0.06, 0.04), M(new THREE.BoxGeometry(0.03, 0.03, 0.01), new THREE.MeshBasicMaterial({ color: 0x9fe08a }), -0.04, 0.15, 0.04)); g.scale.setScalar(2.2); g.userData = {}; return g; }
+  function candleMesh() { const g = new THREE.Group(); g.add(M(new THREE.CylinderGeometry(0.035, 0.04, 0.12, 10), smallMats.wax, 0, 0.06, 0), M(new THREE.CylinderGeometry(0.08, 0.08, 0.015, 12), brass, 0, 0, 0)); g.scale.setScalar(1.6); g.userData = {}; return g; }
+  function lettersMesh() { const g = new THREE.Group(); for (let k = 0; k < 3; k++) { const m = M(new THREE.BoxGeometry(0.22, 0.004, 0.3), smallMats.paper, k * 0.03, k * 0.006, -k * 0.02); m.rotation.y = k * 0.2; g.add(m); } g.scale.setScalar(1.6); g.userData = {}; return g; }
+  function keyMesh() { const g = new THREE.Group(); g.add(M(new THREE.TorusGeometry(0.04, 0.012, 6, 12), brass, -0.08, 0, 0), M(new THREE.BoxGeometry(0.14, 0.018, 0.018), brass, 0.02, 0, 0), M(new THREE.BoxGeometry(0.02, 0.04, 0.018), brass, 0.08, -0.02, 0), M(new THREE.BoxGeometry(0.06, 0.04, 0.01), smallMats.leather, -0.16, 0, 0)); g.scale.setScalar(2.4); g.userData = {}; return g; }
+  function bookMesh() { const g = new THREE.Group(); g.add(M(new THREE.BoxGeometry(0.26, 0.06, 0.34), smallMats.leather), M(new THREE.BoxGeometry(0.24, 0.05, 0.32), smallMats.paper, 0.012, 0, 0), M(new THREE.CylinderGeometry(0.06, 0.06, 0.02, 16), brass, 0.32, -0.02, 0.05)); g.scale.setScalar(1.7); g.userData = {}; return g; }
+  function jerryMesh() { const g = new THREE.Group(); g.add(M(new THREE.BoxGeometry(0.34, 0.46, 0.16), smallMats.olive), M(new THREE.CylinderGeometry(0.035, 0.035, 0.08, 8), smallMats.black, 0.1, 0.27, 0), M(new THREE.BoxGeometry(0.2, 0.04, 0.05), smallMats.black, -0.04, 0.26, 0)); g.scale.setScalar(1.5); g.userData = {}; return g; }
+
   // collectibles: one loop spins, culls and picks them all up
   const things = [];
   function thing(o) {
@@ -163,11 +194,18 @@ export function makeStory(game, ctx) {
 
   // ---- shards and fragments
   const shardT = SHARDS.map((d, i) => {
-    const p = [cabinPos, lightPos, cavePos, null, jungleSpot][i]; if (!p) return null;
+    const p = crystalPos[i]; if (!p) return null;
     return thing({ id: d.id, p, col: d.col, size: 1.5, taken: !!(st.got[i] || st.put[i]), take: () => collectShard(i), active: () => st.stage >= ST.SHARDS, vis: 700 });
   });
   const fragT = fragSpots.map((p, i) => p && thing({ id: 'frag' + i, p, col: 0xff6a8a, size: 0.95, beam: 45, bw: 0.22, taken: !!st.frag[i], take: () => collectFrag(i), active: () => st.stage >= ST.SHARDS && (i !== 2 || st.vars.runesDone || st.frag[2]), vis: 420 }));
-  const compassT = slots.plane ? thing({ id: 'compass', p: { x: slots.plane.x, y: slots.plane.y + 0.25, z: slots.plane.z }, col: 0xffd070, mesh: compassMesh, beam: 40, bw: 0.2, taken: st.compass, take: () => collectCompass(), active: () => !st.compass, r: 2.1, dy: 3.5, vis: 500 }) : null;
+  const compassT = slots.plane ? thing({ id: 'radio', p: { x: slots.plane.x, y: slots.plane.y + 0.25, z: slots.plane.z }, col: 0x9fe08a, mesh: walkieMesh, beam: 40, bw: 0.2, taken: st.radio, take: () => collectRadio(), active: () => !st.radio, r: 2.1, dy: 3.5, vis: 500 }) : null;
+  // the barracks: a candle stub, the letters, the jeep key, the record book (with the map and the compass), a jerrycan in the garage
+  const bkT = {};
+  if (BK('candle')) bkT.candle = thing({ id: 'candle', p: off(BK('candle'), 0, 0, 0.35), col: 0xffd38a, mesh: candleMesh, beam: 0, light: false, size: 1, taken: !!st.candle, take: () => bkTake('candle'), active: () => st.stage >= ST.BARRACKS && !st.candle, r: 1.9, dy: 2.4, vis: 60 });
+  if (BK('letters')) bkT.letters = thing({ id: 'letters', p: off(BK('letters'), 0, 0, 0.3), col: 0xf2e4c0, mesh: lettersMesh, beam: 6, bw: 0.12, light: false, taken: st.pages.includes('letters'), take: () => bkTake('letters'), active: () => st.stage >= ST.BARRACKS && !st.pages.includes('letters'), r: 1.9, dy: 2.4, vis: 60 });
+  if (BK('key')) bkT.key = thing({ id: 'key', p: off(BK('key'), 0, 0, 0.35), col: 0xffd070, mesh: keyMesh, beam: 6, bw: 0.12, light: false, taken: !!st.key, take: () => bkTake('key'), active: () => st.stage >= ST.BARRACKS && !st.key, r: 1.9, dy: 2.4, vis: 60 });
+  if (slots.barracks) bkT.book = thing({ id: 'book', p: off(slots.barracks, 0, 0, 0.35), col: 0xc9a8ff, mesh: bookMesh, beam: 10, bw: 0.14, taken: !!st.book, take: () => bkTake('book'), active: () => st.stage >= ST.BARRACKS && !st.book, r: 1.9, dy: 2.2, vis: 120 });
+  if (BK('can')) bkT.can = thing({ id: 'can', p: off(BK('can'), 0, 0, 0.3), col: 0x8fb04a, mesh: jerryMesh, beam: 8, bw: 0.14, light: false, taken: !!st.can, take: () => bkTake('can'), active: () => st.stage >= ST.BARRACKS && !st.can, r: 2.0, dy: 2.4, vis: 80 });
   const cellT = cellSpot && thing({ id: 'cell', p: cellSpot, col: 0x7dffb0, mesh: cellMesh, beam: 55, bw: 0.26, taken: !!st.cell, take: () => collectCell(), active: () => st.stage === ST.CELL && !st.cell, vis: 600, dim: 1 });
   const chipT = chipSpot && thing({ id: 'chip', p: chipSpot, col: 0x6fd8ff, mesh: chipMesh, beam: 55, bw: 0.26, taken: !!st.chip, take: () => collectChip(), active: () => st.stage === ST.CHIP && !st.chip, vis: 600, dim: 1 });
   S.cellT = cellT; S.chipT = chipT;
@@ -184,18 +222,18 @@ export function makeStory(game, ctx) {
     const b = new THREE.Mesh(pageBeam, pageGlow); b.frustumCulled = false; g.add(b); g.visible = false; root.add(g);
     pages.push({ ...Pg, x: sl.x, y: sl.y, z: sl.z, g, m, taken: st.pages.includes(Pg.id), ph: Math.random() * 6, dim: sl.x > 0 ? 1 : 0 });
   }
-  const PG = PAGES.filter((q) => q.id === 'plane' || q.id === 'temple' || q.id === 'lab' || q.id === 'pod' || slots[q.id]);
+  const PG = PAGES.filter((q) => q.id === 'plane' || q.id === 'hq' || q.id === 'letters' || q.id === 'records' || q.id === 'temple' || q.id === 'lab' || q.id === 'pod' || slots[q.id]);
   S.pageCount = PG.length;
   const giveJournal = (id) => { if (!st.pages.includes(id)) { st.pages.push(id); save(); } };
 
-  // ---- the altar on top of the temple: five sockets
+  // ---- the altar on top of the temple: six sockets
   const altar = new THREE.Group(); altar.position.set(aPos.x, aPos.y, aPos.z); altar.rotation.y = -tp.yaw; root.add(altar);
   const stoneM = new THREE.MeshStandardMaterial({ color: 0x9c9382, roughness: 0.92 }), darkM = new THREE.MeshStandardMaterial({ color: 0x4a4740, roughness: 0.9 }), goldM = new THREE.MeshStandardMaterial({ color: 0xd8a73a, roughness: 0.3, metalness: 0.85, emissive: 0x2a1a00 });
   const sockets = [];
   { const add = (geo, mat, x, y, z) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = m.receiveShadow = true; altar.add(m); return m; };
     add(new THREE.CylinderGeometry(1.9, 2.0, 0.28, 24), stoneM, 0, 0.14, 0); add(new THREE.CylinderGeometry(1.45, 1.55, 0.28, 24), stoneM, 0, 0.42, 0);
     add(new THREE.CylinderGeometry(0.42, 0.55, 0.8, 12), darkM, 0, 0.96, 0); add(new THREE.CylinderGeometry(0.58, 0.4, 0.22, 14), goldM, 0, 1.46, 0);
-    for (let i = 0; i < 5; i++) { const a = i / 5 * TAU + 0.3, x = Math.cos(a) * 1.15, z = Math.sin(a) * 1.15; add(new THREE.CylinderGeometry(0.15, 0.19, 0.75, 8), darkM, x, 0.8, z); add(new THREE.TorusGeometry(0.19, 0.03, 6, 14).rotateX(Math.PI / 2), goldM, x, 1.2, z); sockets.push({ x, y: 1.55, z }); }
+    for (let i = 0; i < NC; i++) { const a = i / NC * TAU + 0.3, x = Math.cos(a) * 1.15, z = Math.sin(a) * 1.15; add(new THREE.CylinderGeometry(0.15, 0.19, 0.75, 8), darkM, x, 0.8, z); add(new THREE.TorusGeometry(0.19, 0.03, 6, 14).rotateX(Math.PI / 2), goldM, x, 1.2, z); sockets.push({ x, y: 1.55, z }); }
     for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; add(new THREE.BoxGeometry(0.1, 0.02, 0.5), goldM, Math.cos(a) * 1.7, 0.285, Math.sin(a) * 1.7).rotation.y = -a; } }
   { const c = Math.cos(tp.yaw), s = Math.sin(tp.yaw);
     for (const [r, y] of [[1.75, 0.28], [1.3, 0.56]]) structures.floors.push({ x: aPos.x, z: aPos.z, hx: r, hz: r, c, s, y: aPos.y + y, br: r * 1.5 });
@@ -206,7 +244,7 @@ export function makeStory(game, ctx) {
     const k = sockets[i], g = crystal(SHARDS[i].col, 0.9); g.position.set(k.x, k.y, k.z); altar.add(g); placedMesh[i] = g; if (animate) audio.shard();
   }
   function refreshAltar() { const n = st.put.filter(Boolean).length; altarL.intensity = n * 2.6; }
-  for (let i = 0; i < 5; i++) if (st.put[i]) placeShard(i, false);
+  for (let i = 0; i < NC; i++) if (st.put[i]) placeShard(i, false);
   refreshAltar();
   gate.lit = st.stage >= ST.LIGHT;           // the portal sleeps until the altar is full
   gate.n = st.put.filter(Boolean).length;
@@ -218,10 +256,10 @@ export function makeStory(game, ctx) {
     const after = () => {
       templeBusy = false; st.templeSeen = true; if (sites.temple && sites.temple.door) sites.temple.door.set(true); giveJournal('temple'); audio.page(); save && save();
       if (!game.weapons.S.have.launcher) { game.weapons.give('launcher', true); game.weapons.give('ammoG', true); game.weapons.give('ammoG', true); }
-      sayNow('The door stands open. The gateway inside stays sealed until the altar holds all five shards. The first is at the cabin.', 5600, 'nar');
+      sayNow('You gave your word. Six crystals for the altar, and the soldiers\' house burned to the ground.', 5200, 'think');
       say('Several goals will show on the map. Press Y to choose which one the marker follows.', 4600, 'tip');
       advance(ST.SHARDS); save();
-      setTimeout(() => { if (game.ui) game.ui.say('Wrapped in oilcloth behind the altar: a 40 mm grenade launcher and a box of shells. Now you can hit them from far away (slot ' + (game.weapons.slotOf ? game.weapons.slotOf('launcher') + 1 : 1) + ').', 5200, 'nar'); }, 7000);
+      setTimeout(() => { if (game.ui) game.ui.say('Left at the foot of the altar, wrapped in oilcloth: a 40 mm grenade launcher and a box of shells. A gift, or a warning. Now you can hit them from far away (slot ' + (game.weapons.slotOf ? game.weapons.slotOf('launcher') + 1 : 1) + ').', 5200, 'nar'); }, 7000);
     };
     // he puts his shoulder to it. Stone grinds; the seam of the door splits with light, and the light takes everything
     if (audio.templeDoor) audio.templeDoor(); game.shakeT = Math.max(game.shakeT || 0, 0.7);
@@ -229,7 +267,7 @@ export function makeStory(game, ctx) {
     setTimeout(() => { if (audio.shard) audio.shard(); }, 350);
     const lift = () => { if (!glare) return; const g = glare; glare = null; g.style.transition = 'opacity 1.6s ease-out'; g.style.opacity = '0'; setTimeout(() => g.remove(), 1800); };
     setTimeout(() => {
-      if (game.cuts && !game.noCine) { game.cuts.play('temple', { again: true, onDone: () => { lift(); after(); } }); setTimeout(lift, 900); } else { lift(); after(); }
+      if (game.cuts && !game.noCine) { game.cuts.play('spirit', { again: true, onDone: () => { lift(); after(); } }); setTimeout(lift, 900); } else { lift(); after(); }
     }, 1900);
   };
 
@@ -261,21 +299,31 @@ export function makeStory(game, ctx) {
   const guards = { wolves: [], tigers: [], bears: [], jungle: [], parts: [] };
   const darkZones = [], zoneRefs = {};
   function ring(n, cx, cz, r0, fn) { for (let i = 0; i < n; i++) { const a = i / n * TAU + 0.4, rr = r0 * (0.8 + 0.4 * ((i * 37) % 7) / 7); fn(cx + Math.cos(a) * rr, cz + Math.sin(a) * rr, a, i); } }
+  const has = (i) => !!(st.got[i] || st.put[i]);
   function spawnGuards() {
     if (!game.animals) return;
-    if (!st.got[1] && !st.put[1] && lh) ring(2, P.lighthouse.x, P.lighthouse.z, 13, (x, z, a) => { const w = A().spawnGuard('wolf', x, z, { r: 15, leash: 60, hp: 70, scale: 0.84 + Math.random() * 0.08, yaw: a + Math.PI, cfg: { dmg: 8, aggro: 16 } }); w && guards.wolves.push(w); });
-    if (!st.got[2] && !st.put[2] && cv) [13, 24, 35].forEach((u, i) => { const q = cv.at(u, i === 1 ? 0.8 : -0.5); const t = A().spawnGuard('tiger', q.x, q.z, { r: 7, leash: 30, hp: 170, scale: 1.22, yaw: 0, y: q.y, cfg: { dmg: 16, run: 9.6, aggro: 22 } }); t && guards.tigers.push(t); });
-    if (!st.frag[1] && slots.colossus) ring(2, slots.colossus.x, slots.colossus.z, 10, (x, z, a) => { const b = A().spawnGuard('bear', x, z, { r: 14, leash: 55, hp: 380, scale: 1.12, yaw: a + Math.PI, cfg: { dmg: 36, run: 8.0 } }); b && guards.bears.push(b); });
-    if (!st.got[4] && !st.put[4]) {
+    // Water: wolves round the lighthouse
+    if (!has(0) && lh) ring(2, P.lighthouse.x, P.lighthouse.z, 13, (x, z, a) => { const w = A().spawnGuard('wolf', x, z, { r: 15, leash: 60, hp: 70, scale: 0.84 + Math.random() * 0.08, yaw: a + Math.PI, cfg: { dmg: 8, aggro: 16 } }); w && guards.wolves.push(w); });
+    // Dark: three tigers down the cave
+    if (!has(4) && cv) [13, 24, 35].forEach((u, i) => { const q = cv.at(u, i === 1 ? 0.8 : -0.5); const t = A().spawnGuard('tiger', q.x, q.z, { r: 7, leash: 30, hp: 170, scale: 1.22, yaw: 0, y: q.y, cfg: { dmg: 16, run: 9.6, aggro: 22 } }); t && guards.tigers.push(t); });
+    // Fire, second piece: bears under the colossus
+    if (!st.frag[1] && !has(3) && slots.colossus) ring(2, slots.colossus.x, slots.colossus.z, 10, (x, z, a) => { const b = A().spawnGuard('bear', x, z, { r: 14, leash: 55, hp: 380, scale: 1.12, yaw: a + Math.PI, cfg: { dmg: 36, run: 8.0 } }); b && guards.bears.push(b); });
+    // Unified: almost everything the island has
+    if (!has(5)) {
       ring(2, jungle.x, jungle.z, 22, (x, z, a) => { const b = A().spawnGuard('bear', x, z, { r: 26, leash: 70, hp: 380, scale: 1.08, yaw: a, cfg: { dmg: 36, run: 8.0 } }); b && guards.jungle.push(b); });
       const t = A().spawnGuard('tiger', jungle.x + 14, jungle.z - 10, { r: 30, leash: 75, hp: 300, scale: 1.12, cfg: { dmg: 28, run: 10.4 } }); t && guards.jungle.push(t);
+      ring(3, jungle.x - 8, jungle.z + 12, 9, (x, z, a) => { const w = A().spawnGuard('wolf', x, z, { r: 20, leash: 70, scale: 0.9, yaw: a }); w && guards.jungle.push(w); });
     }
     if (W()) {
-      if (!st.got[4] && !st.put[4]) zoneRefs.jungle = W().addZone({ x: jungle.x, z: jungle.z, r: 70 }, 8);
-      if (!st.frag[0] && slots.graves) zoneRefs.graves = W().addZone({ x: slots.graves.x, z: slots.graves.z, r: 52 }, 5);
+      if (!has(5)) zoneRefs.jungle = W().addZone({ x: jungle.x, z: jungle.z, r: 70 }, 8);
+      if (!has(2) && slots.graves) zoneRefs.graves = W().addZone({ x: slots.graves.x, z: slots.graves.z, r: 52 }, 6);
+      if (!has(1) && slots.hamlet) zoneRefs.hamlet = W().addZone({ x: slots.hamlet.x, z: slots.hamlet.z, r: 48 }, 6);         // the dead of the village come up out of the soil
     }
-    if (!st.got[4] && !st.put[4]) darkZones.push({ x: jungle.x, z: jungle.z, r: 88, w: 0.95, id: 'jungle' });
-    if (game.hauntZones && !st.got[4] && !st.put[4]) game.hauntZones.push({ x: jungle.x, z: jungle.z, r: 90, w: 1, night: 1 });
+    if (!has(5)) darkZones.push({ x: jungle.x, z: jungle.z, r: 88, w: 0.95, id: 'jungle' });
+    if (slots.colonnade && !st.frag[2] && !has(3)) darkZones.push({ x: slots.colonnade.x, z: slots.colonnade.z, r: 60, w: 0.85, id: 'colonnade' });
+    if (game.hauntZones && !has(5)) game.hauntZones.push({ x: jungle.x, z: jungle.z, r: 90, w: 1, night: 1 });
+    if (game.hauntZones && !has(2) && slots.graves) game.hauntZones.push({ x: slots.graves.x, z: slots.graves.z, r: 55, w: 1, night: 0 });      // ghosts at the graves, day or night
+    if (game.hauntZones && slots.colonnade && !st.frag[2] && !has(3)) game.hauntZones.push({ x: slots.colonnade.x, z: slots.colonnade.z, r: 60, w: 0.9, night: 0 });
   }
   function spawnPartsGuards() {
     if (zoneRefs.parts || !game.animals) return; zoneRefs.parts = true;
@@ -315,27 +363,75 @@ export function makeStory(game, ctx) {
   function brief(to) { const L = BRIEF[to]; if (!L) return; L.forEach((line, i) => setTimeout(() => { if (st.stage === to) say(line, Math.max(4600, 1600 + line.length * 62), 'think'); }, (to === 1 ? 7000 : 5000) + i * 8500)); if (to === ST.SHARDS && game.radio && !game.radio.has) setTimeout(() => game.radio.give(true), 2500); }
   function advance(to) { if (to > st.stage) { st.stage = to; S.manual = null; save(); S.dirty = true; chapterCard(to); brief(to); } }
   S.advance = advance;
-  function collectCompass() {
-    st.compass = true; audio.page(); game.weapons.give('pistol'); game.weapons.give('ammoP', true); game.weapons.give('ammoP', true); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('bandage', true); game.weapons.give('med', true); game.weapons.give('med', true); giveJournal('plane'); save();
-    say('You find a brass compass from the hold, the air marshal\'s pistol and a first-aid kit.', 3800, 'nar');
-    say('Its needle ignores north. It points inland, toward the temple.', 3800, 'think');
-
-    say('A golden marker now shows where to go. Press N for the map.', 4200, 'tip');
-    say('Health does not come back by itself: stand still and press B for a bandage or M for a medkit.', 4600, 'tip');
-    say('If an animal gets close, time slows as it strikes: press Q to push it back, then shoot.', 4800, 'tip');
-    advance(ST.TEMPLE);
+  // the walkie-talkie: headquarters can be heard, but cannot hear him
+  function collectRadio() {
+    st.radio = true; audio.page(); giveJournal('plane'); save(); S.manual = null;
+    const HQ = 'HQ · radio', me = 'think', C = [];
+    const q = (ms, f) => C.push([ms, f]);
+    q(400, () => sayNow('Under a buckled seat: a field radio. The light on it is still green.', 3800, 'nar'));
+    q(4600, () => { if (audio.sense) audio.sense(); say('…kshhh… Is anyone there? This is headquarters. Do you copy?', 4600, HQ); });
+    q(9600, () => say('Headquarters, this is Captain Rana! I am alive! Do you read me? Over!', 4400, me));
+    q(14400, () => say('…Raven-six, this is headquarters. Do you copy? Raven-six, respond.', 4400, HQ));
+    q(19200, () => say('I hear you! Can you hear me? Headquarters! …Nothing. They cannot hear me.', 4400, me));
+    q(24000, () => { if (audio.sense) audio.sense(); say('…This is headquarters. That island is cursed. Another failed mission, just like the previous five.', 5200, HQ); });
+    q(29600, () => say('We are assuming everyone on board is dead. Nobody survives that island. …kshhh…', 4800, HQ));
+    q(34800, () => { giveJournal('hq'); say('Six missions. Six. And they have already written us off.', 4200, me); });
+    q(39600, () => { say('The sun is going down. I need walls and a roof before dark. There was a compound on the hill as we came in.', 5200, me); advance(ST.BARRACKS); S.dirty = true; });
+    q(41000, () => { say('A golden marker shows where to go. Press N for the map.', 4200, 'tip'); say('Health does not come back by itself: press B for a bandage or M for a medkit.', 4600, 'tip'); say('If an animal gets close, time slows as it strikes: press Q to push it back, then shoot.', 4800, 'tip'); });
+    for (const [ms, f] of C) setTimeout(() => { if (st.stage <= ST.BARRACKS) f(); }, ms);
   }
+  // the barracks, piece by piece
+  function bkTake(k) {
+    audio.page(); S.manual = null; S.dirty = true;
+    if (k === 'candle') { st.candle = 1; const p = BK('candle'); if (p) { const L = pool.add(0xffb060, 9, 1.5, root, p.x, p.y + 0.5, p.z); L.intensity = 2.6; bkT.candleL = L; } sayNow('A stub of candle and a box of matches. The flame is small, but the room comes alive: bunks, posters, photographs.', 4800, 'nar'); say('Dinosaurs and time machines on the walls of an army barracks. Family pictures. They left in a hurry.', 4600, 'think'); }
+    else if (k === 'letters') { giveJournal('letters'); sayNow('Letters, folded small and pushed under a mattress. Pages so old they come apart in your fingers.', 4400, 'nar'); say('Press J to read them in your journal.', 3000, 'tip'); }
+    else if (k === 'key') { st.key = 1; ui.card('Jeep key', 'Site 7 motor pool', st.can ? 'The jeep in the garage will run' : 'The jeep needs fuel', 'event'); sayNow('A key on a leather tag: MOTOR POOL — JEEP 2.', 3600, 'nar'); if (!st.can) say('There were jerrycans in the garage. Maybe one still has something in it.', 4200, 'think'); }
+    else if (k === 'can') { st.can = 1; sayNow('A jerrycan, half full. It sloshes. Enough to get an old jeep moving.', 3800, 'nar'); if (!st.key) say('Now I just need the key.', 3000, 'think'); }
+    else if (k === 'book') {
+      st.book = 1; st.compass = true; giveJournal('records'); save();
+      ui.card('Research record book', 'Site 7 · Chronos programme', 'A map of the island and a compass', 'event');
+      sayNow('A research record book, a survey map of the island and a brass compass, all on the same desk.', 4600, 'nar');
+      say('A machine that travels through time. A portal. Dinosaurs brought from the past. This was not an ordinary research station.', 5200, 'think');
+      say('The map marks an ancient temple at the centre of the island. Everything they wrote leads back to it.', 4800, 'think');
+      setTimeout(() => { if (st.stage === ST.BARRACKS) advance(ST.TEMPLE); }, 6000);
+    }
+    if (st.key && st.can && !st.jeep) { st.jeep = 1; setTimeout(() => say('Key and fuel. The jeep in the garage will run now: Enter to get in.', 4200, 'tip'), 2500); }
+    save();
+  }
+  // the spirit's condition: the barracks burns. The fuel drums in the garage are the way.
+  let razeT = -1;
+  const drums = BK('drums');
+  S.useNear = () => {
+    if (!drums || st.razed || razeT >= 0 || st.stage !== ST.SHARDS || (game.dimension || 0) !== 0) return null;
+    const pl = game.player.pos; if (Math.hypot(pl.x - drums.x, pl.z - drums.z) > 3.2 || Math.abs(pl.y - game.player.eye - (drums.y - 1.1)) > 2) return null;
+    return game.vehicles && game.vehicles.list.some((v) => v.bk && !v.occupied && Math.hypot(v.p.x - drums.x, v.p.z - drums.z) < 9) ? 'Light the fuel (take the jeep out first?)' : 'Light the fuel drums';
+  };
+  S.use = () => { if (!S.useNear()) return; razeT = 0; audio.page(); sayNow('You open the drums and run a trail of fuel to the door. One match.', 3400, 'nar'); say('Get clear. Now!', 2400, 'warn'); };
+  function razeTick(dt) {
+    if (razeT < 0 || st.razed) return; razeT += dt;
+    if (razeT > 7) {
+      st.razed = 1; razeT = -1; save(); S.dirty = true; S.manual = null;
+      const B = ruins.barracks, W2 = game.weapons;
+      if (W2 && W2.blast && drums) { W2.blast(drums.x, drums.y - 1, drums.z, 9, 160); setTimeout(() => { const c = B && B.centre; if (c) W2.blast(c[0], (B.gA || drums.y) + 1.5, c[1], 11, 120); }, 900); setTimeout(() => { const c = B && B.centre; if (c) W2.blast(c[0] + 3, (B.gA || drums.y) + 3.5, c[1] - 2, 8, 60); }, 1900); }
+      game.shakeT = Math.max(game.shakeT || 0, 1.0);
+      setTimeout(() => { if (B) { B.upper.visible = false; B.burnt.visible = true; } }, 1000);
+      for (const v of (game.vehicles ? game.vehicles.list : [])) if (v.bk && !v.occupied && drums && Math.hypot(v.p.x - drums.x, v.p.z - drums.z) < 9) v.wrecked = true;
+      ui.card('The barracks burns', 'Site 7', 'You kept your word', 'event');
+      setTimeout(() => { sayNow('The roof goes in with a roar. Equations, maps, posters, the record of everything they did here: all of it burning.', 5000, 'nar'); say('One part of the promise kept. Now the crystals.', 3600, 'think'); }, 2600);
+    }
+  }
+  function applyRazed() { const B = ruins.barracks; if (B && st.razed) { B.upper.visible = false; B.burnt.visible = true; } }
   function collectShard(i) {
     st.got[i] = 1; audio.shard(); if (game.cuts) setTimeout(() => game.cuts.play('shard' + i), 4200); const n = st.got.reduce((a, b, k) => a + (b || st.put[k] ? 1 : 0), 0);
-    S.manual = null; ui.card('Shard recovered', SHARDS[i].name, `${n} of 5`, 'event'); sayNow(FLAVOR[i], 3800, 'nar');
-    if (n >= 5) say('That is all five. The altar at the temple is waiting.', 3400, 'think');
+    S.manual = null; ui.card('Crystal recovered', SHARDS[i].name, `${n} of ${NC}`, 'event'); sayNow(FLAVOR[i], 3800, 'nar');
+    if (n >= NC) say(st.razed ? 'All six. The altar at the temple is waiting.' : 'All six. But the spirit will not open the way while the barracks still stands.', 3800, 'think');
     save(); S.dirty = true;
   }
   function collectFrag(i) {
     st.frag[i] = 1; audio.shard(); const n = st.frag.reduce((a, b) => a + b, 0);
     S.manual = null;
-    if (n >= 3) { st.got[3] = 1; if (game.cuts) setTimeout(() => game.cuts.play('shard3'), 5200); const tot = st.got.reduce((a, b, k) => a + (b || st.put[k] ? 1 : 0), 0); setTimeout(() => audio.shard(), 500); ui.card('Shard recovered', SHARDS[3].name, `${tot} of 5`, 'event'); sayNow('The three fragments fuse into one: ' + FLAVOR[3].toLowerCase(), 4000, 'nar'); }
-    else { ui.card('Fragment recovered', `${n} of 3`, '', 'event'); sayNow(['Cold dust spills from it as you lift it.', 'It trembles, drawn toward the others.'][n - 1] || 'Another piece.', 3400, 'nar'); }
+    if (n >= 3) { st.got[3] = 1; if (game.cuts) setTimeout(() => game.cuts.play('shard3'), 5200); const tot = st.got.reduce((a, b, k) => a + (b || st.put[k] ? 1 : 0), 0); setTimeout(() => audio.shard(), 500); ui.card('Crystal recovered', SHARDS[3].name, `${tot} of ${NC}`, 'event'); sayNow('The three fragments fuse into one: ' + FLAVOR[3].toLowerCase(), 4000, 'nar'); }
+    else { ui.card('Fragment recovered', `${n} of 3`, '', 'event'); sayNow(['It glows like a coal and does not burn your hand.', 'It trembles, drawn toward the others.'][n - 1] || 'Another piece.', 3400, 'nar'); }
     save(); S.dirty = true;
   }
   function collectCell() {
@@ -361,16 +457,17 @@ export function makeStory(game, ctx) {
     p.taken = true; p.g.visible = false; giveJournal(p.id); audio.page(); const ex1 = excerpt(p.text); say(ex1, Math.max(3800, 1500 + ex1.length * 58), p.by); once('jhint', () => say('Pages are kept in your journal. Press J to read them.', 3200, 'tip')); save();
   }
   function depositShards() {
-    let n = 0; for (let i = 0; i < 5; i++) if (st.got[i] && !st.put[i]) { st.got[i] = 0; st.put[i] = 1; placeShard(i, true); n++; }
+    if (!st.razed) { if (carried() && performance.now() - (S._razeHint || -1e9) > 20000) { S._razeHint = performance.now(); sayNow('The stone stays cold under your hand. The spirit\'s condition first: the soldiers\' house must burn.', 4600, 'think'); } return false; }
+    let n = 0; for (let i = 0; i < NC; i++) if (st.got[i] && !st.put[i]) { st.got[i] = 0; st.put[i] = 1; setTimeout(() => placeShard(i, true), n * 700); n++; }
     if (!n) return false; audio.altarHum(1); refreshAltar(); save(); S.dirty = true;
     const total = st.put.filter(Boolean).length;
-    if (total >= 5) lightPortal(); else { ui.card('Altar', `${total} of 5 shards set`, '', 'event'); sayNow(['The first socket glows, faintly.', 'Two lights now. The stone remembers.', 'Three. The air hums.', 'Four. One more.'][total - 1] || '', 3400, 'nar'); }
+    if (total >= NC) setTimeout(lightPortal, n * 700 + 400); else { ui.card('Altar', `${total} of ${NC} crystals set`, '', 'event'); sayNow(['The first socket glows, faintly.', 'Two lights now. The stone remembers.', 'Three. The air hums.', 'Four. The ground answers.', 'Five. One more.'][total - 1] || '', 3400, 'nar'); }
     return true;
   }
   function lightPortal() {
     advance(ST.LIGHT); gate.lit = true; refreshAltar(); altarBeam = pillar(root, 0xffd070, aPos.x, aPos.y + 1.5, aPos.z, 0.5, 160, 0.12);
     $('flash').style.transition = 'opacity 1.2s'; $('flash').style.opacity = 1; setTimeout(() => { $('flash').style.opacity = 0; }, 350); audio.fanfare && audio.fanfare();
-    ui.card('The gateway wakes', '', 'Step into the light', 'event'); sayNow('The altar blazes, and the portal roars to life.', 3600, 'nar'); say('Step into the gateway.', 3000, 'think');
+    ui.card('The portal wakes', '', 'Into the past', 'event'); sayNow('One by one the crystals answer. The altar blazes, and the dead portal roars back to life.', 4200, 'nar'); say('It does not lead home. The spirit said it opens on the island as it was. Into the past, then.', 4600, 'think');
   }
   S.portalLocked = (p) => {
     if (game.heli && game.heli.seated) return true;                          // the helicopter has its own way through
@@ -409,15 +506,16 @@ export function makeStory(game, ctx) {
   let fin = null;
   function finish() {
     if (fin) return; st.vars.done = true; advance(ST.DONE); save(); fin = { t: 0, ended: false };
+    sayNow('Headquarters, this is Captain Rana, Raven-six. Do you copy? I am alive.', 4200, 'think'); setTimeout(() => say('…Raven-six? …We read you. My God, we read you.', 4200, 'HQ · radio'), 2000);
     audio.fanfare && audio.fanfare(); $('flash').style.transition = 'opacity 2s'; $('flash').style.opacity = 1; setTimeout(() => { $('flash').style.opacity = 0; }, 700);
     ui.setObjective('');
   }
   function showEnding() {
     const rel = game.weapons.S, min = st.t / 60;
     const rank = st.deaths <= 1 && min < 60 ? 'S' : st.deaths <= 4 && min < 100 ? 'A' : 'B';
-    $('enS').textContent = 'The Crash'; $('enH').textContent = 'You Escaped';
-    $('enP1').textContent = 'The island shrinks behind you until it is a green speck in a silver sea. Somewhere down there, the dark forest goes quiet. The ones who could not leave are, at last, left in peace.';
-    $('enP2').textContent = 'Fuel for two hours. Anywhere but here.';
+    $('enS').textContent = 'The Cursed Island'; $('enH').textContent = 'You Escaped';
+    $('enP1').textContent = 'Past the barrier the radio crackles back to life. "Headquarters, this is Captain Rana, Raven-six. I am alive." A long silence. Then: "…Raven-six? My God. We read you." Behind you the island shrinks to a green speck in a silver sea, as it was before anyone came: the barracks ash, the portal asleep, the guardians at peace.';
+    $('enP2').textContent = 'Seven missions were sent to that island. One man came back.';
     $('endStats').innerHTML = [['Time', fmtT(st.t)], ['Journal pages', `${st.pages.filter((id) => PG.some((q) => q.id === id)).length}/${PG.length}`], ['Golden relics', `${rel.relics}/${rel.relicsTotal}`], ['Defeats', st.deaths], ['Rank', rank]].map(([k, v]) => `<div><b>${v}</b><small>${k}</small></div>`).join('');
     $('ending').classList.remove('hidden'); requestAnimationFrame(() => $('ending').classList.add('show'));
   }
@@ -426,24 +524,33 @@ export function makeStory(game, ctx) {
 
   // ------------------------------------------------------------------ objective text + map markers
   const carried = () => st.got.filter(Boolean).length, placed = () => st.put.filter(Boolean).length, nShards = () => carried() + placed();
-  function nextShard() { // nearest-order suggestion: the first shard still missing
-    for (let i = 0; i < 5; i++) if (!st.got[i] && !st.put[i]) return i; return -1;
+  function nextShard() { // nearest-order suggestion: the first crystal still missing
+    for (let i = 0; i < NC; i++) if (!st.got[i] && !st.put[i]) return i; return -1;
+  }
+  function bkObjective() {
+    const B = slots.barracks, pl = game.player.pos;
+    if (!B || !bkE || Math.hypot(pl.x - bkE.x, pl.z - bkE.z) > 40) return 'Find shelter: the old military compound';
+    if (!st.candle) return 'Search the sleeping quarters';
+    if (!st.key || !st.pages.includes('letters')) return 'Search the bunks in the sleeping quarters';
+    if (!st.book) return 'Climb the iron stair to the room upstairs';
+    return 'Read what they left behind';
   }
   function objective(dim) {
     const heliSeated = heli() && heli().seated;
     switch (st.stage) {
-      case ST.WAKE: return 'Search the wrecked plane for anything useful';
-      case ST.TEMPLE: return 'Follow the compass to the temple';
-      case ST.SHARDS: { const n = nShards(), i = nextShard(); if (i < 0 || n >= 5) return 'Place the shards on the altar atop the temple'; return `${SHARDS[i].obj} (${n}/5)` + (i === 3 ? ` · ${st.frag.reduce((a, b) => a + b, 0)}/3` : ''); }
-      case ST.LIGHT: return dim === 1 ? 'Find the old research lab' : 'Step through the glowing portal';
+      case ST.WAKE: return st.radio ? 'Listen' : 'Search the wreck for anything useful';
+      case ST.BARRACKS: return bkObjective();
+      case ST.TEMPLE: return 'Follow the map and compass to the ancient temple';
+      case ST.SHARDS: { const n = nShards(), i = nextShard(); if (i < 0 || n >= NC) return st.razed ? 'Place the crystals on the altar atop the temple' : 'Burn the barracks: light the fuel drums in the garage'; return `${SHARDS[i].obj} (${n}/${NC})` + (i === 3 ? ` · ${st.frag.reduce((a, b) => a + b, 0)}/3` : '') + (st.razed ? '' : ' · the barracks must burn'); }
+      case ST.LIGHT: return dim === 1 ? 'Find the research lab' : 'Step through the portal into the past';
       case ST.DINO: return dim === 0 ? 'Go back through the portal' : 'Find the old research lab';
-      case ST.BOSS: return dim === 0 ? 'Return through the portal to the helicopter' : st.bossDead ? 'Inspect the crashed helicopter' : 'Reach the helicopter — the Elder Rex guards it';
+      case ST.BOSS: return dim === 0 ? 'Return through the portal to the helicopter' : st.bossDead ? 'Inspect the helicopter on the landing pad' : 'Reach the helicopter — the Elder Rex guards it';
       case ST.CELL: return dim === 0 ? 'Return through the portal to the lost world' : 'Take the power cell from the jetty in the Tar Pits';
       case ST.CHIP: return dim === 0 ? 'Return through the portal to the lost world' : 'Recover the flight computer from the Raptor Nests';
-      case ST.PARTS: if (dim === 1) return 'Return to Verdant Isle through the portal'; if (!st.tool && !st.fuel) return 'Find a toolkit and aviation fuel on the island'; return st.tool ? 'Find aviation fuel at the Ranger Station' : 'Find the toolkit at the Old Mine';
+      case ST.PARTS: if (dim === 1) return 'Return to the present through the portal'; if (!st.tool && !st.fuel) return 'Find a toolkit and aviation fuel on the island'; return st.tool ? 'Find aviation fuel at the Ranger Station' : 'Find the toolkit at the Old Mine';
       case ST.REPAIR: return dim === 0 ? 'Take the supplies back through the temple portal' : 'Repair the helicopter';
       case ST.FLY: return dim === 0 ? 'Go back through the temple portal to the helicopter' : heliSeated ? 'Fly the helicopter into the portal' : 'Board the helicopter';
-      case ST.ESCAPE: return 'Fly away from the island';
+      case ST.ESCAPE: return 'Fly out over the sea, past the barrier';
       default: return '';
     }
   }
@@ -454,15 +561,15 @@ export function makeStory(game, ctx) {
     // the cabin's shard is inside: from outside, the marker leads to the door
     const viaDoor = (o, label) => { if (!o || dim || label !== 'Hearth Shard' || !pp || typeof cabinL !== 'function' || !cab) return o; const c = Math.cos(cab.yaw), s2 = Math.sin(cab.yaw), dx = pp.x - cab.x, dz = pp.z - cab.z, lx = dx * c + dz * s2, lz = -dx * s2 + dz * c; if (Math.abs(lx) < 2.9 && Math.abs(lz) < 3.6) return o; if (Math.hypot(dx, dz) > 30) return o; const q = cabinL(4.4, 0); return Math.hypot(pp.x - q.x, pp.z - q.z) > 1.2 ? { x: q.x, z: q.z, y: o.y } : o; };
     // the deep shard is down the cave: outside, the marker leads to the mouth; inside, from one bend of the tunnel to the next
-    const viaCave = (o, label) => { const Z = P.cave && P.cave.zones; if (!o || dim || label !== 'Deep Shard' || !Z || !Z.length || !pp) return o; if (Math.hypot(pp.x - o.x, pp.z - o.z) < 7 || Math.hypot(pp.x - Z[0].x, pp.z - Z[0].z) > 90) return o;
+    const viaCave = (o, label) => { const Z = P.cave && P.cave.zones; if (!o || dim || label !== 'Dark Crystal' || !Z || !Z.length || !pp) return o; if (Math.hypot(pp.x - o.x, pp.z - o.z) < 7 || Math.hypot(pp.x - Z[0].x, pp.z - Z[0].z) > 90) return o;
       let si = 0, sd = 1e9; Z.forEach((z, i) => { const d = Math.hypot(z.x - o.x, z.z - o.z); if (d < sd) { sd = d; si = i; } });
       let pi = -1, pd = 1e9; Z.forEach((z, i) => { const d = Math.hypot(z.x - pp.x, z.z - pp.z); if (d < z.r + 2 && d < pd) { pd = d; pi = i; } });
       if (pi < 0) return { x: Z[0].x, z: Z[0].z, y: o.y }; const ni = Math.min(si, pi + 2); return ni >= si ? o : { x: Z[ni].x, z: Z[ni].z, y: o.y }; };
     // the ruins' fragments: in the crypt (through its door) and on the giant's chest (up the ramp beside him)
-    const viaRuin = (o, label) => { if (!o || dim || !pp) return o; const sl2 = label === 'Fragment 1' ? slots.graves : label === 'Fragment 2' ? slots.colossus : null; if (!sl2) return o;
+    const viaRuin = (o, label) => { if (!o || dim || !pp) return o; const sl2 = label === 'Soul Crystal' ? slots.graves : label === 'Fire fragment 2' ? slots.colossus : null; if (!sl2) return o;
       const c = Math.cos(sl2.yaw), s2 = Math.sin(sl2.yaw), dx = pp.x - sl2.x, dz = pp.z - sl2.z, lx = dx * c + dz * s2, lz = -dx * s2 + dz * c, W2 = (ax, az) => ({ x: sl2.x + ax * c - az * s2, z: sl2.z + ax * s2 + az * c, y: o.y });
       if (Math.hypot(dx, dz) > 45) return o;
-      if (label === 'Fragment 1') { const inside = lx > -6.2 && lx < 0.2 && Math.abs(lz) < 2.6; return inside ? o : (lx > 0.2 && Math.abs(lz) < 2 && lx < 4.5 ? W2(-1, 1.2) : W2(4.6, 0)); }
+      if (label === 'Soul Crystal') { const inside = lx > -6.2 && lx < 0.2 && Math.abs(lz) < 2.6; return inside ? o : (lx > 0.2 && Math.abs(lz) < 2 && lx < 4.5 ? W2(-1, 1.2) : W2(4.6, 0)); }
       const feet = pp.y - (game.player.eye || 1.7); if (feet > (sl2.y || 0) + 3.4) return o; return Math.abs(lz - 4.6) < 1.6 && lx > -9.5 ? W2(0, 4.6) : W2(-11, 4.6); };
     // the research lab: from outside, through its front door
     const viaLab = (o, label) => { const B = world.planD && world.planD.lab; if (!o || label !== 'Research lab' || !B || !pp || !slots.lab) return o; const ph = slots.lab.yaw || 0, c = Math.cos(ph), s2 = Math.sin(ph), dx = pp.x - B.x, dz = pp.z - B.z, lx = dx * c + dz * s2, lz = -dx * s2 + dz * c; if (Math.hypot(dx, dz) > 40 || (Math.abs(lx) < 10.8 && Math.abs(lz) < 5.8)) return o; const W2 = (ax, az) => ({ x: B.x + ax * c - az * s2, z: B.z + ax * s2 + az * c, y: o.y }); return Math.abs(lx) < 1.4 && lz > 5.5 && lz < 9.5 ? W2(0, 3.5) : W2(0, 8.6); };
@@ -471,14 +578,24 @@ export function makeStory(game, ctx) {
     const add = (o0, label, primary = true) => { const o = viaJetty(viaLab(viaRuin(viaCave(viaDoor(viaStairs(o0, label), label), label), label), label), label); if (o) T.push({ x: o.x, z: o.z, y: o.y, label, main: true, primary, key: label + '@' + Math.round(o.x) + ',' + Math.round(o.z) }); };
     const dinoPortal = dn.portal, heliS = ruins.heliSite;
     switch (st.stage) {
-      case ST.WAKE: add(slots.plane, 'Crashed plane'); break;
+      case ST.WAKE: if (!st.radio) add(slots.plane, 'Crashed plane'); break;
+      case ST.BARRACKS: {
+        const B = slots.barracks, pl = game.player.pos;
+        if (!B || !bkE) { add(gate, 'Temple'); break; }
+        if (Math.hypot(pl.x - bkE.x, pl.z - bkE.z) > 40) { add(BK('gate') || B, 'Barracks'); break; }
+        if (!st.candle) add(BK('candle') ? { ...BK('candle'), y: BK('candle').y } : B, 'Candle');
+        else { if (!st.key) add(BK('key'), 'Jeep key'); if (!st.pages.includes('letters')) add(BK('letters'), 'Letters', false); if (!st.book) add(B, 'Upstairs', !st.key ? false : true); }
+        if (!st.can) add(BK('can'), 'Jerrycan', false);
+        break;
+      }
       case ST.TEMPLE: add(gate, 'Temple'); break;
       case ST.SHARDS: {
         const n = nShards();
-        if (n >= 5 || (carried() && n >= 5)) { add(aPos, 'Altar'); break; }
-        const sp = [cabinPos, lightPos, cavePos, null, jungleSpot], nx = nextShard();
-        for (let i = 0; i < 5; i++) if (!st.got[i] && !st.put[i]) {
-          if (i === 3) { fragSpots.forEach((q, k) => { if (q && !st.frag[k]) add(q, 'Fragment ' + (k + 1), i === nx); }); } else add(sp[i], SHARDS[i].name, i === nx);
+        if (!st.razed && drums) add(drums, 'Fuel drums', n >= NC);
+        if (n >= NC) { if (st.razed) add(aPos, 'Altar'); break; }
+        const nx = nextShard();
+        for (let i = 0; i < NC; i++) if (!st.got[i] && !st.put[i]) {
+          if (i === 3) { fragSpots.forEach((q, k) => { if (q && !st.frag[k]) add(q, 'Fire fragment ' + (k + 1), i === nx); }); } else add(crystalPos[i], SHARDS[i].name, i === nx);
         }
         break;
       }
@@ -518,7 +635,7 @@ export function makeStory(game, ctx) {
   // ------------------------------------------------------------------ journal
   function renderJournal() {
     const dim = game.dimension || 0, obj = objective(dim) || 'Explore freely';
-    let h = `<div class="jh"><div><small>The Crash</small><b>${esc(['The Crash', 'The Compass', 'The Five Shards', 'The Gateway', 'The Lost World', 'The Guardian', 'The Power Cell', 'The Flight Core', 'Parts & Fuel', 'The Repair', 'The Flight', 'The Escape', 'Escaped'][st.stage] || 'Journal')}</b></div><button id="jClose">Close · J</button></div>`;
+    let h = `<div class="jh"><div><small>The Cursed Island</small><b>${esc(['The Crash', 'The Barracks', 'The Temple', 'The Six Crystals', 'The Portal', 'The Past', 'The Guardian', 'The Power Cell', 'The Nests', 'Parts & Fuel', 'The Repair', 'The Flight', 'The Escape', 'Escaped'][st.stage] || 'Journal')}</b></div><button id="jClose">Close · J</button></div>`;
     h += `<p class="jo"><em>Objective</em> ${esc(obj)}</p>`;
     h += `<div class="js">${SHARDS.map((d, i) => { const g = st.got[i] || st.put[i], p = st.put[i]; const extra = i === 3 && !g ? ` (${st.frag.reduce((a, b) => a + b, 0)}/3)` : ''; return `<span class="${g ? 'on' : ''}" style="--c:#${d.col.toString(16).padStart(6, '0')}"><i></i>${d.name}<small>${g ? (p ? 'on the altar' : 'carried') : esc(d.hint) + extra}</small></span>`; }).join('')}</div>`;
     h += `<h3>Journal pages · ${st.pages.filter((id) => PG.some((q) => q.id === id)).length}/${PG.length}</h3><div class="jp">`;
@@ -530,7 +647,7 @@ export function makeStory(game, ctx) {
 
   // ------------------------------------------------------------------ guidance: arrival cues, ambient narration, a nudge when you wander
   let idle = 0, bestD = 1e9, hintN = 0, lastObj = '', nearKey = '', dinoT = 0;
-  const NEAR_OK = new Set(['Temple', 'Altar', 'Research lab', 'Helicopter', 'Portal', 'Hearth Shard', 'Crashed plane', 'Power cell', 'Flight computer']);
+  const NEAR_OK = new Set(['Temple', 'Altar', 'Research lab', 'Helicopter', 'Portal', 'Barracks', 'Crashed plane', 'Power cell', 'Flight computer', 'Land Crystal', 'Fuel drums']);
   const NEAR = ['Almost there.', 'This should be the place.', 'Stay sharp. It is close.', 'Something glimmers nearby.'];
   const DIRS = ['north', 'north-east', 'east', 'south-east', 'south', 'south-west', 'west', 'north-west'];
   function hintLine(tg, d, pl) {
@@ -585,14 +702,14 @@ export function makeStory(game, ctx) {
     // altar
     { const dx = aPos.x - px, dz = aPos.z - pz;
       if (dim === 0 && pl.alive && dx * dx + dz * dz < 3.2 * 3.2 && Math.abs(py - aPos.y) < 3 && st.stage >= ST.TEMPLE && st.stage < ST.LIGHT) {
-        if (!depositShards() && st.stage === ST.SHARDS && t - (S._hintT || -99) > 30) { S._hintT = t; say(`The altar needs five shards (${placed()}/5 placed).`, 3200, 'think'); }
+        if (!depositShards() && st.stage === ST.SHARDS && st.razed && t - (S._hintT || -99) > 30) { S._hintT = t; say(`The altar needs all six crystals (${placed()} of ${NC} set).`, 3200, 'think'); }
       }
       for (const k in placedMesh) { const g = placedMesh[k]; g.userData.m.rotation.y = t * 0.9; g.userData.r.rotation.z = t * 0.7; }
       if (altarBeam) altarBeam.material.opacity = 0.08 + 0.06 * (game.nightK || 0) + 0.02 * Math.sin(t * 1.5);
     }
     gate.n = st.put.filter(Boolean).length;
     // temple: the door is shut. Walk up to it and try it (E): it does not move, and the temple shows him why: a short film, narrated,
-    // about the island with no people on it, the five shards, and the gateway that opens when the fifth is set in the altar.
+    // then the spirit in the doorway (the 'spirit' film): who he is, what happened here, and the agreement.
     templeNear = false;
     if (dim === 0 && st.stage >= ST.TEMPLE && !st.templeSeen && pl.alive && !templeBusy) {
       const dx = gate.x - px, dz = gate.z - pz, d2 = dx * dx + dz * dz;
@@ -601,16 +718,6 @@ export function makeStory(game, ctx) {
       const dr = sites.temple && sites.temple.door; if (dr) { const ox = px - dr.x, oz = pz - dr.z, u = ox * dr.nx + oz * dr.nz, v = -ox * dr.nz + oz * dr.nx; templeNear = u > 0.1 && u < 3.4 && Math.abs(v) < 2.1 && Math.abs(py - 1.7 - dr.y) < 2.2; }
     }
     // (the E prompt itself is drawn by homestead.js, which owns the prompt line: see doorNear / tryDoor)
-    if (false) {
-      if (true) {
-        sayNow('The portal is dead. Cold stone, and five empty sockets in the altar before it.', 4200, 'nar');
-        say('Those who fall from the sky never leave the island. They wake as shadows and drift into the dark forest.', 4800, 'Inscription');
-        say('Only one road leads away: light the gateway with five Sun Shards, and cross into the other world.', 4800, 'Inscription');
-        say('Five shards: the cabin, the lighthouse, the caves, the ruins, the dark jungle. Start with the cabin.', 4600, 'think');
-        say('Several goals will show on the map. Press Y to choose which one the marker follows.', 4600, 'tip');
-        advance(ST.SHARDS); save();
-      }
-    }
     if (dim === 0 && st.stage === ST.WAKE && game.wraiths) { /* quiet at the start */ }
     // entering the lost world
     if (dim === 1) {
@@ -619,8 +726,8 @@ export function makeStory(game, ctx) {
         const dx = slots.lab.x - px, dz = slots.lab.z - pz;
         if (dx * dx + dz * dz < 4.2 * 4.2 && Math.abs(py - slots.lab.y) < 4) {
           giveJournal('lab'); audio.page(); advance(ST.BOSS);
-          sayNow('Project Gateway: the portal was built to study this world. Then the dinosaurs came through the lab…', 4800, 'sys');
-          say('LOG: a field helicopter went down on this island, past the tar pits. It is our only way home.', 4600, 'sys');
+          sayNow('Chronos field lab: they came through to study this world, and then the portal closed behind them.', 4800, 'sys');
+          say('LOG: the field helicopter is grounded at landing zone 2, past the tar pits. It is our only way home.', 4600, 'sys');
           say('It is guarded by a giant, the Elder Rex, and a pack of raptors. Anything that sees you will hunt you.', 5000, 'warn');
           say('Gunfire carries for miles. If the rex hears it, it will come. If you lose it, it goes back to the helicopter.', 5000, 'think');
           save();
@@ -673,17 +780,26 @@ export function makeStory(game, ctx) {
     }
     // guards: first sight of a lair
     if (dim === 0 && pl.alive) {
-      if (lh && !st.got[1] && !st.put[1] && Math.hypot(px - P.lighthouse.x, pz - P.lighthouse.z) < 95) once('wolves', () => say('Wolves circle the lighthouse. Fight them off, or find another way up.', 4000, 'think'));
-      if (cv && !st.got[2] && !st.put[2] && Math.hypot(px - P.cave.x, pz - P.cave.z) < 60) once('tigers', () => say('Three tigers prowl in the caves. Go in loaded.', 3800, 'warn'));
-      if (slots.colossus && !st.frag[1] && Math.hypot(px - slots.colossus.x, pz - slots.colossus.z) < 55) once('bears', () => say('Two bears have made a den under the giant.', 3600, 'think'));
-      if (!st.got[4] && !st.put[4] && Math.hypot(px - jungle.x, pz - jungle.z) < 85) once('jungle', () => { say('The trees close in. The light fades. Something is watching.', 4000, 'nar'); say('Press F to switch on your flashlight.', 3400, 'tip'); });
-      if (slots.graves && !st.frag[0] && Math.hypot(px - slots.graves.x, pz - slots.graves.z) < 40) once('graves', () => say('Pale shapes stir between the graves.', 3600, 'nar'));
-      if (st.stage === ST.PARTS && slots.mine && !st.tool && Math.hypot(px - slots.mine.x, pz - slots.mine.z) < 60) once('mine', () => { say('The mine is dark. Voices echo from the shaft.', 3600, 'nar'); say('Press F for your flashlight.', 3000, 'tip'); });
-      if (st.stage === ST.PARTS && slots.radio && !st.fuel && Math.hypot(px - slots.radio.x, pz - slots.radio.z) < 60) once('radio', () => say('Wolves and a bear have taken over the ranger station.', 3600, 'think'));
+      const near = (o, r) => o && Math.hypot(px - o.x, pz - o.z) < r;
+      if (st.stage === ST.BARRACKS && bkE && near(bkE, 45)) once('bkArrive', () => { sayNow('A broken fence. Barbed wire hanging off the posts. A watchtower by the gate, and someone still up there, watching. Nothing but bones.', 5200, 'nar'); say('Two trucks and a jeep, burnt out by the gate. Four buildings. Whatever happened here, it happened fast.', 4800, 'think'); say('The sleeping quarters are open. It is getting dark in there: find a light.', 4200, 'think'); });
+      if (st.stage === ST.BARRACKS && st.book === 0 && st.key && BK('stairs') && near(BK('stairs'), 8)) once('bkStairs', () => say('An iron stair, rusted through in places, up the outside wall. Carefully.', 3400, 'think'));
+      if (st.stage === ST.BARRACKS && near(BK('upper'), 6) && !st.book) once('bkUpper', () => { sayNow('This is no barracks room. Equations on a whiteboard. Drawings of time machines, crystals, maps. A chemistry bench, a radio desk, broken glass everywhere.', 5400, 'nar'); });
+      if (lh && !has(0) && near(P.lighthouse, 95)) once('wolves', () => say('Wolves circle the lighthouse. The Water Crystal is at the top.', 4000, 'think'));
+      if (slots.hamlet && !has(1) && near(slots.hamlet, 70)) once('village', () => { say('The village. Around ten houses, empty for years.', 3600, 'nar'); say('The ground is moving. They are coming up out of the soil.', 3800, 'warn'); });
+      if (slots.graves && !has(2) && near(slots.graves, 45)) once('graves', () => say('Pale shapes drift between the graves. The Soul Crystal is in the crypt.', 3800, 'nar'));
+      if (firePos && !st.frag[0] && !has(3) && near(firePos, 90)) once('lava', () => say('Rivers of lava down the mountain. The fragment is on the rock between them. One wrong step and it is over.', 4600, 'warn'));
+      if (slots.colossus && !st.frag[1] && !has(3) && near(slots.colossus, 55)) once('bears', () => say('Bears have made a den under the fallen giant.', 3600, 'think'));
+      if (slots.colonnade && !st.frag[2] && !has(3) && near(slots.colonnade, 55)) once('colonnade', () => say('Nothing moves in the colonnade. That is worse.', 3400, 'nar'));
+      if (cv && !has(4) && near(P.cave, 60)) once('tigers', () => say('Three tigers prowl in the caves. Go in loaded.', 3800, 'warn'));
+      if (!has(5) && near(jungle, 85)) once('jungle', () => { say('The trees close in. The light fades. Everything on this island seems to be waiting in here.', 4200, 'nar'); say('Press F to switch on your torch.', 3400, 'tip'); });
+      if (st.stage === ST.SHARDS && !st.razed && nShards() >= 1 && bkE && near(bkE, 40)) once('bkBurn', () => say('The barracks. The spirit wants it gone. There were fuel drums in the garage.', 4200, 'think'));
+      if (st.stage === ST.PARTS && slots.mine && !st.tool && near(slots.mine, 60)) once('mine', () => { say('The mine is dark. Voices echo from the shaft.', 3600, 'nar'); say('Press F for your torch.', 3000, 'tip'); });
+      if (st.stage === ST.PARTS && slots.radio && !st.fuel && near(slots.radio, 60)) once('radio', () => say('Wolves and a bear have taken over the ranger station.', 3600, 'think'));
     }
+    razeTick(dt);
     if (dim === 0) runeUpdate(dt, pl);
     // darkness over the jungle and the mine
-    { let dk = 0; if (dim === 0) for (const z of darkZones) { if ((z.id === 'jungle' && (st.got[4] || st.put[4])) || (z.id === 'mine' && st.tool)) continue; const d = Math.hypot(px - z.x, pz - z.z); dk = Math.max(dk, z.w * (1 - sstep(z.r * 0.45, z.r, d))); }
+    { let dk = 0; if (dim === 0) for (const z of darkZones) { if ((z.id === 'jungle' && has(5)) || (z.id === 'colonnade' && (st.frag[2] || has(3))) || (z.id === 'mine' && st.tool)) continue; const d = Math.hypot(px - z.x, pz - z.z); dk = Math.max(dk, z.w * (1 - sstep(z.r * 0.45, z.r, d))); }
       darkSm += (dk - darkSm) * (1 - Math.exp(-dt * 1.4)); game.darkAmt = darkSm; }
     if (fin) { fin.t += dt; if (fin.t > 4.5 && !fin.ended) { fin.ended = true; if (game.openEnding) game.openEnding(); } }
     tgT -= dt; if (tgT <= 0 || S.dirty) { tgT = 0.25; S.dirty = false; buildTargets(); ui.setObjective(objective(dim)); }
@@ -692,8 +808,8 @@ export function makeStory(game, ctx) {
   S.reset = () => {
     try { localStorage.removeItem(KEY); } catch (e) { /* ignore */ }
     if (game.radio) game.radio.reset();
-    Object.assign(st, { stage: 0, compass: false, got: [0, 0, 0, 0, 0], put: [0, 0, 0, 0, 0], frag: [0, 0, 0], pages: [], cell: 0, chip: 0, tool: 0, fuel: 0, templeSeen: false, bossDead: false, repaired: false, t: 0, deaths: 0, intro: false, vars: {} });
-    save(); try { localStorage.removeItem('verdant.save.story.v1'); localStorage.removeItem('verdant.sites'); } catch (e) { /* ignore */ } { const u = new URL(location.href); u.search = '?mode=story&start=new'; location.href = u.toString(); }
+    Object.assign(st, fresh());
+    save(); try { localStorage.removeItem('verdant.save.story.v2'); localStorage.removeItem('verdant.sites'); } catch (e) { /* ignore */ } { const u = new URL(location.href); u.search = '?mode=story&start=new'; location.href = u.toString(); }
   };
   S.respawnSpot = () => {
     if (game.dimension === 1) return { dim: 1, x: dn.spawn ? dn.spawn.x : dn.portal.x, z: dn.spawn ? dn.spawn.z : dn.portal.z };
@@ -706,7 +822,19 @@ export function makeStory(game, ctx) {
     if (l) { l.classList.remove('go'); void l.offsetWidth; l.classList.add('go'); setTimeout(() => l.classList.remove('go'), 4700); }
     audio.ring && audio.ring();
   }
+  // what he had on him: the rifle, the pistol, a little ammunition, bandages and a torch
+  function giveKit() {
+    if (st.vars.kit) return; st.vars.kit = 1; const Wp = game.weapons;
+    Wp.give('rifle', true); Wp.give('ammoR', true); Wp.give('pistol', true); Wp.give('ammoP', true); Wp.give('bandage', true); Wp.give('bandage', true); Wp.give('bandage', true); save();
+  }
+  // the jeep in the barracks garage: no key and no fuel until he finds both
+  { const jp = BK('jeep'); const V = game.vehicles;
+    if (jp && V && game.mode === 'story') { const v = V.list.find((q) => q.kind === 'jeep'); if (v) { v.bk = true; V.park(v, jp.x, jp.z, jp.h); } }
+    if (V) V.lock = (v) => { if (game.mode !== 'story' || !v.bk) return null; if (v.wrecked) return 'Burnt out. It will never run again.'; if (st.jeep) return null; return !st.key && !st.can ? 'No key, and the tank is dry' : !st.key ? 'It needs a key' : 'The tank is dry'; };
+  }
+  if (game.mode === 'story') applyRazed();
   S.begin = () => {
+    if (st.intro && st.radio && st.stage === ST.WAKE) advance(ST.BARRACKS);      // reloaded in the middle of the headquarters call
     S.dirty = true; buildTargets(); ui.setObjective(objective(game.dimension || 0));
     if (!st.intro) {
       const afterCrash = () => {
@@ -714,7 +842,7 @@ export function makeStory(game, ctx) {
         { const tg = slots.plane || planeE || startLoc; game.tele(startLoc.x, startLoc.z, 0, Math.atan2(-(tg.x - startLoc.x), -(tg.z - startLoc.z))); }
         game.sky.setHours(7.4); game.sky.setWeather(0.15); game.sky.wxT = 240;      // a clear, low morning sun: he has to be able to see the mountain
         // no music from the crash until he is on his feet: first the cabin and the people in it, then his eyes open
-        const go = () => { if (audio.holdMusic) audio.holdMusic(false); chapterCard(0, 600); say('You were thrown clear. Nobody else was. Search the wreck.', 4800, 'think'); };
+        const go = () => { if (audio.holdMusic) audio.holdMusic(false); chapterCard(0, 600); giveKit(); say('Rifle, pistol, a few magazines, bandages, a torch. That is everything I have.', 4600, 'think'); say('The radio. If anything in that wreck still works, I need it.', 4200, 'think'); };
         const eyes = () => { wake(); ui.hold = 4.4; if (!game.noCine) firstLook(go); else go(); };
         // The first minute awake, played for you: the wreck ("oh my God"), the volcano beyond, the thought of the compass. Then control.
         const firstLook = (done) => {
@@ -722,7 +850,7 @@ export function makeStory(game, ctx) {
           const SHOTS = [
             { at: 1.6, x: planeE.x, z: planeE.z, y: groundH(planeE.x, planeE.z) + 2.2, clip: 'wake_a', text: 'Oh my God... oh my God. No... no, no.', ms: 4600 },
             { at: 7.0, x: vol ? vol.x : pl.pos.x + 200, z: vol ? vol.z : pl.pos.z, y: (vol && vol.h ? vol.h : 140) * 0.8, clip: 'wake_b', text: 'What is this place?... Is that... a volcano?', ms: 4400 },
-            { at: 12.2, x: planeE.x, z: planeE.z, y: groundH(planeE.x, planeE.z) + 1.4, clip: 'wake_c', text: 'Okay. Think. I need to know which way is which. There has to be a compass in that plane.', ms: 6600 },
+            { at: 12.2, x: planeE.x, z: planeE.z, y: groundH(planeE.x, planeE.z) + 1.4, clip: null, text: 'Okay. Think. Hale, Okafor, the whole team... gone. The radio. There has to be a radio in that plane.', ms: 6600 },
           ];
           // the same minute is now SEEN: he lies where he was thrown, pushes himself up, gets to his feet and turns to the mountain. The camera stays
           // outside him until the last beat, when it settles into his eyes and hands over control.
@@ -745,7 +873,7 @@ export function makeStory(game, ctx) {
           let last = t0; const step = (now) => {
             if (ended) return; const tt = typeof window !== 'undefined' && window.__wakeT != null ? window.__wakeT : (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now; pl.active = false; if (pl.keys) pl.keys.clear();
             let k = -1; for (let i = 0; i < SHOTS.length; i++) if (tt >= SHOTS[i].at) k = i;
-            if (k !== cur && k >= 0) { cur = k; const s = SHOTS[k]; say(s.text, s.ms, 'think'); try { snd = new Audio('/audio/vo/' + s.clip + '.mp3'); snd.volume = 0.95; const pr = snd.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* no sound */ } }
+            if (k !== cur && k >= 0) { cur = k; const s = SHOTS[k]; say(s.text, s.ms, 'think'); if (s.clip) try { snd = new Audio('/audio/vo/' + s.clip + '.mp3'); snd.volume = 0.95; const pr = snd.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* no sound */ } }
             if (k >= 0) { const s = SHOTS[k], dx = s.x - pl.pos.x, dz = s.z - pl.pos.z, yw = Math.atan2(-dx, -dz), pt = Math.atan2(s.y - pl.pos.y, Math.hypot(dx, dz)); let dy = yw - pl.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const sp = Math.min(1, dt * 1.7); pl.yaw += dy * sp; pl.pitch += (Math.max(-0.5, Math.min(0.45, pt)) - pl.pitch) * sp; }
             else pl.pitch += (-0.15 - pl.pitch) * Math.min(1, dt * 0.8);                 // lids opening: his eyes come up off the grass
             game.wakePose = tt < 3.2 ? 0 : tt < 5.6 ? 0.4 * sm(3.2, 5.6, tt) : tt < 7.0 ? 0.4 : tt < 8.4 ? 0.4 + 0.32 * sm(7.0, 8.4, tt) : 0.72 + 0.28 * sm(8.4, 10.0, tt);

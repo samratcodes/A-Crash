@@ -170,6 +170,8 @@ export function makeWorldFilm(game) {
     const orbit = (p, a0, a1, d0, d1, u0, u1, look, lab) => ({ lab, cam: (k) => around(p, a0 + (a1 - a0) * k, d0 + (d1 - d0) * k, u0 + (u1 - u0) * k), look: () => look || new V3(p.x, (p.y != null ? p.y : gy(p.x, p.z)) + 2, p.z), beam: lab ? p : null });
     const cab = sp.cabinPos || P.cabin, lh = P.lighthouse, cave = sp.cavePos || P.cave, jun = sp.jungleSpot || P.jungle, ruin = (sp.fragSpots && (sp.fragSpots[1] || sp.fragSpots[0])) || P.temple;
     const lhTop = lh && { x: lh.x, y: (sp.lightPos ? sp.lightPos.y : lh.y + 25), z: lh.z };
+    const xs = (k) => (W.extras || []).find((q) => q.kind === k), at0 = (q) => q && { x: q.x, z: q.z, y: q.y != null ? q.y : gy(q.x, q.z) };
+    const vil = at0(xs('hamlet')), bar = at0(xs('barracks')), gra = at0(xs('graves')), col = at0(xs('colossus')), cln = at0(xs('colonnade')), fir = sp.firePos ? { x: sp.firePos.x, z: sp.firePos.z, y: sp.firePos.y } : null;
     const aP = sp.aPos || door, gate = (sp.gate && sp.gate.x != null) ? sp.gate : aP;
     const tAng = Math.atan2(door.nx, door.nz);
     // a place seen from outside: of twelve bearings take the one with open ground between the lens and the subject, the sun at our back if we can
@@ -183,27 +185,44 @@ export function makeWorldFilm(game) {
       lines: [
         // 0  the door, and what stands in it
         [{ dur: 6, cam: (k) => out2(13 - 3.5 * k, 1.5 + 0.4 * k), look: () => chest, fov: 46, glare: 1 }],
-        // 1  "Who are you?"  low, looking up at it
+        // 1  "Who are you? Why have you come?"  low, looking up at it
         [{ dur: 5, cam: (k) => side(7.4 - 0.8 * k, 2.4, 1.0), look: () => head.clone().add(new V3(0, -1.1, 0)), fov: 44 }],
-        // 2  "I am here to help you."  the hood, and nothing in it
-        [{ dur: 6, cam: (k) => side(5.4 - 0.7 * k, -1.0, fY + hY - 0.3), look: () => head.clone().add(new V3(0, -0.2, 0)), fov: 30 }],
-        // 3  "No one lives on this island."  all of it, from the air
+        // 2  his answer: the soldier, from beside the spirit
+        [{ dur: 8, cam: (k) => side(2.6 + 0.6 * k, -2.2, fY + hY - 0.6), look: () => out2(9, 1.6), fov: 40 }],
+        // 3  "Long before your soldiers came..."  the island from the air
         [{ dur: 12, far: 1, cam: (k) => around(ic, 0.9 + 0.3 * k, isl.R * 1.2, 250 - 30 * k), look: () => new V3(ic.x, 20, ic.z), fov: 50, lab: 'The island' }],
-        // 4  "Those who built this door sealed it..."  the temple itself
+        // 4  "...the centre point of the universe"  the temple
         [{ dur: 14, cam: (k) => around({ x: tp.x, y: door.y, z: tp.z }, tAng + 0.75 - 0.6 * k, 62 - 10 * k, 3 + 6 * k), look: () => new V3(tp.x, door.y - 2, tp.z), fov: 48, lab: 'The temple' }],
-        // 5  the five places, one after another
-        [cab && see({ x: cab.x, z: cab.z }, 26, 5, 'The cabin'),
-          lh && { lab: 'The lighthouse', beam: lhTop, cam: (k) => around(lhTop, 2.2 + 0.35 * k, 46, -6 + 5 * k), look: () => new V3(lh.x, lhTop.y - 9, lh.z) },
-          cave && see({ x: (P.cave || cave).x, z: (P.cave || cave).z }, 30, 6, 'The caves'),
-          ruin && see({ x: ruin.x, z: ruin.z }, 30, 8, 'The ruins'),
-          jun && { ...see({ x: jun.x, z: jun.z }, 75, 26, 'The dark jungle', 0.2), fov: 38 }].filter(Boolean).map((s) => ({ dur: 2.45, fov: 52, ...s })),
-        // 6  "Bring them here, and set them in the altar."
+        // 5  "They drove the villagers from their homes"  the village
+        [vil ? see(vil, 34, 9, 'The village') : { dur: 8, cam: (k) => around(ic, 1.4, isl.R, 160), look: () => new V3(ic.x, 20, ic.z), fov: 50 }],
+        // 6  "...learned to open doors in time"  the barracks
+        [bar ? see(bar, 52, 16, 'Site 7') : { dur: 8, cam: (k) => around(ic, 1.9, isl.R, 160), look: () => new V3(ic.x, 20, ic.z), fov: 50 }],
+        // 7  "They began to break this temple"  the gateway
+        [{ dur: 9, cam: (k) => new V3(gate.x + gD.x * (5.2 - 1.4 * k), gY - 0.5, gate.z + gD.z * (5.2 - 1.4 * k)), look: () => new V3(gate.x, gY, gate.z), fov: 58, lab: 'The portal' }],
+        // 8  "So the guardians woke"  the dark of the jungle
+        [jun ? { ...see({ x: jun.x, z: jun.z }, 75, 26, 'The guardians', 0.2), fov: 38 } : { dur: 8, cam: (k) => around(ic, 2.4, isl.R, 160), look: () => new V3(ic.x, 20, ic.z), fov: 50 }],
+        // 9  "We raised a barrier around the island"  far out, over the sea
+        [{ dur: 12, far: 1, cam: (k) => around(ic, 2.6 + 0.25 * k, isl.R * 1.7, 120 + 30 * k), look: () => new V3(ic.x, 25, ic.z), fov: 46, lab: 'The barrier' }],
+        // 10 "The guardians will come for you too."  the hood, and nothing in it
+        [{ dur: 6, cam: (k) => side(5.4 - 0.7 * k, -1.0, fY + hY - 0.3), look: () => head.clone().add(new V3(0, -0.2, 0)), fov: 30 }],
+        // 11 "Then help me."
+        [{ dur: 5, cam: (k) => side(7.4 - 0.6 * k, 2.4, 1.0), look: () => head.clone().add(new V3(0, -1.1, 0)), fov: 42 }],
+        // 12 "Burn what your army built"  the barracks again
+        [bar ? see(bar, 40, 10, 'The price') : { dur: 8, cam: (k) => out2(13, 3), look: () => chest, fov: 46 }],
+        // 13 "I give you my word."
+        [{ dur: 6, cam: (k) => side(2.2 + 0.4 * k, -2.4, fY + hY - 0.7), look: () => out2(9, 1.6), fov: 38 }],
+        // 14 "...six crystals"  the altar
         [{ dur: 9, cam: (k) => new V3(aP.x + aG.x * (aGd - 0.5 * k) - aG.z * (0.9 - 0.5 * k), aP.y + 1.9, aP.z + aG.z * (aGd - 0.5 * k) + aG.x * (0.9 - 0.5 * k)), look: () => new V3(aP.x, aP.y + 0.6, aP.z), fov: 62, lab: 'The altar' }],
-        // 7  "...the seal will break, and the gateway will open."
-        [{ dur: 9, cam: (k) => new V3(gate.x + gD.x * (5.2 - 1.4 * k), gY - 0.5, gate.z + gD.z * (5.2 - 1.4 * k)), look: () => new V3(gate.x, gY, gate.z), fov: 58, lab: 'The gateway' }],
-        // 8  "Beyond it lies a lost world."  from behind it, out over everything it has watched
+        // 15 Water and Land
+        [lh && { lab: 'Water · the lighthouse', beam: lhTop, cam: (k) => around(lhTop, 2.2 + 0.35 * k, 46, -6 + 5 * k), look: () => new V3(lh.x, lhTop.y - 9, lh.z) },
+          vil && see(vil, 30, 8, 'Land · the village')].filter(Boolean).map((s2) => ({ dur: 4.2, fov: 52, ...s2 })),
+        // 16 Soul and the three pieces of Fire
+        [gra && see(gra, 26, 7, 'Soul · the graveyard'), fir && see(fir, 40, 14, 'Fire · the volcano'), col && see(col, 30, 8, 'Fire · the colossus'), cln && see(cln, 34, 9, 'Fire · the colonnade')].filter(Boolean).map((s2) => ({ dur: 3.0, fov: 52, ...s2 })),
+        // 17 Dark and Unified
+        [cave && see({ x: (P.cave || cave).x, z: (P.cave || cave).z }, 30, 6, 'Dark · the caves'), jun && { ...see({ x: jun.x, z: jun.z }, 75, 26, 'Unified · the jungle', 0.2), fov: 38 }].filter(Boolean).map((s2) => ({ dur: 4.0, fov: 52, ...s2 })),
+        // 18 "Then the door will open, but not to your world."  from behind it, out over everything
         [{ dur: 9, cam: (k) => out2(-1 + 5 * k, 11 + 9 * k), look: (k) => new V3(gp.x + door.nx * 400, gp.y - 40 + 25 * k, gp.z + door.nz * 400), fov: 56 }],
-        // 9  "I am bound to this place..."  it lets him go
+        // 19 "Go, soldier."  it lets him go
         [{ dur: 13, cam: (k) => out2(8.5 + 5 * k, 1.75), look: () => chest, fov: 44, fade: 1 }],
       ],
     };

@@ -568,6 +568,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
       const th = new THREE.Mesh(new THREE.CapsuleGeometry(0.012, 0.04, 3, 6), skin); th.position.set(-sd * 0.055, 0.05, -0.07); th.rotation.z = sd * 0.9; arm.add(th);
       arm.userData.sd = sd; hands.add(arm); } }
   api.shove = () => { shoveT = 0.6; };
+  api.blast = (x, y, z, R = 9, dmg = 120) => explode(x, y, z, R, dmg);      // a scripted explosion (the story's fuel drums)
   // The real arms: the survivor's own body model stands under the camera, and the shove raises his arms into view (skin, sleeves, fingers).
   let body = null, BB = null, base = null, warmArms = 0;
   loadPeople(['male_adult_01']).then(() => {

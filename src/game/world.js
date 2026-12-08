@@ -491,7 +491,7 @@ export async function generateWorld(progress = () => { }) {
     ];
     const DINO_X = [
       { k: 'lab', n: 'Research Lab', R: 40, flat: 30 },
-      { k: 'pod', n: 'Crashed Helicopter', R: 34, flat: 26 },
+      { k: 'pod', n: 'Helicopter Pad', R: 34, flat: 26 },
       { k: 'tarpit', n: 'Tar Pits', R: 34, flat: 24 },
     ];
     const put = (cfg, p, dim, face) => {
@@ -499,7 +499,7 @@ export async function generateWorld(progress = () => { }) {
       if (cfg.hill) { const gx = sampleH(p.x + 7, p.z) - sampleH(p.x - 7, p.z), gz = sampleH(p.x, p.z + 7) - sampleH(p.x, p.z - 7); yaw = Math.atan2(gz, gx); }   // +x points uphill
       else if (face) yaw = Math.atan2(face.z - p.z, face.x - p.x) + (re() - 0.5) * 0.9;
       if (cfg.flat) flatten(hm, p.x, p.z, sampleH(p.x, p.z), cfg.flat, cfg.flat + 14);
-      const e = { id: (dim ? 'd' : 'x') + cfg.k, kind: cfg.k, name: cfg.n, dim, x: p.x, z: p.z, y: sampleH(p.x, p.z), yaw, R: cfg.R };
+      const e = { id: cfg.id || ((dim ? 'd' : 'x') + cfg.k), kind: cfg.k, name: cfg.n, dim, x: p.x, z: p.z, y: sampleH(p.x, p.z), yaw, R: cfg.R };
       world.extras.push(e);
       // the aircraft's last two hundred metres: a graded strip running in to the wreck along its heading, so it comes down across open
       // ground instead of over hummocks and through trees (the crash film follows exactly this line)
@@ -512,7 +512,52 @@ export async function generateWorld(progress = () => { }) {
       }
     };
     for (const cfg of MAIN_X) put(cfg, PL[cfg.k], 0, tp);
+    // Two places the military story needs that the route planner does not: the old barracks (a short walk from the wreck, where he
+    // shelters on the first night) and the ruined village by the lake. Each gets the flattest open spot in its ring that keeps clear of
+    // everything already placed.
+    const taken = () => [...world.extras.map((q) => ({ x: q.x, z: q.z, r: q.R })), { x: tp.x, z: tp.z, r: 40 }, { x: cabin.x, z: cabin.z, r: 22 }, { x: lh.x, z: lh.z, r: 20 }, { x: cv.mid.x, z: cv.mid.z, r: 40 }, { x: hs.x, z: hs.z, r: 30 }, { x: cf.x, z: cf.z, r: 12 }, { x: PL.lake.x, z: PL.lake.z, r: LAKE_R * 1.35 }];
+      const spot = (cx, cz, r0, r1, R, hMin, hMax, avoidFar) => {
+        let best = null, bs = 1e9; const T = taken();
+        for (let r = r0; r <= r1; r += 6) for (let k = 0; k < 48; k++) {
+          const a = k / 48 * 6.283 + r * 0.13, x = cx + Math.cos(a) * r, z = cz + Math.sin(a) * r, h = sampleH(x, z);
+          if (h < hMin || h > hMax || !inland(x, z, R + 10) || world.volcanoes.some((v) => Math.hypot(x - v.x, z - v.z) < v.Rb * 0.85 + R)) continue;
+          if (T.some((q) => Math.hypot(x - q.x, z - q.z) < q.r + R + 8)) continue;
+          if (avoidFar && avoidFar.some((q) => Math.hypot(x - q.x, z - q.z) < q.r)) continue;
+          const sc = areaSlope(x, z, R) * 6 + areaSlope(x, z, R * 0.6) * 4 + Math.abs(r - (r0 + r1) / 2) * 0.004;
+          if (sc < bs) { bs = sc; best = { x, z }; }
+        }
+        return best;
+      };
+      const pl0 = world.extras.find((q) => q.kind === 'plane');
+      if (pl0) { const b = spot(pl0.x, pl0.z, 105, 220, 30, 4, 95); if (b) put({ k: 'barracks', n: 'Old Barracks', R: 34, flat: 30 }, b, 0, tp); }
+      { const b = spot(PL.lake.x, PL.lake.z, LAKE_R * 1.55, LAKE_R * 3.2, 26, lakeLevel(PL.lake.x, PL.lake.z, LAKE_R) + 0.8, 80); if (b) put({ k: 'hamlet', n: 'Ruined Village', R: 30, flat: 26 }, b, 0, PL.lake); }
     for (const cfg of DINO_X) put(cfg, world.planD[cfg.k], 1, world.dino.portal);
+    // (placed after the dinosaur sites so their layout does not change) Three broken watchtowers spread over the island, and Field Lab B,
+    // an empty research outpost a walk from the temple.
+    {
+      const TW = [];
+      for (let i = 0; i < 3; i++) {
+        const a0 = i / 3 * 6.283 + 0.5, cx = MAIN.x + Math.cos(a0) * MAIN.R * 0.42, cz = MAIN.z + Math.sin(a0) * MAIN.R * 0.42;
+        const b = spot(cx, cz, 0, MAIN.R * 0.32, 9, 4, 140, TW.map((q) => ({ x: q.x, z: q.z, r: 150 })));
+        if (b) { TW.push(b); put({ k: 'wtower', id: 'xwtower' + i, n: 'Broken Watchtower', R: 9, flat: 7 }, b, 0, tp); }
+      }
+      const lb = spot(tp.x, tp.z, 110, 240, 16, 4, 110); if (lb) put({ k: 'oldlab', n: 'Field Lab B', R: 18, flat: 16 }, lb, 0, tp);
+    }
+    // In the past the same towers stand whole
+    {
+      const dn = world.dino, DT = [], D0 = world.extras.filter((q) => q.dim === 1), keep = [dn.portal, dn.camp, dn.nests, dn.bones, dn.lake].filter(Boolean);
+      for (let i = 0; i < 3; i++) {
+        let best = null, bs = 1e9;
+        for (let k = 0; k < 220; k++) {
+          const a = k * 2.39996 + i * 2.1, r = DINO.R * (0.22 + 0.5 * ((k * 0.618034) % 1)), x = DINO.x + Math.cos(a) * r, z = DINO.z + Math.sin(a) * r, h = sampleH(x, z);
+          if (h < 6 || h > 70 || !inland(x, z, 24) || !world.volcanoes.every((v) => Math.hypot(x - v.x, z - v.z) > v.Rb * 0.8 + 30)) continue;
+          if (D0.some((q) => Math.hypot(x - q.x, z - q.z) < q.R + 40) || keep.some((q) => Math.hypot(x - q.x, z - q.z) < (q.R || 30) + 34)) continue;
+          if (DT.some((q) => Math.hypot(x - q.x, z - q.z) < 150)) continue;
+          const sc = areaSlope(x, z, 10); if (sc < bs) { bs = sc; best = { x, z }; }
+        }
+        if (best) { DT.push(best); put({ k: 'wtower', id: 'dwtower' + i, n: 'Watchtower', R: 9, flat: 7 }, best, 1, dn.portal); }
+      }
+    }
     world.extraZones = world.extras.map((e) => ({ x: e.x, z: e.z, r: e.R, flat: e.R * 0.7 }));
   }
   buildLakeMasks(hm);

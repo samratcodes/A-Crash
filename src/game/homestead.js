@@ -280,6 +280,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
     else if (t.kind === 'rope') { H.rope = 1; coil.visible = false; if (audio.pickup) audio.pickup(); say('You took the rope. Rope a cow or a horse with E and lead it back to the shed.', 4200); weapons.markDirty && weapons.markDirty(); }
     else if (t.kind === 'bed') { const h = game.health; if (h) h.hp = h.max; if (game.sleep) game.sleep(); say('You slept until morning. Rested.', 3200); }
     else if (t.kind === 'door') return;                 // the door is pushed with Q (main.js shove)
+    else if (t.kind === 'story') { if (game.story && game.story.use) game.story.use(); }
     else if (t.kind === 'dismount') { if (Math.abs(R.v) > 3 || R.jumping || !player.grounded) { if (!R.off) say('Whoa. Pulling up.', 1300); R.off = true; } else dismount(); }
     else if (t.kind === 'camp') { const c = t.c; H.camps[c.i] = 1; c.lid.rotation.z = -1.1; shop.add(40 + c.i * 10, 'strongbox'); shop.gain('wood', 4, true); shop.gain('food', 2, true); if (audio.pickup) audio.pickup(); say('An old strongbox: coins, firewood and two tins of food.', 3600); weapons.markDirty && weapons.markDirty(); }
     else if (t.kind === 'animal') {
@@ -412,6 +413,7 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
       cur = null; let label = '';
       if (player.active && !game.dead && !player.seated && !game.cine) {
         const sto = game.story; if (!m && game.mode === 'story' && sto && sto.doorNear && sto.doorNear()) { cur = { kind: 'door', key: 'Q' }; label = 'Push the door'; }
+        else if (!m && game.mode === 'story' && sto && sto.useNear && sto.useNear()) { cur = { kind: 'story' }; label = sto.useNear(); }
         else if (m) { cur = { kind: 'dismount', key: 'Enter', quiet: Math.hypot(player.vel.x, player.vel.z) > 1.5 || (performance.now() - (R.mT || 0) > 7000 && !inPen(px, pz)) }; label = inPen(px, pz) ? 'Stable the horse' : 'Get down'; }
         else if (!far) {
           let bd = 1e9;

@@ -232,16 +232,16 @@ export function buildSites(scene, ctx) {
       const [px, pz] = Wd(-3.25, 0), pl = pool.add(0x8a64ff, 20, 1.4, g, -2.2, T + 2.2, 0); pl.intensity = 14;
       out.portals.push({ id: 'temple', x: px, y: h0 + T + 2.2, z: pz, nx: c, nz: s, r: 1.65, dest: 'dino' });
       const gate = { fx: pt, lit: true, x: px, y: h0 + T + 2.2, z: pz, r: 1.65 };       // story: the portal sleeps until the altar is complete
-      // sealed: a stone slab fills the ring, chained across, with five empty sockets around a red sigil. Each shard set on the altar
-      // lights one socket; when the fifth is home the slab is gone and the gateway opens.
+      // sealed: a stone slab fills the ring, chained across, with six empty sockets around a red sigil. Each crystal set on the altar
+      // lights one socket; when the sixth is home the slab is gone and the gateway opens.
       const seal = new THREE.Group(); seal.position.z = 0.12; pt.group.add(seal);
       { const slab = new THREE.Mesh(new THREE.CylinderGeometry(1.66, 1.66, 0.22, 40), mats.dark); slab.rotation.x = Math.PI / 2; seal.add(slab);
         const chainM = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.6, metalness: 0.7 });
         for (const a of [0.62, -0.62]) { const ch = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.12, 0.1), chainM); ch.rotation.z = a; ch.position.z = 0.16; seal.add(ch); }
         const lock = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.2), chainM); lock.position.z = 0.2; seal.add(lock);
         const sig = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 20), new THREE.MeshBasicMaterial({ color: 0xff3a22 })); sig.position.z = 0.31; seal.add(sig); seal.userData.sig = sig;
-        seal.userData.sock = [0, 1, 2, 3, 4].map((i) => { const a = Math.PI / 2 + i / 5 * Math.PI * 2, m = new THREE.Mesh(new THREE.OctahedronGeometry(0.15), new THREE.MeshBasicMaterial({ color: 0x241c1a })); m.position.set(Math.cos(a) * 1.15, Math.sin(a) * 1.15, 0.16); seal.add(m); return m; }); }
-      const SOCK = [0xffa53a, 0x5ad0ff, 0x9a86ff, 0x6dff8e, 0xff6ad0];
+        seal.userData.sock = [0, 1, 2, 3, 4, 5].map((i) => { const a = Math.PI / 2 + i / 6 * Math.PI * 2, m = new THREE.Mesh(new THREE.OctahedronGeometry(0.15), new THREE.MeshBasicMaterial({ color: 0x241c1a })); m.position.set(Math.cos(a) * 1.15, Math.sin(a) * 1.15, 0.16); seal.add(m); return m; }); }
+      const SOCK = [0x58c8ff, 0x8fe05a, 0xe8e8ff, 0xff6a2a, 0x9a6aff, 0xfff2b0];      // water, land, soul, fire, dark, unified
       tickers.push((t) => { seal.visible = !gate.lit; if (seal.visible) { seal.userData.sig.material.color.setScalar(1).multiply(new THREE.Color(0xff3a22)).multiplyScalar(0.6 + 0.4 * Math.sin(t * 2.2)); seal.userData.sock.forEach((m, i) => m.material.color.setHex(i < (gate.n || 0) ? SOCK[i] : 0x241c1a)); } });
       tickers.push((t) => { pt.disc.visible = pt.sparks.visible = gate.lit; pt.update(t, ctxNight.v); pl.intensity = gate.lit ? 12 + 4 * Math.sin(t * 3.1) * Math.sin(t * 1.3) + 6 * ctxNight.v : 0.8; });
       // the shrine's own door, at the top of the stairs: two stone leaves banded in gold. Shut until it has been pushed and has

@@ -721,6 +721,7 @@ export function makeVehicles(scene, ctx) {
   }
   function enter(v) {
     if (out.current || !v) return;
+    if (out.lock) { const why = out.lock(v); if (why) { toast(why); return; } }      // a story can hold a machine back (no key, no fuel)
     out.current = v; v.occupied = true; v.sleep = false; v.idle = 0; player.seated = v; player.mode = 'walk'; player.vel.set(0, 0, 0); player.keys.clear();
     camFrom.copy(camera.position); enterT = 0; tgtS.copy(v.p); lookT = 5; player.yaw = -v.heading - Math.PI / 2 + 0.0; player.pitch = -0.17; v.lights = out.night > 0.35 || v.lights;
     if (v.driver) v.driver.visible = camMode === 0; if (v.rider) v.rider.visible = camMode === 0;
@@ -840,6 +841,8 @@ export function makeVehicles(scene, ctx) {
   out.knock = (ax, az, k) => { const v = out.current; if (!v) return; const dx = v.p.x - ax, dz = v.p.z - az, d = Math.hypot(dx, dz) || 1; v.v.x += dx / d * k; v.v.z += dz / d * k; v.v.y += 1.2; v.w.y += (Math.random() - 0.5) * 1.5; shake = Math.max(shake, 1.0); };
   out.shake = (k) => { shake = Math.max(shake, k); };
   out.debug = () => list.map((v) => ({ kind: v.kind, x: +v.p.x.toFixed(1), y: +v.p.y.toFixed(2), z: +v.p.z.toFixed(1), speed: +v.speed.toFixed(2), sleep: v.sleep, up: +v.up.y.toFixed(2), contacts: v.contacts, rpm: +v.rpm.toFixed(2) }));
+  /** move a vehicle to a new resting place (and make that its home) */
+  out.park = (v, x, z, h) => { if (!v || v.occupied) return; v.place(x, z, h); v.home = { x, z, h: v.heading }; settle(v); };
   out.enter = enter; out.exit = exit; out.nearest = nearestVehicle; out.reset = reset; out._handleEvents = handleEvents;
   return out;
 }

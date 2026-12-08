@@ -218,9 +218,9 @@ async function boot() {
   const sites = buildSites(scene, { bt, pool, S: structures });
   const volcano = makeVolcanoes(scene, { pool });
   const dinoWorld = buildDinoWorld(scene, { pool, S: structures, sites });
-  const kit = makeKit(scene, { pool, S: structures, sites });
+  const kit = makeKit(scene, { pool, S: structures, sites, bt });
   const rA = buildMainRuins(kit, world.extras.filter((e) => e.dim === 0)), rB = buildDinoRuins(kit, world.extras.filter((e) => e.dim === 1));
-  const ruins = { items: rA.items.concat(rB.items), loot: rA.loot.concat(rB.loot), slots: { ...rA.slots, ...rB.slots }, shrineArena: rB.shrineArena, heliSite: rB.heliSite, update(t, st) { rA.update(t, st); rB.update(t, st); } };
+  const ruins = { items: rA.items.concat(rB.items), loot: rA.loot.concat(rB.loot), slots: { ...rA.slots, ...rB.slots }, shrineArena: rB.shrineArena, heliSite: rB.heliSite, barracks: rA.barracks, update(t, st) { rA.update(t, st); rB.update(t, st); } };
   const fauna = makeFauna(scene);
   setProgress(0.92, 'Drawing the map'); await yieldUI();
 
@@ -318,7 +318,7 @@ async function boot() {
     if (nk < 0.05 && NH.wasNight) { NH.wasNight = false; NH.shel = false; NH.hT = 45;
       const sv = game.mode === 'story' && game.story && game.story.st, day = sv ? (sv.vars.day = (sv.vars.day || 1) + 1) : 0;
       if (!peace && !dimension.dim) radio.say(day ? ['', '', 'Day two, Captain. Seismographs say the mountain is waking. Do not take too long down there.', 'Day three. The tremors are closer together. Find those shards.', 'Day four. Ash on the wind, Captain. That mountain will not wait for you.', 'Day five. She is going to blow. Get off that island.'][Math.min(day, 5)] : 'Sunrise. You made it through night ' + (H2.nights || 1) + ', Captain.', 6500); }
-    const stv = game.mode === 'story' && game.story && game.story.st && game.story.st.stage >= 2 && game.story.st.stage < 12 ? game.story.st : null;
+    const stv = game.mode === 'story' && game.story && game.story.st && game.story.st.stage >= 3 && game.story.st.stage < 13 ? game.story.st : null;
     // ---- the mountain is waking: every dawn Overwatch counts another day, and the ground shakes a little more often
     if (stv && !dimension.dim) {
       const day = stv.vars.day || 1; NH.quake = (NH.quake == null ? 70 : NH.quake) - dt;
@@ -849,7 +849,7 @@ async function boot() {
       alertCool -= sdt;
       if (dimension.dim) dinos.update(t, sdt, tgt, { dead: game.dead, indoors }); else { animals.update(t, sdt, tgt, { dead: game.dead, indoors }); wraiths.update(sdt, { alive: !game.dead, night, t }); }
       if (psdt > 0 && !player.seated) player._collideCreatures(player.pos);   // and again once they have moved, so nothing ends the frame inside you
-      if (!radio.has && (game.mode === 'open' || (story.st && story.st.stage >= 2))) radio.give(false);      // the Sight: woken at the temple altar
+      if (!radio.has && (game.mode === 'open' || (story.st && story.st.stage >= 3))) radio.give(false);      // the Sight: woken at the temple altar
       radio.update(dt, pos.x, pos.z, dimension.dim ? [dinos.list] : [animals.list], dimension.dim ? null : wraiths.list);
       darkfx.update(t, camPos, dimension.mix != null ? dimension.mix : (dimension.dim ? 1 : 0), pos);
       { const sp = player.seated ? player.seated.p : pos, fy = player.seated ? sp.y : pos.y - player.eye; pickups.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead }); game.nightK = night; story.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead });
