@@ -691,3 +691,6 @@ body.cine #gallopFx{display:none}
 
 body.wake #hud>*{visibility:hidden!important}body.wake #hud>#bars,body.wake #hud>#sub,body.wake #hud>#sub *{visibility:visible!important}body.wake #missions,body.wake #horsebar{display:none}
 body.wake #quest,body.wake #wp{display:none!important}
+
+/* the story before the map and compass are found */
+body.nomap #mini,body.nomap #compass{display:none!important}

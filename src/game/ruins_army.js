@@ -3,11 +3,22 @@
 // lookout and a searchlight. And Field Lab B: an empty research outpost the scientists walked out of and never came back to.
 import * as THREE from 'three';
 import { begin, end } from './ruins_common.js';
-import { boxG, cylG } from './kit.js';
+import { boxG, cylG, scorchGeo } from './kit.js';
+
+// The spirit's condition is that every trace of the army goes: each of these can be burnt (story.js). What is solid in the standing
+// version is remembered so it can stop being solid, and a burnt version (hidden until then) is built beside it.
+function trackCols(st) { const cols = []; for (const k of ['colBox', 'colCirc', 'floor', 'ramp']) { const f = st[k]; st[k] = (...a) => { const o = f(...a); if (o) cols.push([k, o]); return o; }; } return cols; }
+function burnable(kit, e, out, c, cols, kind, r, build) {
+  const gB = new THREE.Group(); gB.name = e.id + '_burnt'; gB.visible = false; kit.group.add(gB);
+  const sb = kit.Site(e.x, e.z, e.yaw, e.y);
+  build(sb, (lx, lz, y, s) => kit.H.flame(gB, sb, lx, lz, y, s));
+  sb.finish(gB);
+  (out.army = out.army || []).push({ id: e.id, kind, name: e.name, x: e.x, z: e.z, y: c.st.gy(0, 0), r, g: c.g, burnt: gB, cols });
+}
 
 /** A lone watchtower. Local frame: the stair climbs along +x on the -x side. */
 export function wtower(kit, e, out) {
-  const c = begin(kit, e, out), { st, g, tick, H, R } = c, past = e.dim === 1;
+  const c = begin(kit, e, out), { st, g, tick, H, R } = c, past = e.dim === 1, cols = past ? null : trackCols(c.st);
   const gg = st.gy(0, 0), H0 = 7.0, L = 1.45, P = 1.95;                       // platform height, leg half-spread, platform half-size
   const legs = [[-1, -1], [1, -1], [-1, 1], [1, 1]], snap = past ? -1 : 1 + ((R() * 3) | 0);      // never the stair-side front-left leg
   const wd = past ? 'wood' : 'woodDark';
@@ -70,12 +81,19 @@ export function wtower(kit, e, out) {
     st.colBox(-P - 2.8, 0, 1.4, 1.0, gg + 0.45);
     H.sign(st, g, 3.4, 2.8, [['DANGER', 64], ['Structure unsafe', 36], ['DO NOT CLIMB', 40]], 0.4, 1.4, 0.75, 1.1, '#6a1d15', '#f4e8d2', '#b04a3a');
   }
+  if (!past) burnable(kit, e, out, c, cols, 'wtower', 6, (sb, fire) => {
+    const g2 = sb.gy(0, 0);
+    for (const [sx, sz] of legs) sb.put('dark', boxG(0.26, 0.7 + R() * 1.1, 0.26, 1), sx * L, g2 + 0.5, sz * L, 0, (R() - 0.5) * 0.3, (R() - 0.5) * 0.3);            // four charred stumps
+    for (let k = 0; k < 7; k++) { const a = R() * 6.28, d = R() * 3.4; sb.put('dark', boxG(1.4 + R() * 2.2, 0.16, 0.16, 1), Math.cos(a) * d, sb.gy(Math.cos(a) * d, Math.sin(a) * d) + 0.1 + R() * 0.25, Math.sin(a) * d, R() * 3, 0, (R() - 0.5) * 0.5); }
+    sb.put('scorch', scorchGeo(5.5, 3 + (R() * 9 | 0)), 0, g2 + 0.08, 0);
+    fire(0.4, 0.3, g2 + 0.3, 1.5); fire(-1.1, -0.8, g2 + 0.2, 1.0); fire(1.3, -0.4, g2 + 0.25, 0.9);
+  });
   end(c, out, null, R() < 0.6 ? [['ammoR', 2.6, 2.4]] : [['bandage', 2.6, 2.4]]);
 }
 
 /** Field Lab B: one storey of concrete, door toward the temple (+x), stripped and silent inside. */
 export function oldlab(kit, e, out) {
-  const c = begin(kit, e, out), { st, g, tick, H, R } = c, K = kit;
+  const c = begin(kit, e, out), { st, g, tick, H, R } = c, K = kit, cols = trackCols(c.st);
   const g0 = st.gy(0, 0), hW = 3.4, th = 0.3;
   // a wall along an axis with openings [from, to, sill, top]
   const wall = (axis, a0, a1, at, gaps = []) => {
@@ -114,5 +132,15 @@ export function oldlab(kit, e, out) {
   { const mx = -12, mz = 6, gh = st.gy(mx, mz), dx = Math.cos(0.7), dz = -Math.sin(0.7); st.put('metal', boxG(11, 0.12, 0.12, 1), mx, gh + 0.12, mz, 0.7); for (let k = 0; k < 6; k++) { const t = -3.5 + k * 1.4; st.put('metal', boxG(0.06, 0.06, 0.9, 1), mx + dx * t, gh + 0.14, mz + dz * t, 0.7); } }
   H.sign(st, g, 8.6, 2.6, [['SITE 7 · FIELD LAB B', 52], ['Temporal Studies Group', 34], ['AUTHORISED ENTRY ONLY', 32]], 0, 2.1, 1.0, 1.3, '#2c3324', '#e7e2c8', '#a3a080');
   for (const [x, z] of [[8.2, -2.6], [8.6, -3.4]]) H.barrel(st, x, z, 'rust');
+  burnable(kit, e, out, c, cols, 'oldlab', 11, (sb, fire) => {
+    const g2 = sb.gy(0, 0);
+    // what is left: the wall footings, blackened and cracked, the roof slab in pieces inside them
+    for (let k = 0; k < 14; k++) { const along = k < 10, t = along ? -6.4 + (k % 5) * 3.2 : -2.2 + (k - 10) % 2 * 4.4, sd = along ? (k < 5 ? -1 : 1) * hW : (k < 12 ? -7 : 7), h = 0.35 + R() * 1.1, len = 1.6 + R() * 1.4;
+      sb.put('concreteD', boxG(along ? len : th, h, along ? th : len, 1), along ? t : sd, g2 + h / 2, along ? sd : t, 0, (R() - 0.5) * 0.08, (R() - 0.5) * 0.08); }
+    for (let k = 0; k < 6; k++) sb.put('concreteD', boxG(1.6 + R() * 1.8, 0.2, 1.2 + R() * 1.4, 1), -5 + R() * 10, g2 + 0.2 + R() * 0.5, -2.2 + R() * 4.4, R() * 3, (R() - 0.5) * 0.7, (R() - 0.5) * 0.7);
+    for (let k = 0; k < 6; k++) sb.put('dark', boxG(2 + R() * 3, 0.14, 0.14, 1), -5 + R() * 10, g2 + 0.3 + R() * 0.6, -2.5 + R() * 5, R() * 3, 0, (R() - 0.5) * 0.6);
+    sb.put('scorch', scorchGeo(11, 5), 0, g2 + 0.09, 0);
+    fire(-3, 0.6, g2 + 0.4, 2.0); fire(2.4, -1, g2 + 0.3, 1.6); fire(5.2, 1.2, g2 + 0.3, 1.1); fire(-5.6, -1.4, g2 + 0.25, 1.0);
+  });
   end(c, out, [-3.0, -3.7, bY + 0.05], [['med', 5.0, 3.0], ['ammoR', -5.8, -2.0]]);
 }

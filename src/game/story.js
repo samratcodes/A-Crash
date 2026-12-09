@@ -10,6 +10,7 @@ import { world, groundH, MAIN } from './world.js';
 import { clamp } from './noise.js';
 import { pillar } from './ruins_common.js';
 import { makePortal } from './portal.js';
+import { buildGuide } from './worldfilm.js';
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'verdant.story.v4', TAU = Math.PI * 2;
@@ -19,7 +20,7 @@ const NC = 6;      // crystals
 const BRIEF = {
   1: ['Six missions before us. Nobody came back from any of them.', 'Night is coming. That old compound on the hill: walls, a roof. Get there before dark.'],
   2: ['Time machines. Dinosaurs. A temple at the centre of the island.', 'Whatever happened here started at that temple. That is where the map points.'],
-  3: ['Six crystals, six guardians. And the barracks has to burn.', 'Water at the lighthouse. Land in the village by the lake. Soul in the graveyard. Fire in three pieces. Dark in the caves. Unified in the jungle.'],
+  3: ['Six crystals, six guardians. And everything the army built has to burn: the barracks, the watchtowers, the field lab.', 'Water at the lighthouse. Land in the village by the lake. Soul in the graveyard. Fire in three pieces. Dark in the caves. Unified in the jungle.'],
   4: ['The stones are humming. The portal is awake.'],
   5: ['Same hills. Same coastline. But the forest is too thick and too dark, and the air smells of something that has not existed for sixty million years.', 'The lab on the old maps. It is still standing here.'],
   6: ['A helicopter on a pad, whole. And something very large asleep beside it.'],
@@ -151,6 +152,7 @@ export function makeStory(game, ctx) {
   const cellSpot = slots.tarpitCell ? off(slots.tarpitCell, 0, 0, 0.95) : null;
   const chipSpot = dn.nests ? { x: dn.nests.x, y: groundH(dn.nests.x, dn.nests.z) + 1.25, z: dn.nests.z } : null;
   const aPos = tmp ? tmp.at(2.4, 0, 0) : { x: tp.x, y: 30, z: tp.z };
+  const spiritAt = tmp ? tmp.at(2.4, 0, 2.7) : { x: tp.x + 3.6, y: 30, z: tp.z }; let spirit = null;
   const gate = tmp ? tmp.gate : { lit: true, x: tp.x, y: 30, z: tp.z };
   const crystalPos = [lightPos, landPos, soulPos, null, cavePos, jungleSpot];
   S.spots = { start: startLoc, cabinPos, lightPos, landPos, soulPos, firePos, cavePos, jungleSpot, fragSpots, toolSpot, fuelSpot, rotorSpot, cellSpot, chipSpot, aPos, gate, barracks: slots.barracks };
@@ -322,7 +324,7 @@ export function makeStory(game, ctx) {
   function spawnGuards() {
     if (!game.animals) return;
     // Water: wolves round the lighthouse
-    if (!has(0) && lh) ring(2, P.lighthouse.x, P.lighthouse.z, 13, (x, z, a) => { const w = A().spawnGuard('wolf', x, z, { r: 15, leash: 60, hp: 70, scale: 0.84 + Math.random() * 0.08, yaw: a + Math.PI, cfg: { dmg: 8, aggro: 16 } }); w && guards.wolves.push(w); });
+    if (!has(0) && lh) ring(4, P.lighthouse.x, P.lighthouse.z, 15, (x, z, a) => { const w = A().spawnGuard('wolf', x, z, { r: 15, leash: 60, hp: 70, scale: 0.84 + Math.random() * 0.08, yaw: a + Math.PI, cfg: { dmg: 8, aggro: 16 } }); w && guards.wolves.push(w); });
     // Dark: three tigers down the cave
     if (!has(4) && cv) [13, 24, 35].forEach((u, i) => { const q = cv.at(u, i === 1 ? 0.8 : -0.5); const t = A().spawnGuard('tiger', q.x, q.z, { r: 7, leash: 30, hp: 170, scale: 1.22, yaw: 0, y: q.y, cfg: { dmg: 16, run: 9.6, aggro: 22 } }); t && guards.tigers.push(t); });
     // Fire, second piece: bears under the colossus
@@ -333,6 +335,10 @@ export function makeStory(game, ctx) {
       const t = A().spawnGuard('tiger', jungle.x + 14, jungle.z - 10, { r: 30, leash: 75, hp: 300, scale: 1.12, cfg: { dmg: 28, run: 10.4 } }); t && guards.jungle.push(t);
       ring(3, jungle.x - 8, jungle.z + 12, 9, (x, z, a) => { const w = A().spawnGuard('wolf', x, z, { r: 20, leash: 70, scale: 0.9, yaw: a }); w && guards.jungle.push(w); });
     }
+    // The colonnade is silent ('no ordinary enemies'), and the graveyard and the village belong to the dead: wild hunters that
+    // happen to live there are sent off, so each place is guarded by what the story says guards it.
+    if (A().remove) for (const q of [slots.colonnade, slots.graves, slots.hamlet]) { if (!q) continue;
+      for (const a of A().list) if (!a.dead && !a.guard && /^(tiger|bear|wolf)$/.test(a.kind) && Math.hypot(a.x - q.x, a.z - q.z) < 110) A().remove(a); }
     if (W()) {
       if (!has(5)) zoneRefs.jungle = W().addZone({ x: jungle.x, z: jungle.z, r: 70 }, 8);
       if (!has(2) && slots.graves) zoneRefs.graves = W().addZone({ x: slots.graves.x, z: slots.graves.z, r: 52 }, 6);
@@ -404,7 +410,7 @@ export function makeStory(game, ctx) {
     q(39600, () => whenQuiet(() => timeSkip('Hours later', () => { game.sky.setHours(17.1); game.sky.setWeather(0.1); }, () => {
       if (st.stage > ST.BARRACKS) return;
       say('The sun is going down. I need walls and a roof before dark. There was a compound on the hill as we came in.', 5200, me); advance(ST.BARRACKS); S.dirty = true;
-      say('A golden marker shows where to go. Press N for the map.', 4200, 'tip'); say('Health does not come back by itself: press B for a bandage or M for a medkit.', 4600, 'tip'); say('If an animal gets close, time slows as it strikes: press Q to push it back, then shoot.', 4800, 'tip');
+      say('A golden marker shows where to go.', 4200, 'tip'); say('Health does not come back by itself: press B for a bandage or M for a medkit.', 4600, 'tip'); say('If an animal gets close, time slows as it strikes: press Q to push it back, then shoot.', 4800, 'tip');
     })));
     for (const [ms, f] of C) setTimeout(() => { if (st.stage <= ST.BARRACKS) f(); }, ms);
   }
@@ -420,21 +426,41 @@ export function makeStory(game, ctx) {
       ui.card('Research record book', 'Site 7 · Chronos programme', 'A map of the island and a compass', 'event');
       sayNow('A research record book, a survey map of the island and a brass compass, all on the same desk.', 4600, 'nar');
       say('A machine that travels through time. A portal. Dinosaurs brought from the past. This was not an ordinary research station.', 5200, 'think');
-      say('The map marks an ancient temple at the centre of the island. Everything they wrote leads back to it.', 4800, 'think');
+      say('The map marks an ancient temple at the centre of the island. Everything they wrote leads back to it.', 4800, 'think'); say('You have a map and a compass now: press N for the map.', 4200, 'tip');
       setTimeout(() => { if (st.stage === ST.BARRACKS) advance(ST.TEMPLE); }, 6000);
     }
     if (st.key && st.can && !st.jeep) { st.jeep = 1; setTimeout(() => say('Key and fuel. The jeep in the garage will run now: Enter to get in.', 4200, 'tip'), 2500); }
     save();
   }
-  // the spirit's condition: the barracks burns. The fuel drums in the garage are the way.
+  // the spirit's condition: every trace of the army goes. The barracks burns from the fuel drums in its garage; the three broken
+  // watchtowers and the empty field lab are set alight where they stand (ruins_army.js builds their burnt remains).
+  const ARMY = ruins.army || [], burntOf = () => st.burnt || (st.burnt = {});
+  const armyLeft = () => ARMY.filter((a) => !burntOf()[a.id]), cleared = () => !!st.razed && armyLeft().length === 0;
+  let burning = null;
+  function applyArmy(a) { a.g.userData.hide = true; a.g.visible = false; a.burnt.visible = true; for (const [k, o] of a.cols || []) { if (k === 'floor') o.y = -1e9; else if (k === 'ramp') o.y0 = o.y1 = -1e9; else { o.top = -1e9; o.bot = 1e9; } } }
+  const armyNear = () => { if (burning || st.stage !== ST.SHARDS || (game.dimension || 0) !== 0) return null; const pl = game.player.pos; return armyLeft().find((a) => Math.hypot(pl.x - a.x, pl.z - a.z) < a.r + 2) || null; };
+  function armyTick(dt) {
+    if (!burning) return; burning.t += dt; const a = burning.a;
+    if (burning.t > 5.5) {
+      burning = null; burntOf()[a.id] = 1; applyArmy(a); save(); S.dirty = true; game.shakeT = Math.max(game.shakeT || 0, 0.6); if (game.post) game.post.kick = 0.8;
+      const left = armyLeft().length + (st.razed ? 0 : 1);
+      ui.card(a.kind === 'wtower' ? 'The watchtower burns' : 'Field Lab B burns', 'Site 7', left ? `${left} of the army's works still standing` : 'Every trace is gone', 'event');
+      sayNow(a.kind === 'wtower' ? 'The legs go, and the tower folds into its own fire.' : 'The roof comes down on the blackboard, the benches, all of it.', 4000, 'nar');
+      if (!left) say('That is the last of it. Nothing of the army is left standing on this island.', 4400, 'think');
+    }
+  }
   let razeT = -1;
   const drums = BK('drums');
-  S.useNear = () => {
+  const drumsNear = () => {
     if (!drums || st.razed || razeT >= 0 || st.stage !== ST.SHARDS || (game.dimension || 0) !== 0) return null;
     const pl = game.player.pos; if (Math.hypot(pl.x - drums.x, pl.z - drums.z) > 3.2 || Math.abs(pl.y - game.player.eye - (drums.y - 1.1)) > 2) return null;
     return game.vehicles && game.vehicles.list.some((v) => v.bk && !v.occupied && Math.hypot(v.p.x - drums.x, v.p.z - drums.z) < 9) ? 'Light the fuel (take the jeep out first?)' : 'Light the fuel drums';
   };
-  S.use = () => { if (!S.useNear()) return; razeT = 0; audio.page(); sayNow('You open the drums and run a trail of fuel to the door. One match.', 3400, 'nar'); say('Get clear. Now!', 2400, 'warn'); };
+  S.useNear = () => { const d = drumsNear(); if (d) return d; const a = armyNear(); return a ? (a.kind === 'wtower' ? 'Set fire to the watchtower' : 'Set fire to Field Lab B') : null; };
+  S.use = () => {
+    if (!drumsNear()) { const a = armyNear(); if (!a) return; burning = { a, t: 0 }; a.burnt.visible = true; audio.page();
+      sayNow(a.kind === 'wtower' ? 'Dry timber and old rope. It takes the flame at once.' : 'Old paper, spilled solvent, forty filing drawers. It takes the flame at once.', 3600, 'nar'); return; }
+    razeT = 0; audio.page(); sayNow('You open the drums and run a trail of fuel to the door. One match.', 3400, 'nar'); say('Get clear. Now!', 2400, 'warn'); };
   function razeTick(dt) {
     if (razeT < 0 || st.razed) return; razeT += dt;
     if (razeT > 7) {
@@ -445,7 +471,7 @@ export function makeStory(game, ctx) {
       setTimeout(applyRazed, 1000);
       for (const v of (game.vehicles ? game.vehicles.list : [])) if (v.bk && !v.occupied && drums && Math.hypot(v.p.x - drums.x, v.p.z - drums.z) < 9) v.wrecked = true;
       ui.card('The barracks burns', 'Site 7', 'You kept your word', 'event');
-      setTimeout(() => { sayNow('The roof goes in with a roar. Equations, maps, posters, the record of everything they did here: all of it burning.', 5000, 'nar'); say('One part of the promise kept. Now the crystals.', 3600, 'think'); }, 2600);
+      setTimeout(() => { sayNow('The roof goes in with a roar. Equations, maps, posters, the record of everything they did here: all of it burning.', 5000, 'nar'); say(armyLeft().length ? 'The barracks is gone. But the watchtowers and the field lab still stand. Every trace, the spirit said.' : 'One part of the promise kept. Now the crystals.', 4400, 'think'); }, 2600);
     }
   }
   function applyRazed() {
@@ -454,12 +480,12 @@ export function makeStory(game, ctx) {
     // the burnt floors and walls go with the meshes: nothing left up there to stand on or to bump into
     for (const [k, o] of B.cols || []) { if (k === 'floor') o.y = -1e9; else if (k === 'ramp') o.y0 = o.y1 = -1e9; else { o.top = -1e9; o.bot = 1e9; } }
   }
-  S.applyRazed = applyRazed;
+  S.applyRazed = applyRazed; S.army = () => ARMY; S.spirit = () => spirit;
   function collectShard(i) {
     if (game.post) game.post.kick = 1;
     st.got[i] = 1; audio.shard(); if (game.cuts) setTimeout(() => game.cuts.play('shard' + i), 4200); const n = st.got.reduce((a, b, k) => a + (b || st.put[k] ? 1 : 0), 0);
     S.manual = null; ui.card('Crystal recovered', SHARDS[i].name, `${n} of ${NC}`, 'event'); sayNow(FLAVOR[i], 3800, 'nar');
-    if (n >= NC) say(st.razed ? 'All six. The altar at the temple is waiting.' : 'All six. But the spirit will not open the way while the barracks still stands.', 3800, 'think');
+    if (n >= NC) say(cleared() ? 'All six. The altar at the temple is waiting.' : st.razed ? 'All six. But the watchtowers and the field lab still stand, and the spirit said every trace.' : 'All six. But the spirit will not open the way while the barracks still stands.', 3800, 'think');
     save(); S.dirty = true;
   }
   function collectFrag(i) {
@@ -495,12 +521,17 @@ export function makeStory(game, ctx) {
   function collectPage(p) {
     p.taken = true; p.g.visible = false; giveJournal(p.id); audio.page(); const ex1 = excerpt(p.text); say(ex1, Math.max(3800, 1500 + ex1.length * 58), p.by); once('jhint', () => say('Pages are kept in your journal. Press J to read them.', 3200, 'tip')); save();
   }
-  function depositShards() {
-    if (!st.razed) { if (carried() && performance.now() - (S._razeHint || -1e9) > 20000) { S._razeHint = performance.now(); sayNow('The stone stays cold under your hand. The spirit\'s condition first: the soldiers\' house must burn.', 4600, 'think'); } return false; }
-    let n = 0; for (let i = 0; i < NC; i++) if (st.got[i] && !st.put[i]) { st.got[i] = 0; st.put[i] = 1; setTimeout(() => placeShard(i, true), n * 700); n++; }
-    if (!n) return false; audio.altarHum(1); refreshAltar(); save(); S.dirty = true;
+  // The crystals go in one by one, in their order: water, land, soul, fire, dark, and last the one that binds them.
+  let putT = 0;
+  function depositShards(dt = 0) {
+    if (!cleared()) { if (carried() && performance.now() - (S._razeHint || -1e9) > 20000) { S._razeHint = performance.now(); sayNow(st.razed ? 'The stone stays cold under your hand. Every trace, the spirit said: the watchtowers and the field lab still stand.' : 'The stone stays cold under your hand. The spirit\'s condition first: the soldiers\' house must burn.', 4600, 'think'); } return false; }
+    const i = st.put.indexOf(0); if (i < 0) return false;
+    if (!st.got[i]) { if (carried() && performance.now() - (S._ordHint || -1e9) > 15000) { S._ordHint = performance.now(); sayNow(['The sockets wake in order. Water comes first.', 'The sockets wake in order. Land comes next.', 'The sockets wake in order. Soul comes next.', 'The sockets wake in order. Fire comes next.', 'The sockets wake in order. Dark comes next.', 'The sockets wake in order. The last one binds the rest.'][i], 3800, 'think'); } return false; }
+    if ((putT -= dt) > 0) return true;
+    putT = 1.7; st.got[i] = 0; st.put[i] = 1; placeShard(i, true); if (game.post) game.post.kick = 0.7;
+    audio.altarHum(1); refreshAltar(); save(); S.dirty = true;
     const total = st.put.filter(Boolean).length;
-    if (total >= NC) setTimeout(lightPortal, n * 700 + 400); else { ui.card('Altar', `${total} of ${NC} crystals set`, '', 'event'); sayNow(['The first socket glows, faintly.', 'Two lights now. The stone remembers.', 'Three. The air hums.', 'Four. The ground answers.', 'Five. One more.'][total - 1] || '', 3400, 'nar'); }
+    if (total >= NC) setTimeout(lightPortal, 1500); else { ui.card('Altar', `${SHARDS[i].name} set · ${total} of ${NC}`, '', 'event'); sayNow(['The first socket glows, faintly.', 'Two lights now. The stone remembers.', 'Three. The air hums.', 'Four. The ground answers.', 'Five. One more.'][total - 1] || '', 3400, 'nar'); }
     return true;
   }
   function lightPortal() {
@@ -585,7 +616,7 @@ export function makeStory(game, ctx) {
       case ST.WAKE: return st.radio ? 'Listen' : 'Search the wreck for anything useful';
       case ST.BARRACKS: return bkObjective();
       case ST.TEMPLE: return 'Follow the map and compass to the ancient temple';
-      case ST.SHARDS: { const n = nShards(), i = nextShard(); if (i < 0 || n >= NC) return st.razed ? 'Place the crystals on the altar atop the temple' : 'Burn the barracks: light the fuel drums in the garage'; return `${SHARDS[i].obj} (${n}/${NC})` + (i === 3 ? ` · ${st.frag.reduce((a, b) => a + b, 0)}/3` : '') + (st.razed ? '' : ' · the barracks must burn'); }
+      case ST.SHARDS: { const n = nShards(), i = nextShard(); const left = armyLeft().length; if (i < 0 || n >= NC) return cleared() ? 'Place the crystals on the altar, one by one, in their order' : !st.razed ? 'Burn the barracks: light the fuel drums in the garage' : `Burn what the army left standing: the watchtowers and the field lab (${left} left)`; return `${SHARDS[i].obj} (${n}/${NC})` + (i === 3 ? ` · ${st.frag.reduce((a, b) => a + b, 0)}/3` : '') + (cleared() ? '' : !st.razed ? ' · the barracks must burn' : ` · ${left} army ${left === 1 ? 'structure' : 'structures'} still to burn`); }
       case ST.LIGHT: return dim === 1 ? 'Find the research lab' : 'Step through the portal into the past';
       case ST.DINO: return dim === 0 ? 'Go back through the portal' : 'Find the old research lab';
       case ST.BOSS: return dim === 0 ? 'Return through the portal to the helicopter' : st.bossDead ? 'Inspect the helicopter on the landing pad' : 'Reach the helicopter — the Elder Rex guards it';
@@ -642,7 +673,8 @@ export function makeStory(game, ctx) {
       case ST.SHARDS: {
         const n = nShards();
         if (!st.razed && drums) add(drums, 'Fuel drums', n >= NC);
-        if (n >= NC) { if (st.razed) add(aPos, 'Altar'); break; }
+        for (const a of armyLeft()) add({ x: a.x, y: a.y + 2, z: a.z }, a.kind === 'wtower' ? 'Watchtower' : 'Field lab', n >= NC && !!st.razed);
+        if (n >= NC) { if (cleared()) add(aPos, 'Altar'); break; }
         const nx = nextShard();
         for (let i = 0; i < NC; i++) if (!st.got[i] && !st.put[i]) {
           if (i === 3) { fragSpots.forEach((q, k) => { if (q && !st.frag[k]) add(q, 'Fire fragment ' + (k + 1), i === nx); }); } else add(crystalPos[i], SHARDS[i].name, i === nx);
@@ -791,10 +823,19 @@ export function makeStory(game, ctx) {
       p.m.rotation.y = t * 1.2 + p.ph; p.m.position.y = 0.3 + Math.sin(t * 2 + p.ph) * 0.06;
       if (d2 < 1.8 * 1.8 && Math.abs(py - p.y) < 3.2 && pl.alive && !heliSeated) collectPage(p);
     }
+    // the spirit waits by the altar from the agreement until the gate wakes ('The spirit was waiting')
+    { const show = dim === 0 && st.stage === ST.SHARDS && !game.cine && !(game.worldFilm && game.worldFilm.on), sd = Math.hypot(spiritAt.x - px, spiritAt.z - pz);
+      if (show && !spirit && sd < 140) { try { spirit = buildGuide(); spirit.root.position.set(spiritAt.x, spiritAt.y + (spirit.floatY || 0.55), spiritAt.z); root.add(spirit.root); } catch (e) { spirit = { root: new THREE.Group(), update() {} }; } }
+      if (spirit) { spirit.root.visible = show && sd < 160;
+        if (spirit.root.visible) { spirit.update(t, 1); spirit.root.position.y = spiritAt.y + (spirit.floatY || 0.55) + Math.sin(t * 0.8) * 0.08; spirit.root.rotation.y = Math.atan2(px - spiritAt.x, pz - spiritAt.z);
+          if (sd < 14 && pl.alive) { const SP = 'The spirit';
+            if (nShards() >= NC && cleared()) once('spAll', () => say('You kept your word, soldier. Set them in their order: water, land, soul, fire, dark, and last the one that binds them.', 7000, SP));
+            else if (nShards() >= NC) once('spTrace', () => say('You carry all six. But what they built still stands on my island. Every trace, soldier.', 5600, SP));
+            else if (nShards() >= 1) once('spWait', () => say('Six stones, and every trace of them gone. Then the gate will wake. I will be here.', 5600, SP)); } } } }
     // altar
     { const dx = aPos.x - px, dz = aPos.z - pz;
       if (dim === 0 && pl.alive && dx * dx + dz * dz < 3.2 * 3.2 && Math.abs(py - aPos.y) < 3 && st.stage >= ST.TEMPLE && st.stage < ST.LIGHT) {
-        if (!depositShards() && st.stage === ST.SHARDS && st.razed && t - (S._hintT || -99) > 30) { S._hintT = t; say(`The altar needs all six crystals (${placed()} of ${NC} set).`, 3200, 'think'); }
+        if (!depositShards(dt) && st.stage === ST.SHARDS && cleared() && !carried() && t - (S._hintT || -99) > 30) { S._hintT = t; say(`The altar needs all six crystals (${placed()} of ${NC} set).`, 3200, 'think'); }
       }
       for (const k in placedMesh) { const g = placedMesh[k]; g.userData.m.rotation.y = t * 0.9; g.userData.r.rotation.z = t * 0.7; }
       if (altarBeam) altarBeam.material.opacity = 0.08 + 0.06 * (game.nightK || 0) + 0.02 * Math.sin(t * 1.5);
@@ -889,7 +930,7 @@ export function makeStory(game, ctx) {
       if (!has(5) && near(jungle, 85)) once('jungle', () => { say('The trees close in. The light fades. Everything on this island seems to be waiting in here.', 4200, 'nar'); say('Press F to switch on your torch.', 3400, 'tip'); });
       if (st.stage === ST.SHARDS && !st.razed && nShards() >= 1 && bkE && near(bkE, 40)) once('bkBurn', () => say('The barracks. The spirit wants it gone. There were fuel drums in the garage.', 4200, 'think'));
     }
-    razeTick(dt);
+    razeTick(dt); armyTick(dt);
     if (dim === 0) runeUpdate(dt, pl);
     // darkness over the jungle and the mine
     { let dk = 0; if (dim === 0) for (const z of darkZones) { if ((z.id === 'jungle' && has(5)) || (z.id === 'colonnade' && (st.frag[2] || has(3))) || (z.id === 'mine' && st.tool)) continue; const d = Math.hypot(px - z.x, pz - z.z); dk = Math.max(dk, z.w * (1 - sstep(z.r * 0.45, z.r, d))); }
@@ -925,7 +966,7 @@ export function makeStory(game, ctx) {
     if (jp && V && game.mode === 'story') { const v = V.list.find((q) => q.kind === 'jeep'); if (v) { v.bk = true; V.park(v, jp.x, jp.z, jp.h); } }
     if (V) V.lock = (v) => { if (game.mode !== 'story' || !v.bk) return null; if (v.wrecked) return 'Burnt out. It will never run again.'; if (st.jeep) return null; return !st.key && !st.can ? 'No key, and the tank is dry' : !st.key ? 'It needs a key' : 'The tank is dry'; };
   }
-  if (game.mode === 'story') applyRazed();
+  if (game.mode === 'story') { applyRazed(); for (const a of ARMY) if (burntOf()[a.id]) applyArmy(a); }
   S.begin = () => {
     if (st.intro && st.radio && st.stage === ST.WAKE) advance(ST.BARRACKS);      // reloaded in the middle of the headquarters call
     S.dirty = true; buildTargets(); ui.setObjective(objective(game.dimension || 0));

@@ -26,7 +26,7 @@ function bladeTex() {
 
 /** The one in the light: a figure with a real human shape, more than three metres tall, floating in the doorway. It is lit from
  *  behind and from within: warm gold skin, every edge of it burning with light, a veil of light falling from its waist. */
-function buildGuide() {
+export function buildGuide() {
   const body = person(GUIDE, { pose: 'stand' }); if (!body) return buildRobeGuide();
   const g = new THREE.Group(), add = THREE.AdditiveBlending, K = 1.8, B = body.userData.B;
   body.scale.setScalar(K); g.add(body);

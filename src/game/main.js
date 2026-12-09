@@ -225,7 +225,7 @@ async function boot() {
   const dinoWorld = buildDinoWorld(scene, { pool, S: structures, sites });
   const kit = makeKit(scene, { pool, S: structures, sites, bt });
   const rA = buildMainRuins(kit, world.extras.filter((e) => e.dim === 0)), rB = buildDinoRuins(kit, world.extras.filter((e) => e.dim === 1));
-  const ruins = { items: rA.items.concat(rB.items), loot: rA.loot.concat(rB.loot), slots: { ...rA.slots, ...rB.slots }, shrineArena: rB.shrineArena, heliSite: rB.heliSite, barracks: rA.barracks, update(t, st) { rA.update(t, st); rB.update(t, st); } };
+  const ruins = { items: rA.items.concat(rB.items), loot: rA.loot.concat(rB.loot), slots: { ...rA.slots, ...rB.slots }, shrineArena: rB.shrineArena, heliSite: rB.heliSite, barracks: rA.barracks, army: rA.army || [], update(t, st) { rA.update(t, st); rB.update(t, st); } };
   const fauna = makeFauna(scene);
   setProgress(0.92, 'Drawing the map'); await yieldUI();
 
@@ -529,7 +529,9 @@ async function boot() {
     if (!isTouch) player.requestLock();
   }
   game.resume = resume; game.enter = enter; game.pause = pause;
-  function openMap() { if (state !== 'playing') return; state = 'map'; player.active = false; player.keys.clear(); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; ui.toggleMap(true); }
+  // in the story he has no map and no compass until he finds them on the control-room desk
+  const noMap = () => game.mode === 'story' && story && story.st && !story.st.compass;
+  function openMap() { if (state !== 'playing') return; if (noMap()) { ui.sayNow('No map. No compass. Not yet.', 2600, 'think'); return; } state = 'map'; player.active = false; player.keys.clear(); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; ui.toggleMap(true); }
   function openJournal() { if (state !== 'playing') return; state = 'map'; player.active = false; player.keys.clear(); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; story.renderJournal(); $('journal').classList.remove('hidden'); }
   function openShop(at) { if (state !== 'playing' || game.dead) return; at = at || homestead.near(); if (!at) { ui.toast('Nothing to trade out here. The stations are in the homestead by the cabin.', 3400); return; } state = 'map'; player.active = false; player.keys.clear(); weapons.setTrigger(false); weapons.setAim(false); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; shop.open(at); }
   game.openShop = openShop; game.resume = () => resume();
@@ -897,6 +899,7 @@ async function boot() {
     if (isTouch) $('tFire').classList.toggle('hidden', !(state === 'playing' && !player.seated && weapons.has()));
     if (game.skipRender) return;
     { const sh = sky.sun.shadow, fast = player.seated || player.speed > 7 || force; shadowTick++; renderer.shadowMap.needsUpdate = !sh.map || fast || DBG.has('noshthr') || (shadowTick & 1) === 0; }
+    { const nm = noMap(); if (nm !== game._nm) { game._nm = nm; document.body.classList.toggle('nomap', nm); } }
     post.toward(game.dimension ? 'past' : game.cine ? 'film' : 'day', Math.min(1, dt * 1.2));
     post.kick *= Math.exp(-dt * 2.2); { const want = game.dead ? 1 : clamp(1 - health.hp / (health.max * 0.3), 0, 1); post.hurt += (want - post.hurt) * Math.min(1, dt * 3); }
     post.render(scene, camera, () => weapons.render(renderer), t);
