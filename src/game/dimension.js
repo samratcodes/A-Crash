@@ -65,7 +65,7 @@ export function makeDimension(g) {
   function warm() {
     if (warmed || !g.dinos) return; warmed = true;
     const prev = g.dinos.list.map((a) => a.mesh.visible); g.dinos.list.forEach((a) => { a.mesh.visible = true; });
-    try { g.renderer.compile(g.scene, g.camera); } catch (e) { /* ignore */ }
+    try { const b = g.post && g.post.bind(); g.renderer.compile(g.scene, g.camera); if (b) g.post.unbind(); } catch (e) { /* ignore */ }
     g.dinos.list.forEach((a, i) => { a.mesh.visible = prev[i]; });
   }
   D.warm = warm;

@@ -127,6 +127,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
       <div class="row"><label>Render scale</label><input id="sScale" type="range" min="0.5" max="2" step="0.05"><span class="v" id="vScale"></span></div>
       <div class="row"><label>Grass density</label><input id="sGrass" type="range" min="0" max="1" step="0.05"><span class="v" id="vGrass"></span></div>
       <div class="row sg"><label>Shadows</label><div class="seg" id="segShadow"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
+      <div class="row sg"><label>Film look</label><div class="seg" id="segFx"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     </section>
     <section class="mp wide"><h4>Actions</h4>
       <div class="actions"><button id="bJournal" class="story-only">Journal (J)</button><button id="bBag">Bag (Tab)</button><button id="bStory" class="story-only">Restart story</button><button id="bTele" class="open-only">Teleport to cabin</button><button id="bPhoto">Take photo</button><button id="bFull" type="button"><i></i> Full screen</button><button id="bMode">Main menu</button><button class="primary" id="bResume">Resume</button></div>

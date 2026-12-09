@@ -456,12 +456,14 @@ export function makeStory(game, ctx) {
   }
   S.applyRazed = applyRazed;
   function collectShard(i) {
+    if (game.post) game.post.kick = 1;
     st.got[i] = 1; audio.shard(); if (game.cuts) setTimeout(() => game.cuts.play('shard' + i), 4200); const n = st.got.reduce((a, b, k) => a + (b || st.put[k] ? 1 : 0), 0);
     S.manual = null; ui.card('Crystal recovered', SHARDS[i].name, `${n} of ${NC}`, 'event'); sayNow(FLAVOR[i], 3800, 'nar');
     if (n >= NC) say(st.razed ? 'All six. The altar at the temple is waiting.' : 'All six. But the spirit will not open the way while the barracks still stands.', 3800, 'think');
     save(); S.dirty = true;
   }
   function collectFrag(i) {
+    if (game.post) game.post.kick = 0.7;
     st.frag[i] = 1; audio.shard(); const n = st.frag.reduce((a, b) => a + b, 0);
     S.manual = null;
     if (n >= 3) { st.got[3] = 1; if (game.cuts) setTimeout(() => game.cuts.play('shard3'), 5200); const tot = st.got.reduce((a, b, k) => a + (b || st.put[k] ? 1 : 0), 0); setTimeout(() => audio.shard(), 500); ui.card('Crystal recovered', SHARDS[3].name, `${tot} of ${NC}`, 'event'); sayNow('The three fragments fuse into one: ' + FLAVOR[3].toLowerCase(), 4000, 'nar'); }
@@ -502,8 +504,10 @@ export function makeStory(game, ctx) {
     return true;
   }
   function lightPortal() {
+    if (game.post) game.post.kick = 1.6;
     advance(ST.LIGHT); gate.lit = true; refreshAltar(); altarBeam = pillar(root, 0xffd070, aPos.x, aPos.y + 1.5, aPos.z, 0.5, 160, 0.12);
     $('flash').style.transition = 'opacity 1.2s'; $('flash').style.opacity = 1; setTimeout(() => { $('flash').style.opacity = 0; }, 350); audio.fanfare && audio.fanfare();
+    if (game.reveal && !game.noCine) setTimeout(() => game.reveal.play({ p: { x: gate.x != null ? gate.x : aPos.x, z: gate.z != null ? gate.z : aPos.z }, title: 'The Portal Wakes', sub: 'Into the past', d0: 16, d1: 30, u0: 3, u1: 12, look: 4, sweep: 1.6, dur: 6.5 }), 900);
     ui.card('The portal wakes', '', 'Into the past', 'event'); sayNow('One by one the crystals answer. The altar blazes, and the dead portal roars back to life.', 4200, 'nar'); say('It does not lead home. The spirit said it opens on the island as it was. Into the past, then.', 4600, 'think');
   }
   S.portalLocked = (p) => {
@@ -514,6 +518,7 @@ export function makeStory(game, ctx) {
   S.onDeath = () => { st.deaths++; save(); };
   S.onBossKill = (a) => {
     if (!a.boss || st.bossDead) return; st.bossDead = true; audio.shard(); save();
+    if (game.reveal && !game.noCine && isFinite(a.x)) setTimeout(() => game.reveal.play({ p: { x: a.x, z: a.z }, title: 'The Guardian Falls', sub: 'Elder Rex', d0: 16, d1: 26, u0: 3, u1: 10, look: 2.5, sweep: 1.4, dur: 5.5 }), 700);
     ui.card('The guardian falls', 'Elder Rex', '', 'event'); sayNow('The Elder Rex crashes to the ground. The clearing falls silent.', 3800, 'nar'); say('The helicopter is yours, if you can fix it. Go and inspect the wreck.', 3600, 'think'); S.manual = null; S.dirty = true;
   };
   S.onWraithKill = () => { st.vars.wk = (st.vars.wk || 0) + 1; };
@@ -543,6 +548,8 @@ export function makeStory(game, ctx) {
   let fin = null;
   function finish() {
     if (fin) return; st.vars.done = true; advance(ST.DONE); save(); fin = { t: 0, ended: false };
+    // the last shot: the helicopter clear of the barrier, the island falling away behind it
+    { const h = heli(); if (game.reveal && !game.noCine && h && h.p && game.reveal.play({ p: h.p, live: true, force: true, title: 'Beyond the Barrier', sub: 'Captain Alex Rana · the only survivor', d0: 16, d1: 75, u0: 2, u1: 24, look: 0, sweep: 1.3, dur: 7.5 })) fin.wait = 7.8; }
     sayNow('Headquarters, this is Captain Rana, Raven-six. Do you copy? I am alive.', 4200, 'think'); setTimeout(() => say('…Raven-six? …We read you. My God, we read you.', 4200, 'HQ · radio'), 2000);
     audio.fanfare && audio.fanfare(); $('flash').style.transition = 'opacity 2s'; $('flash').style.opacity = 1; setTimeout(() => { $('flash').style.opacity = 0; }, 700);
     ui.setObjective('');
@@ -730,9 +737,46 @@ export function makeStory(game, ctx) {
     if (!on) { gate.lit = true; S._tg = []; for (const T of things) T.g.visible = false; for (const p of pages) p.g.visible = false; game.darkAmt = 0; ui.setObjective(''); game.heli && game.heli.repair && game.heli.repair(); }
     else { gate.lit = st.stage >= ST.LIGHT; S.dirty = true; }
   };
+  // ---- establishing shots (reveal.js): the first sight of each place of the story, once per save
+  const vol0 = (world.volcanoes || []).filter((v) => v.x < 0)[0], volP = (world.volcanoes || []).filter((v) => v.x > 0)[0];
+  const SHOTS_AT = [
+    // [id, world, place, trigger radius, title, line under it, camera: distance from..to, height from..to, look height, earliest stage]
+    ['barracks', 0, bkE, 62, 'The Ruined Barracks', 'Site 7 garrison', 58, 40, 9, 20, 3, 0],
+    ['temple', 0, P.temple, 75, 'The Ancient Temple', 'The centre point of the universe', 70, 46, 8, 26, 6, 0],
+    ['lighthouse', 0, lh && P.lighthouse, 70, 'The Lighthouse', 'Water crystal', 60, 44, 10, 34, 14, ST.SHARDS],
+    ['hamlet', 0, slots.hamlet, 70, 'The Ruined Village', 'Land crystal', 70, 48, 10, 26, 2, ST.SHARDS],
+    ['graves', 0, slots.graves, 62, 'The Graveyard', 'Soul crystal', 52, 36, 6, 18, 2, ST.SHARDS],
+    ['volcano', 0, vol0, vol0 ? vol0.Rb + 40 : 0, 'The Volcano', 'Fire crystal · first fragment', 230, 170, 40, 110, 50, ST.SHARDS],
+    ['colossus', 0, slots.colossus, 62, 'The Fallen Colossus', 'Fire crystal · second fragment', 54, 38, 8, 22, 5, ST.SHARDS],
+    ['colonnade', 0, slots.colonnade, 62, 'The Sunken Colonnade', 'Fire crystal · last fragment', 54, 38, 7, 20, 3, ST.SHARDS],
+    ['cave', 0, P.cave, 55, 'The Cave', 'Dark crystal', 50, 34, 8, 18, 3, ST.SHARDS],
+    ['jungle', 0, jungle, 80, 'The Darkest Jungle', 'Unified crystal', 66, 44, 14, 30, 3, ST.SHARDS],
+    ['mine', 0, slots.mine, 55, 'The Sealed Mine', 'The toolkit', 46, 30, 6, 16, 2, ST.PARTS],
+    ['past', 1, dn.portal, 60, 'The Past', 'The same island, long before', 40, 90, 10, 60, 6, ST.DINO],
+    ['lab', 1, slots.lab, 66, 'Chronos Research Lab', 'Still running', 58, 40, 8, 20, 3, ST.DINO],
+    ['pad', 1, ruins.heliSite || slots.pod, 60, 'The Helicopter Pad', 'The last way out', 50, 32, 7, 16, 2, ST.DINO],
+    ['hatch', 1, dn.hatch, 62, 'Raptor Hatchery', 'Rotor bearing', 48, 34, 9, 20, 1, ST.PARTS],
+    ['horn', 1, dn.horn, 70, 'Horned Nesting Ground', 'Fuel', 56, 40, 10, 22, 1, ST.PARTS],
+  ].filter((q) => q[2]);
+  let shotCool = 4;
+  function shotsTick(dt, dim, px, pz) {
+    if (!game.reveal || game.noCine || game.cine || game.dead || game.player.seated || !st.radio) return;
+    if ((shotCool -= dt) > 0) return; shotCool = 0.4;
+    const seen = st.vars.rv || (st.vars.rv = {});
+    for (const [id, w, p, r, title, sub, d0, d1, u0, u1, look, from] of SHOTS_AT) {
+      if (w !== dim || seen[id] || st.stage < from || Math.hypot(px - p.x, pz - p.z) > r) continue;
+      seen[id] = 1; save();
+      // not in the middle of a fight: the place is simply marked as seen
+      const hot = (L) => (L || []).some((a) => !a.dead && !a.dormant && (a.state === 'chase' || a.state === 'attack' || a.state === 'charge') && Math.hypot(a.x - px, a.z - pz) < 45);
+      if (hot(game.animals && game.animals.list) || hot(game.dinos && game.dinos.list)) return;
+      if (game.reveal.play({ p: { x: p.x, z: p.z }, title, sub, d0, d1, u0, u1, look, dur: id === 'past' || id === 'volcano' ? 6 : 4.6 })) shotCool = 8;
+      return;
+    }
+  }
   S.update = (t, dt, pl) => {
     if (!S.enabled) return;
     const dim = game.dimension || 0, px = pl.x, py = pl.y, pz = pl.z, heliSeated = heli() && heli().seated;
+    shotsTick(dt, dim, px, pz);
     if (!st.vars.done && dt > 0) st.t += dt;
     // collectibles
     for (const T of things) {
@@ -850,7 +894,7 @@ export function makeStory(game, ctx) {
     // darkness over the jungle and the mine
     { let dk = 0; if (dim === 0) for (const z of darkZones) { if ((z.id === 'jungle' && has(5)) || (z.id === 'colonnade' && (st.frag[2] || has(3))) || (z.id === 'mine' && st.tool)) continue; const d = Math.hypot(px - z.x, pz - z.z); dk = Math.max(dk, z.w * (1 - sstep(z.r * 0.45, z.r, d))); }
       darkSm += (dk - darkSm) * (1 - Math.exp(-dt * 1.4)); game.darkAmt = darkSm; }
-    if (fin) { fin.t += dt; if (fin.t > 4.5 && !fin.ended) { fin.ended = true; if (game.openEnding) game.openEnding(); } }
+    if (fin) { fin.t += dt; if (fin.t > (fin.wait || 4.5) && !fin.ended) { fin.ended = true; if (game.openEnding) game.openEnding(); } }
     tgT -= dt; if (tgT <= 0 || S.dirty) { tgT = 0.25; S.dirty = false; buildTargets(); ui.setObjective(objective(dim)); }
     guide(dt, pl, dim);
   };

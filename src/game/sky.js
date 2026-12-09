@@ -153,7 +153,7 @@ export class Sky {
     let lt = 0;
     if (dm > 0.001) {
       const mz = (zen[0] + zen[1] + zen[2]) / 3, mh = (hor[0] + hor[1] + hor[2]) / 3;
-      zen = zen.map((v, i) => lerp(v, mz * [0.16, 0.05, 0.3][i] + [0.004, 0, 0.012][i], dm)); hor = hor.map((v, i) => lerp(v, mh * [0.42, 0.1, 0.24][i] + [0.01, 0, 0.012][i], dm));
+      zen = zen.map((v, i) => lerp(v, mz * [0.16, 0.05, 0.3][i] + [0.004, 0, 0.012][i], dm)); hor = hor.map((v, i) => lerp(v, mh * [0.3, 0.13, 0.26][i] + [0.008, 0.002, 0.014][i], dm));   // a dusky plum, not neon
       if (dm > 0.5) { this._ltT = (this._ltT === undefined ? 6 : this._ltT) - dt; if (this._ltT <= 0) { this._ltT = 9 + Math.random() * 26; this._lt = 1; if (this.onLightning) this.onLightning(); } }
       this._lt = (this._lt || 0) * Math.exp(-dt * 6.5); lt = this._lt * dm * (0.55 + 0.45 * Math.abs(Math.sin(this._ltT * 37)));
       if (lt > 0.01) { zen = zen.map((v, i) => v + [0.26, 0.1, 0.5][i] * lt); hor = hor.map((v, i) => v + [0.4, 0.14, 0.45][i] * lt); }

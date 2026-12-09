@@ -53,6 +53,8 @@ import { LightPool } from './lights.js';
 import { smoothstep, clamp } from './noise.js';
 import { makeCrash } from './crash.js';
 import { Settings, ROWS } from './settings.js';
+import { makePost } from './postfx.js';
+import { makeReveal } from './reveal.js';
 import { Saves, makeSaver } from './save.js';
 import { makeTitle } from './title.js';
 import { bindUiSounds, hoverSound } from './uisfx.js';
@@ -179,6 +181,9 @@ async function boot() {
   const applyPR = () => { renderer.setPixelRatio(Math.max(0.4, userPR * autoScale)); renderer.setSize(innerWidth, innerHeight, false); };
   applyPR();
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
+  // the film look (postfx.js): bloom and grading. Off with ?nopost or the menu's 'Film look' switch.
+  const post = makePost(renderer, { on: !params.has('nopost') && !(Settings.has('fx') && Settings.get('fx') === 0) });
+  const warmIn = (fn) => { const b = post.bind(); try { return fn(); } finally { if (b) post.unbind(); } };   // shaders are built for the buffer they are drawn into
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap; renderer.shadowMap.autoUpdate = false;   // the shadow map is refreshed by the frame loop (every other frame at walking speed)
   TEX.aniso = Math.min(8, renderer.capabilities.getMaxAnisotropy());
   const scene = new THREE.Scene();
@@ -279,6 +284,7 @@ async function boot() {
     }, 130);
   }
   const game = { pool, grid, groundH, structures, sites, renderer, scene, camera, sky, terrain, water, world, fields, grass, place, fauna, player, audio, animals, dinos, volcano, dinoWorld, ruins, pos: player.pos, dead: false, dimension: 0, mode: selMode };
+  game.post = post;
   window.__game = game; game.world = world; game.customStatus = CUSTOM_STATUS; game.sites = sites; game.structures = structures;
   const vehicles = makeVehicles(scene, { pool, structures, grid, audio, camera, player, animals: creatures, game }); game.vehicles = vehicles; vehicles.onCoins = (n, why) => game.shop && game.shop.add(n, why);
   __T('vehicles');
@@ -307,7 +313,7 @@ async function boot() {
   game.sleep = () => { sky.setHours(7); };
   // a model that finishes loading after the game has started gets its shaders built and its textures sent to the graphics card at once,
   // off-screen, so the first time a bear or a tiger walks into view the game does not stall
-  globalThis.__warmObj = (root) => { try { root.traverse((n) => { if (!n.isMesh) return; for (const m of [].concat(n.material)) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) if (m && m[k]) renderer.initTexture(m[k]); }); if (renderer.compileAsync) renderer.compileAsync(root, camera, scene).catch(() => {}); else renderer.compile(root, camera, scene); } catch (e) { /* it will compile when first seen instead */ } };
+  globalThis.__warmObj = (root) => { try { root.traverse((n) => { if (!n.isMesh) return; for (const m of [].concat(n.material)) for (const k of ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'emissiveMap', 'aoMap', 'alphaMap']) if (m && m[k]) renderer.initTexture(m[k]); }); warmIn(() => { if (renderer.compileAsync) renderer.compileAsync(root, camera, scene).catch(() => {}); else renderer.compile(root, camera, scene); }); } catch (e) { /* it will compile when first seen instead */ } };
   // ---- night: after dark the dead do not keep to their graveyards. They rise wherever you are, more of them each night you have
   // lived through, and only a roof stops them: the cabin, the lighthouse, or the house you built. Overwatch calls it at dusk.
   const nightZone = wraiths.addZone({ x: 0, z: 0, r: 80, night: true }, 7); nightZone.off = true;
@@ -370,6 +376,7 @@ async function boot() {
   const story = makeStory(game, { scene, pool, audio, structures, sites, ruins, volcano, toast: (m, ms) => ui.toast(m, ms) });
   __T('story');
   const worldFilm = makeWorldFilm(game); game.worldFilm = worldFilm;
+  const reveal = makeReveal(game); game.reveal = reveal;
   const haunt = makeHaunt(game); game.haunt = haunt;
   __T('haunt');
   dinos.onKilled = (a) => story.onBossKill(a);
@@ -456,7 +463,7 @@ async function boot() {
   // ------------------------------------------------------------------ state machine
   let state = 'ready'; game.getState = () => state;
   // build the island's shaders in the background while the title is up (parallel compile where the browser has it), so pressing Start does not freeze
-  try { if (renderer.compileAsync) renderer.compileAsync(scene, camera).catch(() => {}); } catch (e) { /* older three */ }
+  try { warmIn(() => { if (renderer.compileAsync) renderer.compileAsync(scene, camera).catch(() => {}); }); } catch (e) { /* older three */ }
   const hideHUD = () => $('hud').classList.toggle('off');
   // Story: mortal, no flying, a fixed clock, supplies are used by hand from the bag, and the quest drives everything.
   // Open World: immortal, fly + time + weather + teleport, a full loadout, no objectives.
@@ -497,7 +504,7 @@ async function boot() {
     $('sDist').value = renderDist; $('vDist').textContent = renderDist >= 1800 ? 'Max' : renderDist + ' m';
     $('sScale').value = userPR; $('vScale').textContent = userPR.toFixed(2) + '×';
     $('sGrass').value = grass.shared.uDensity.value; $('vGrass').textContent = Math.round(grass.shared.uDensity.value * 100) + '%';
-    seg('segSpeed', sky.paused ? 0 : Math.round(sky.speed * 60)); seg('segWeather', sky.weatherTarget < 0.3 ? 0 : sky.weatherTarget < 0.8 ? 0.55 : 1); seg('segShadow', sky.shadows === false ? 0 : 1); seg('segHud', ui.full ? 1 : 0); seg('segHorror', haunt.level); seg('segMusic', Settings.get('music', 1)); seg('segMood', Settings.get('mood', 1)); seg('segAmbient', audio.ambient ? 1 : 0);
+    seg('segSpeed', sky.paused ? 0 : Math.round(sky.speed * 60)); seg('segWeather', sky.weatherTarget < 0.3 ? 0 : sky.weatherTarget < 0.8 ? 0.55 : 1); seg('segShadow', sky.shadows === false ? 0 : 1); seg('segFx', post.on ? 1 : 0); seg('segHud', ui.full ? 1 : 0); seg('segHorror', haunt.level); seg('segMusic', Settings.get('music', 1)); seg('segMood', Settings.get('mood', 1)); seg('segAmbient', audio.ambient ? 1 : 0);
   }
   // render distance: far terrain chunks and vegetation are dropped and the fog thickens to hide the edge
   let renderDist = 1800;
@@ -537,7 +544,7 @@ async function boot() {
   game.openEnding = () => { endingPending = true; };
   let shotUrl = null;
   function showShot() {
-    renderer.render(scene, camera);
+    post.render(scene, camera, null, 0);
     canvas.toBlob((b) => { if (!b) return; if (shotUrl) URL.revokeObjectURL(shotUrl); shotUrl = URL.createObjectURL(b); $('shotImg').src = shotUrl; $('shot').classList.remove('hidden'); }, 'image/png');
   }
   function closeShot() {
@@ -603,6 +610,7 @@ async function boot() {
   segOn('segSpeed', (v) => { sky.paused = v === 0; if (v) sky.speed = v / 60; });
   segOn('segWeather', (v) => { sky.setWeather(v); });
   segOn('segShadow', (v) => { Settings.set('shadow', v); sky.shadows = v === 1; });
+  segOn('segFx', (v) => { Settings.set('fx', v); post.on = v === 1; });
   segOn('segHud', (v) => { ui.setFull(v === 1); Settings.set('hud', v); });
   segOn('segAmbient', (v) => { Settings.set('ambient', v); audio.setAmbient(v === 1); ui.toast(v ? 'Nature sounds on' : 'Nature sounds off'); });
   // Mode: Peaceful = bright, calm music, nothing scary. Medium = music plus a tense drone when predators close in.
@@ -805,6 +813,7 @@ async function boot() {
     if (psdt > 0 && !player.seated && player._collideCreatures) player._collideCreatures(player.pos);   // an animal that walks into you stops at your body too
     if (game.cine) game.crash.update(sdt);
     if (worldFilm.on) worldFilm.update(dt);
+    reveal.update(dt);
     vehicles.update(psdt, U.uTime.value, envV);        // after the player so a driven camera is final before the sky, water and terrain follow it
     heli.update(psdt, U.uTime.value);
     homestead.update(psdt, U.uTime.value);
@@ -888,8 +897,9 @@ async function boot() {
     if (isTouch) $('tFire').classList.toggle('hidden', !(state === 'playing' && !player.seated && weapons.has()));
     if (game.skipRender) return;
     { const sh = sky.sun.shadow, fast = player.seated || player.speed > 7 || force; shadowTick++; renderer.shadowMap.needsUpdate = !sh.map || fast || DBG.has('noshthr') || (shadowTick & 1) === 0; }
-    renderer.render(scene, camera);
-    weapons.render(renderer);
+    post.toward(game.dimension ? 'past' : game.cine ? 'film' : 'day', Math.min(1, dt * 1.2));
+    post.kick *= Math.exp(-dt * 2.2); { const want = game.dead ? 1 : clamp(1 - health.hp / (health.max * 0.3), 0, 1); post.hurt += (want - post.hurt) * Math.min(1, dt * 3); }
+    post.render(scene, camera, () => weapons.render(renderer), t);
   }
   game.frame = frame;
   game.setCam = (x, y, z, yw, pt) => { player.pos.set(x, y, z); player.yaw = yw; player.pitch = pt; player.vel.set(0, 0, 0); };
@@ -902,7 +912,7 @@ async function boot() {
   setProgress(0.97, 'Preparing shaders'); await yieldUI();
   if (!params.has('nopre')) {
     const hid = []; scene.traverse((o) => { if (!o.visible) hid.push(o); }); hid.forEach((o) => { o.visible = true; });
-    try { await (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera))); } catch (e) { console.warn('compile', e); }
+    try { await warmIn(() => (renderer.compileAsync ? renderer.compileAsync(scene, camera) : Promise.resolve(renderer.compile(scene, camera)))); } catch (e) { console.warn('compile', e); }
     hid.forEach((o) => { o.visible = false; });
   }
   window.__ready = true;
