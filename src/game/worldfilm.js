@@ -17,6 +17,12 @@ function rayTex() {
   for (let i = 0; i < 26; i++) { const a = i / 26 * Math.PI * 2 + Math.sin(i * 7.3) * 0.1, w = 0.03 + (i % 3) * 0.022, L = 86 + (i * 37 % 40); const gr = g.createLinearGradient(0, 0, Math.cos(a) * L, Math.sin(a) * L); gr.addColorStop(0, 'rgba(255,240,190,.55)'); gr.addColorStop(1, 'rgba(255,220,140,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, 0); g.lineTo(Math.cos(a - w) * L, Math.sin(a - w) * L); g.lineTo(Math.cos(a + w) * L, Math.sin(a + w) * L); g.closePath(); g.fill(); }
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+function starTex() {                     // a flare: a hot core and long thin streaks, as a lens draws a point of great light
+  const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'); g.translate(256, 256); g.globalCompositeOperation = 'lighter';
+  const core = g.createRadialGradient(0, 0, 0, 0, 0, 120); core.addColorStop(0, 'rgba(255,252,235,1)'); core.addColorStop(0.18, 'rgba(255,226,150,.6)'); core.addColorStop(1, 'rgba(255,190,80,0)'); g.fillStyle = core; g.fillRect(-256, -256, 512, 512);
+  for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + Math.sin(i * 5.1) * 0.2, L = i % 7 === 0 ? 250 : 110 + (i * 53 % 110), w = i % 7 === 0 ? 5 : 2.2; g.save(); g.rotate(a); const gr = g.createLinearGradient(0, 0, L, 0); gr.addColorStop(0, 'rgba(255,246,214,.95)'); gr.addColorStop(1, 'rgba(255,210,120,0)'); g.fillStyle = gr; g.beginPath(); g.moveTo(0, -w); g.lineTo(L, 0); g.lineTo(0, w); g.closePath(); g.fill(); g.restore(); }
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function bladeTex() {
   const c = document.createElement('canvas'); c.width = 64; c.height = 256; const g = c.getContext('2d');
   const gr = g.createLinearGradient(0, 256, 0, 0); gr.addColorStop(0, 'rgba(255,236,170,.0)'); gr.addColorStop(0.12, 'rgba(255,240,190,.75)'); gr.addColorStop(1, 'rgba(255,220,140,0)');
@@ -30,21 +36,35 @@ export function buildGuide() {
   const body = person(GUIDE, { pose: 'stand' }); if (!body) return buildRobeGuide();
   const g = new THREE.Group(), add = THREE.AdditiveBlending, K = 1.8, B = body.userData.B;
   body.scale.setScalar(K); g.add(body);
-  const rim = (sh) => { sh.fragmentShader = sh.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  { float fr = pow(1.0 - abs(dot(normalize(normal), normalize(vViewPosition))), 2.4); totalEmissiveRadiance += vec3(1.0, 0.8, 0.46) * (0.1 + 2.6 * fr); }'); };
-  body.traverse((n) => { if (!n.isMesh) return; n.castShadow = false; n.frustumCulled = false; const m = n.material.clone(); m.color.setRGB(1.0, 0.86, 0.62); if (m.emissive) { m.emissive.setRGB(0.2, 0.12, 0.035); m.emissiveIntensity = 1; } m.roughness = 0.5; m.onBeforeCompile = rim; m.customProgramCacheKey = () => 'guideRim'; n.material = m; });
+  // the whole body is one substance: living gold, lit from inside. No cloth, no skin: amber in the hollows, yellow where it faces up,
+  // white-hot along every edge, with slow bands of brighter light climbing through it
+  const rim = (sh) => { sh.uniforms.uGT = GT; sh.fragmentShader = 'uniform float uGT;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  { vec3 gN = normalize(normal); float fr = pow(1.0 - abs(dot(gN, normalize(vViewPosition))), 2.0);
+    float fl = 0.5 + 0.5 * sin(vViewPosition.y * 5.0 + sin(vViewPosition.x * 4.0) * 1.5 - uGT * 1.6);
+    vec3 gold = mix(vec3(0.95, 0.4, 0.04), vec3(1.0, 0.8, 0.22), smoothstep(-0.35, 0.6, gN.y));
+    totalEmissiveRadiance += gold * (0.62 + 0.3 * fl * fl) + vec3(1.0, 0.9, 0.6) * fr * fr * 1.5; }`); };
+  body.traverse((n) => { if (!n.isMesh) return; n.castShadow = false; n.frustumCulled = false; const m = n.material.clone(); m.map = null; m.color.setRGB(0.3, 0.19, 0.04); if (m.emissive) m.emissive.setRGB(0, 0, 0); m.roughness = 0.35; m.metalness = 0.5; m.onBeforeCompile = rim; m.customProgramCacheKey = () => 'godGold'; n.material = m; });
   // arms a little away from the body, palms open: nothing hidden, nothing held
   body.updateMatrixWorld(true);
   turn(B.LeftArm, 0, 0, 1, ARM[0]); turn(B.RightArm, 0, 0, 1, -ARM[0]); turn(B.LeftForeArm, 0, 0, 1, ARM[1]); turn(B.RightForeArm, 0, 0, 1, -ARM[1]); turn(B.LeftForeArm, 1, 0, 0, -0.25); turn(B.RightForeArm, 1, 0, 0, -0.25);
   for (const sd of ['Left', 'Right']) if (B[sd + 'Foot']) turn(B[sd + 'Foot'], 1, 0, 0, 0.6);        // feet hang: it is not standing on anything
   body.updateMatrixWorld(true);
   const hv = new V3(); (B.Head || B.Neck || B.Spine).getWorldPosition(hv); const headY = hv.y + 0.08 * K, hipY = B.Hips.getWorldPosition(new V3()).y;
+  // what it wears is the same gold: a crown of rays, a short mantle over the shoulders, a long cloak down its back
+  { const goldM = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.3, 0.19, 0.04), roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide }); goldM.onBeforeCompile = rim; goldM.customProgramCacheKey = () => 'godGold';
+    const hy = hv.y, crown = new THREE.Group(); crown.position.set(hv.x, hy + 0.27, hv.z - 0.02); g.add(crown);
+    crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.195, 0.09, 28, 1, true), goldM));
+    for (let i = 0; i < 9; i++) { const a2 = (i / 9) * Math.PI * 2 + Math.PI / 9, tall = i % 2 ? 0.3 : 0.5, c = new THREE.Mesh(new THREE.ConeGeometry(0.035, tall, 4).translate(0, tall / 2, 0), goldM); c.position.set(Math.sin(a2) * 0.2, 0.04, Math.cos(a2) * 0.2); c.rotation.set(Math.cos(a2) * 0.22, 0, -Math.sin(a2) * 0.22); crown.add(c); }
+    const mantle = new THREE.Mesh(new THREE.LatheGeometry([[0.15, 0], [0.24, -0.06], [0.4, -0.2], [0.52, -0.42], [0.55, -0.5]].map(([r, y2]) => new THREE.Vector2(r, y2)), 30), goldM); mantle.position.set(hv.x, hy - 0.1, hv.z - 0.03); mantle.scale.set(1.08, 1, 0.66); g.add(mantle);
+    const cg = new THREE.PlaneGeometry(1, 1, 8, 14); { const p2 = cg.attributes.position; for (let i = 0; i < p2.count; i++) { const u = 0.5 - p2.getY(i), x = p2.getX(i); p2.setX(i, x * (0.95 + u * 1.0)); p2.setZ(i, -0.05 - u * 0.55 + 0.07 * Math.sin(x * 9 + u * 5) * u); } cg.computeVertexNormals(); }
+    const cloak = new THREE.Mesh(cg, goldM); cloak.scale.set(1, hy + 0.35, 1); cloak.position.set(hv.x, (hy - 0.3) / 2 - 0.25, hv.z - 0.2); g.add(cloak); }
   // a veil of light from the waist down, long past the feet
   { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,236,180,0)'); gr.addColorStop(0.2, 'rgba(255,226,150,.5)'); gr.addColorStop(0.75, 'rgba(255,205,110,.28)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 256);
     for (let i = 0; i < 22; i++) { const u = (i * 37 % 64); const g2 = x.createLinearGradient(0, 30, 0, 256); g2.addColorStop(0, 'rgba(255,246,214,.0)'); g2.addColorStop(0.3, 'rgba(255,246,214,.22)'); g2.addColorStop(1, 'rgba(255,246,214,0)'); x.fillStyle = g2; x.fillRect(u, 30, 1 + (i % 3), 226); }
     const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.x = 4;
     const prof = [[0.2, hipY + 0.25], [0.3, hipY], [0.36, hipY * 0.6], [0.5, hipY * 0.2], [0.72, -0.5], [0.95, -1.0]].map(([r, y]) => new THREE.Vector2(r, y));
     const vg = new THREE.LatheGeometry(prof, 36); { const p = vg.attributes.position; for (let i = 0; i < p.count; i++) { const y = p.getY(i), k = sm(hipY, -0.6, y), a = Math.atan2(p.getZ(i), p.getX(i)), f = 1 + k * (0.12 * Math.sin(a * 7) + 0.06 * Math.sin(a * 13 + 1)); p.setX(i, p.getX(i) * f); p.setZ(i, p.getZ(i) * f * 0.8); } }
-    for (const [sc, op] of [[1, 0.9], [1.25, 0.45]]) { const veil = new THREE.Mesh(vg, new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: add, depthWrite: false, side: THREE.DoubleSide, opacity: op })); veil.scale.set(sc, 1, sc); veil.userData.veil = sc; g.add(veil); } }
+    for (const [sc, op] of [[1, 0.42], [1.25, 0.18]]) { const veil = new THREE.Mesh(vg, new THREE.MeshBasicMaterial({ map: t, transparent: true, blending: add, depthWrite: false, side: THREE.DoubleSide, opacity: op })); veil.scale.set(sc, 1, sc); veil.userData.veil = sc; g.add(veil); } }
   const R = radiance(g, headY - 0.62 + 0.1);
   const fill = new THREE.PointLight(0xffe2b0, 14, 12, 1.6); fill.position.set(0, headY - 0.3, 2.6); g.add(fill);
   g.traverse((n) => { if (n.isMesh) { n.castShadow = false; n.frustumCulled = false; } });
@@ -52,31 +72,38 @@ export function buildGuide() {
     update(t, k = 1) {
       g.position.y = g.userData.y0 + 0.75 + Math.sin(t * 0.7) * 0.09; body.rotation.y = Math.sin(t * 0.25) * 0.05;
       for (const ch of g.children) if (ch.userData.veil) ch.rotation.y = t * 0.12 * (ch.userData.veil > 1 ? -1 : 1);
-      R.update(t, k); fill.intensity = 14 * k;
+      R.update(t, k); fill.intensity = 2.5 * k;
     } };
 }
-const GUIDE = 'male_adult_05', ARM = [0.18, 0.2];
+const GUIDE = 'male_adult_05', ARM = [0.18, 0.2], GT = { value: 0 };
 /** what burns behind it: a halo ring, slow rays, six long blades of light fanned like wings, the glow it hangs in, motes rising */
 function radiance(g, y) {
   const add = THREE.AdditiveBlending;
   const back = new THREE.Group(); back.position.set(0, y, -0.5); g.add(back);
   const halo = new THREE.Mesh(new THREE.TorusGeometry(0.78, 0.022, 8, 60), new THREE.MeshBasicMaterial({ color: 0xffe9a8 })); halo.position.set(0, 0.62, 0.1); back.add(halo);
   const halo2 = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.008, 6, 60), new THREE.MeshBasicMaterial({ color: 0xffd98a, transparent: true, opacity: 0.7 })); halo2.position.copy(halo.position); back.add(halo2);
-  const rays = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: rayTex(), blending: add, transparent: true, depthWrite: false, opacity: 0.5, side: THREE.DoubleSide })); rays.position.set(0, 0.5, -0.3); back.add(rays);
-  const rays2 = rays.clone(); rays2.material = rays.material.clone(); rays2.material.opacity = 0.3; rays2.scale.setScalar(1.5); rays2.position.z = -0.4; back.add(rays2);
+  const rays = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ map: rayTex(), blending: add, transparent: true, depthWrite: false, opacity: 0.16, side: THREE.DoubleSide })); rays.position.set(0, 0.5, -0.3); back.add(rays);
+  const rays2 = rays.clone(); rays2.material = rays.material.clone(); rays2.material.opacity = 0.09; rays2.scale.setScalar(1.5); rays2.position.z = -0.4; back.add(rays2);
   const bT = bladeTex(), blades = [];
-  for (let i = 0; i < 6; i++) { const sd = i < 3 ? -1 : 1, k = i % 3, b = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 3.4 - k * 0.5).translate(0, 1.7 - k * 0.25, 0), new THREE.MeshBasicMaterial({ map: bT, blending: add, transparent: true, depthWrite: false, opacity: 0.55 - k * 0.1, side: THREE.DoubleSide })); b.position.set(sd * 0.25, -0.2, -0.05 - k * 0.03); b.userData = { sd, k, base: sd * -(0.55 + k * 0.42) }; b.rotation.z = b.userData.base; back.add(b); blades.push(b); }
-  const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('rgba(255,244,205,.95)', 'rgba(255,205,105,.4)'), blending: add, depthWrite: false, transparent: true, opacity: 0.85 })); aura.position.set(0, y - 0.5, -0.9); aura.scale.set(9, 10, 1); g.add(aura);
+  for (let i = 0; i < 6; i++) { const sd = i < 3 ? -1 : 1, k = i % 3, b = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 3.4 - k * 0.5).translate(0, 1.7 - k * 0.25, 0), new THREE.MeshBasicMaterial({ map: bT, blending: add, transparent: true, depthWrite: false, opacity: 0.3 - k * 0.06, side: THREE.DoubleSide })); b.position.set(sd * 0.25, -0.2, -0.05 - k * 0.03); b.userData = { sd, k, base: sd * -(0.55 + k * 0.42) }; b.rotation.z = b.userData.base; back.add(b); blades.push(b); }
+  const aura = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex('rgba(255,244,205,.95)', 'rgba(255,205,105,.4)'), blending: add, depthWrite: false, transparent: true, opacity: 0.85 })); aura.position.set(0, y - 0.5, -0.9); aura.scale.set(6, 7, 1); g.add(aura);
   const pool = new THREE.Mesh(new THREE.CircleGeometry(2.6, 40).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: glowTex(), blending: add, transparent: true, depthWrite: false, opacity: 0.7 })); pool.position.y = -0.7; g.add(pool);
   const N = 90, mp = new Float32Array(N * 3), seed = []; for (let i = 0; i < N; i++) seed.push([Math.random() * 6.28, 0.5 + Math.random() * 2.4, Math.random(), 0.15 + Math.random() * 0.3]);
   const mg = new THREE.BufferGeometry(); mg.setAttribute('position', new THREE.BufferAttribute(mp, 3));
   const motes = new THREE.Points(mg, new THREE.PointsMaterial({ map: glowTex(), size: 0.13, transparent: true, blending: add, depthWrite: false, color: 0xffe6a6, sizeAttenuation: true })); motes.frustumCulled = false; g.add(motes);
   const key = new THREE.PointLight(0xffd58a, 60, 34, 1.6); key.position.set(0, y + 0.3, -1.6); g.add(key);
+  // a star of light at its heart, two ribbons of light circling it, and the six crystals of the island turning round it
+  const flare = new THREE.Sprite(new THREE.SpriteMaterial({ map: starTex(), blending: add, depthWrite: false, transparent: true, opacity: 0.9 })); flare.position.set(0, y - 0.55, -0.6); flare.scale.set(5, 5, 1); g.add(flare);
+  const ribbons = [0.5, -0.7].map((tilt, i) => { const m = new THREE.Mesh(new THREE.TorusGeometry(1.55 + i * 0.35, 0.022, 6, 90, Math.PI * 1.25), new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(2.4, 1.7, 0.6), transparent: true, opacity: 0.85, blending: add, depthWrite: false })); const h = new THREE.Group(); h.rotation.set(Math.PI / 2 + tilt, 0, i * 2); h.add(m); const o = new THREE.Group(); o.position.y = y - 0.9; o.add(h); g.add(o); return { o, m }; });
+  const shards = []; for (let i = 0; i < 6; i++) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.13).scale(1, 2.3, 1), new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(2.6, 2.2, 1.3) })), gl = new THREE.Sprite(new THREE.SpriteMaterial({ map: glowTex(), blending: add, depthWrite: false, transparent: true, opacity: 0.8 })); gl.scale.setScalar(0.9); m.add(gl); g.add(m); shards.push(m); }
   return { update(t, k) {
+    GT.value = t; flare.material.rotation = t * 0.06; flare.scale.setScalar(5 * (1 + 0.06 * Math.sin(t * 2.3)) * (0.7 + 0.3 * k)); flare.material.opacity = Math.min(1, 0.4 * k);
+    ribbons.forEach((r, i) => { r.o.rotation.y = t * (i ? -0.9 : 1.2); r.m.rotation.z = t * 0.4; });
+    shards.forEach((m, i) => { const a = t * 0.45 + i * Math.PI / 3; m.position.set(Math.cos(a) * 2.05, y - 0.8 + Math.sin(t * 0.9 + i * 1.7) * 0.35, Math.sin(a) * 2.05); m.rotation.y = t * 1.4 + i; });
     rays.rotation.z = t * 0.05; rays2.rotation.z = -t * 0.032; halo2.rotation.z = t * 0.3; halo.scale.setScalar(1 + 0.02 * Math.sin(t * 1.3));
     for (const b of blades) b.rotation.z = b.userData.base + b.userData.sd * 0.07 * Math.sin(t * 0.55 + b.userData.k * 0.8);
     for (let i = 0; i < N; i++) { const s = seed[i], u = (s[2] + t * s[3] * 0.25) % 1, r = s[1] * (0.5 + 0.5 * u); mp[i * 3] = Math.cos(s[0] + t * 0.2) * r; mp[i * 3 + 1] = -0.4 + u * 5.2; mp[i * 3 + 2] = Math.sin(s[0] + t * 0.2) * r * 0.8 - 0.2; } mg.attributes.position.needsUpdate = true;
-    aura.material.opacity = 0.85 * k; key.intensity = 60 * k;
+    aura.material.opacity = 0.22 * k; key.intensity = 16 * k;
   } };
 }
 
@@ -143,6 +170,7 @@ function buildRobeGuide() {
   };
 }
 
+const GOD_LINES = new Set([0, 1, 2, 10, 11, 13, 19]);
 export function makeWorldFilm(game) {
   const { scene, camera, player, groundH } = game;
   let F = null, guide = null, label = null;
@@ -257,7 +285,7 @@ export function makeWorldFilm(game) {
     camera.clearViewOffset(); camera.fov = player.baseFov || k.fov; camera.far = k.far; camera.updateProjectionMatrix();
     player.pos.set(k.x, k.y, k.z); player.yaw = k.yaw; player.pitch = k.pitch; if (player.vel) player.vel.set(0, 0, 0);
     game.sky.paused = false; game.sky.setHours(k.hours); game.sky.setWeather(k.wx || 0);
-    player.cine = false; game.cine = false; document.body.classList.remove('cine'); out.on = false; F = null;
+    player.cine = false; game.cine = false; game.godLook = false; document.body.classList.remove('cine'); out.on = false; F = null;
     if (game.setWorld) game.setWorld(0, k.x, k.z);
   };
   const _l = new V3();
@@ -272,6 +300,7 @@ export function makeWorldFilm(game) {
     const c = s.cam(e); lift(c, 1.2); camera.position.copy(c); _l.copy(s.look(e)); camera.lookAt(_l);
     player.pos.set(c.x, c.y, c.z); if (player.vel) player.vel.set(0, 0, 0);
     if (guide) { guide.update(F.T, s.fade ? 1 + 2.5 * sm(0.55, 1, k) : 1); guide.root.visible = true; }
+    game.godLook = GOD_LINES.has(F.li);                                  // where it is on screen the day goes dark round it, and it is the light
     if (beam) beam.material.opacity = 0.42 + 0.12 * Math.sin(F.T * 2.2);
     if (s.fade && F.white) { F.white.style.transition = 'none'; F.white.style.opacity = String(sm(0.72, 1, k) * 0.96); }
   };

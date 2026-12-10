@@ -902,7 +902,7 @@ async function boot() {
     if (game.skipRender) return;
     { const sh = sky.sun.shadow, fast = player.seated || player.speed > 7 || force; shadowTick++; renderer.shadowMap.needsUpdate = !sh.map || fast || DBG.has('noshthr') || (shadowTick & 1) === 0; }
     { const nm = noMap(); if (nm !== game._nm) { game._nm = nm; document.body.classList.toggle('nomap', nm); } }
-    post.toward(game.dimension ? 'past' : game.cine ? 'film' : 'day', Math.min(1, dt * 1.2));
+    post.toward(game.godLook ? 'god' : game.dimension ? 'past' : game.cine ? 'film' : 'day', Math.min(1, dt * (game.godLook ? 2.5 : 1.2)));
     post.kick *= Math.exp(-dt * 2.2); { const want = game.dead ? 1 : clamp(1 - health.hp / (health.max * 0.3), 0, 1); post.hurt += (want - post.hurt) * Math.min(1, dt * 3); }
     // Hidden things (sleeping animals with all their bones, far terrain, unused props) do not have their matrices recomputed:
     // three.js would walk every one of them each frame. They are caught up the frame they are shown again.
