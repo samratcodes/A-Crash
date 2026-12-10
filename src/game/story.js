@@ -990,7 +990,12 @@ export function makeStory(game, ctx) {
             return { x: p0.x, y, z: p0.z, lx: p0.x + Math.cos(yaw) * cp * 30, ly: y + Math.sin(pit) * 30, lz: p0.z + Math.sin(yaw) * cp * 30, fov: mix(62, 72, sm(6.4, END, tt)), fp: 1 };
           };
           let t0 = performance.now(), said = false, snd = null, ended = false; game.wakeHold = true; pl.active = false; pl.keys && pl.keys.clear(); pl.pitch = -0.5; game.wakePose = 0; game.wakeCam = camAt(0); document.body.classList.add('wake'); { const b = $('bars'); b && b.classList.add('on'); }
-          const fin = () => { if (ended) return; ended = true; game.wakeHold = false; game.wakeCam = null; game.wakePose = null; game.wakeLook = null; document.body.classList.remove('wake'); { const b = $('bars'); b && b.classList.remove('on'); } if (game.getState && game.getState() === 'playing') pl.active = true; removeEventListener('keydown', skip, true); done(); };
+          // his eyes: the lids part, fall shut once more, then open, and the world swims into focus
+          const cv = document.getElementById('view'), lids = [0, 1].map((k) => { const d = document.createElement('div'); d.style.cssText = 'position:fixed;left:-6vw;right:-6vw;height:58vh;background:#000;z-index:9;pointer-events:none;' + (k ? 'bottom:0;border-radius:50% 50% 0 0 / 16% 16% 0 0' : 'top:0;border-radius:0 0 50% 50% / 0 0 16% 16%'); document.body.appendChild(d); return d; });
+          const eyes2 = (tt) => { const open = tt < 0.5 ? 0 : tt < 1.3 ? 0.36 * sm(0.5, 1.3, tt) : tt < 1.9 ? mix(0.36, 0.04, sm(1.3, 1.9, tt)) : mix(0.04, 1, sm(1.9, 3.3, tt)), h = 58 * (1 - open); lids[0].style.height = lids[1].style.height = h.toFixed(2) + 'vh'; lids[0].style.display = lids[1].style.display = open >= 0.999 ? 'none' : '';
+            const b = 9 * (1 - sm(0.9, 4.6, tt)); if (cv) cv.style.filter = b > 0.15 ? 'blur(' + b.toFixed(1) + 'px)' : ''; };
+          eyes2(0);
+          const fin = () => { if (ended) return; ended = true; lids.forEach((d) => d.remove()); if (cv) cv.style.filter = ''; game.wakeHold = false; game.wakeCam = null; game.wakePose = null; game.wakeLook = null; document.body.classList.remove('wake'); { const b = $('bars'); b && b.classList.remove('on'); } if (game.getState && game.getState() === 'playing') pl.active = true; removeEventListener('keydown', skip, true); done(); };
           const skip = (e) => { if (e.code === 'Escape') { if (snd) try { snd.pause(); } catch (e2) { /* ignore */ } fin(); } }; addEventListener('keydown', skip, true);
           let last = t0; const step = (now) => {
             if (ended) return; const tt = typeof window !== 'undefined' && window.__wakeT != null ? window.__wakeT : (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now; pl.active = false; if (pl.keys) pl.keys.clear();
@@ -999,7 +1004,7 @@ export function makeStory(game, ctx) {
             { const dx = planeE.x - pl.pos.x, dz = planeE.z - pl.pos.z, yw = Math.atan2(-dx, -dz), pt = Math.atan2(groundH(planeE.x, planeE.z) + 2.0 - pl.pos.y, Math.hypot(dx, dz)); let dy = yw - pl.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const sp = Math.min(1, dt * 2.4); pl.yaw += dy * sp; pl.pitch += (Math.max(-0.5, Math.min(0.45, pt)) - pl.pitch) * sp; }
             game.wakePose = tt < 1.8 ? 0 : tt < 3.0 ? 0.4 * sm(1.8, 3.0, tt) : tt < 4.2 ? 0.4 + 0.32 * sm(3.0, 4.2, tt) : 0.72 + 0.28 * sm(4.2, 5.2, tt);
             game.wakeLook = Math.atan2(-(planeE.x - pl.pos.x), -(planeE.z - pl.pos.z));
-            game.wakeCam = camAt(tt);
+            game.wakeCam = camAt(tt); eyes2(tt);
             if (tt > END) return fin(); requestAnimationFrame(step);
           }; requestAnimationFrame(step);
         };

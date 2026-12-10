@@ -1,20 +1,29 @@
-// The opening cinematic of Story mode, all of it on the real island: the transport comes in low over the trees, a flock of birds goes
-// through its port engines, the crew calls a mayday, it belly-slides into the clearing, loses its tail and blows up; then the wreck
-// and the dead in it. Everything is procedural (a modelled aircraft, a CPU particle cloud for fire / smoke / dust / sparks, flying debris, sound),
+// The opening cinematic of Story mode, all of it on the real island, as the story tells it: the transport comes in towards the island
+// and, with nothing in the sky to see, "something goes terribly wrong": it flies into the barrier the island's spirits raised (the
+// player only learns what it was from the temple spirit, much later). The air ripples where it crosses, every engine dies at once,
+// the crew calls a mayday, it comes down in the clearing, loses its tail and blows up; then the wreck and the dead in it. Everything is procedural (a modelled aircraft, a CPU particle cloud for fire / smoke / dust / sparks, flying debris, sound),
 // the camera is scripted in two shots and the player is frozen. Space / Enter / click skips it.
 import * as THREE from 'three';
 import { FX } from './fx.js';
 import { buildPlane } from './plane_model.js';
 import { Settings } from './settings.js';
 
-// the one thing said in the whole opening: the call for help, after the birds have hit (recording: public/audio/vo/mayday.mp3)
-export const MAYDAY = { who: 'Raven-6 · radio', text: 'Mayday, mayday, mayday! Raven Six, bird strike! Two engines out, we are going down!' };
+// the one thing said in the whole opening: the call for help, once the aircraft has lost everything (recording: public/audio/vo/mayday.mp3)
+export const MAYDAY = { who: 'Raven-6 · radio', text: 'Mayday, mayday, mayday! Raven Six, total power failure! All engines out, we are going down!' };
 
 const V3 = THREE.Vector3;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const rr = (a, b) => a + Math.random() * (b - a);
 // where the wreck goes on burning, in its own frame (x along the hull towards the nose, z out to the side): beside it, never in the hold
+// the barrier as it shows for an instant: rings of light, strongest at the rim, running out from where it was touched
+let RIPPLE = null;
+function rippleTex() {
+  if (RIPPLE) return RIPPLE; const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), id = g.createImageData(512, 512), d = id.data;
+  for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { const r = Math.hypot(x - 255.5, y - 255.5) / 256, a = Math.atan2(y - 255.5, x - 255.5), i = (y * 512 + x) * 4;
+    const w = r < 1 ? Math.pow(r, 2.2) * (0.5 + 0.5 * Math.sin(r * 78 + Math.sin(a * 5) * 1.3)) * (1 - Math.pow(r, 14)) * (0.75 + 0.25 * Math.sin(a * 23 + r * 9)) : 0; d[i] = d[i + 1] = d[i + 2] = Math.min(255, w * 255); d[i + 3] = 255; }
+  g.putImageData(id, 0, 0); RIPPLE = new THREE.CanvasTexture(c); RIPPLE.colorSpace = THREE.SRGBColorSpace; return RIPPLE;
+}
 const SEATS = [[-6, 6.5], [4, -7], [9, 5.5], [-13, -5.5], [-1, 11], [13, -3.5]];
 
 // ------------------------------------------------------------------ particles
@@ -82,7 +91,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     const gC = groundH(C.x, C.z); C.y = gC;
     const gOf = (s) => Math.max(0, groundH(C.x + D.x * s, C.z + D.z * s));
     const P = (s) => new V3(C.x + D.x * s, 0, C.z + D.z * s);
-    const V0 = 82, S0 = -900, STD = -130, SL = 130, ACC = V0 * V0 / (2 * SL), T_TD = (STD - S0) / V0, T_SL = V0 / ACC, T_STOP = T_TD + T_SL, T_CUT = 9.0, T_EXP = T_STOP + 0.35, T_C = T_EXP + 3.3, T_FADE = T_C + 5.4, T_END = T_FADE + 1.3, TS = 3.0;
+    const V0 = 82, S0 = -900, STD = -130, SL = 130, ACC = V0 * V0 / (2 * SL), T_TD = (STD - S0) / V0, T_SL = V0 / ACC, T_STOP = T_TD + T_SL, T_CUT = 9.0, T_EXP = T_STOP + 0.35, T_C = T_EXP + 3.3, T_FADE = T_C + 5.4, T_END = T_FADE + 1.3, TS = 2.6;
     // camera spots: pick the side with fewer trees
     const pickSide = (a, b, hh) => { const p1 = P(a).addScaledVector(N, hh), p2 = P(a).addScaledVector(N, -hh); return treesAt(p1.x, p1.z) <= treesAt(p2.x, p2.z) ? 1 : -1; };
     const sideA = pickSide(-400, 0, 170), sideB = -sideA;
@@ -129,13 +138,9 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       const old = scene.getObjectByName('crashScar'); if (old) scene.remove(old);
       const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x3d2c1b, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, side: THREE.DoubleSide })); m.name = 'crashScar'; m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
       S.scar = { mesh: m, n, step }; }
-    // the flock: thirty big birds crossing the approach, drawn as three instanced meshes (bodies and two wings that beat)
-    { const sS = S0 + V0 * TS, at = P(sS).addScaledVector(N, -7.8), n = 30, dark = new THREE.MeshBasicMaterial({ color: 0x15140f, side: THREE.DoubleSide });
-      const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.5, 0, 0, -0.45, 2.1, 0, -0.15, 0, 0, 0.5, 2.1, 0, -0.15, 1.5, 0, 0.3], 3));
-      const body = new THREE.BoxGeometry(0.34, 0.3, 1.7), mk = (g) => { const m = new THREE.InstancedMesh(g, dark, n); m.frustumCulled = false; scene.add(m); return m; };
-      const vel = N.clone().multiplyScalar(-9.5 * sideA).addScaledVector(D, -5).setY(2.6), birds = [];
-      for (let i = 0; i < n; i++) birds.push({ o: new V3(rr(-13, 13), rr(-3.5, 3.5), rr(-9, 9)), ph: rr(0, 6), sp: rr(10, 13), away: new V3(rr(-1, 1), rr(-0.2, 1), rr(-1, 1)).normalize().multiplyScalar(rr(9, 22)), gone: i < 6 });
-      S.flock = { at, vel, birds, body: mk(body), wl: mk(wing), wr: mk(wing), dark, geos: [wing, body], yaw: Math.atan2(vel.x, vel.z), d: new THREE.Object3D() }; }
+    // the barrier, for the two seconds it can be seen: the air itself rippling outwards from the point where the aircraft goes through it
+    { const mk = (geo, map, col) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color: col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.frustumCulled = false; m.visible = false; scene.add(m); return m; };
+      S.barrier = { wall: mk(new THREE.PlaneGeometry(1, 1), rippleTex(), new THREE.Color().setRGB(0.8, 1.0, 1.25)), ring: mk(new THREE.RingGeometry(0.972, 1, 128), null, new THREE.Color().setRGB(1.7, 2.2, 2.9)), ring2: mk(new THREE.RingGeometry(0.985, 1, 128), null, new THREE.Color().setRGB(1.2, 1.6, 2.2)), on: false }; }
   };
 
   function planeState(t) {
@@ -215,26 +220,26 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     plane.root.rotation.x = -(pitchUp * (afterTD ? 0 : 1) + flare) + (afterTD ? 0.015 * Math.sin(uSl * 9) : 0.045 + 0.03 * Math.sin(t * 1.1));
     const hit = t >= S.TS, bankA = lerp(0.02, 0.3, sstep(S.TS, S.TS + 5.5, t)) * (1 - sstep(S.STD - 150, S.STD - 8, s)) + 0.015 * Math.sin(t * 2.3) + (afterTD ? 0.09 * Math.sin(uSl * 6) * Math.max(0, 1 - uSl / S.T_SL) + 0.16 * sstep(0.8, 1.8, uSl) * (S.slewDir || 1) : 0);
     plane.bank.rotation.z = bankA;
-    for (const p of plane.props) { p.ph += dt * (hit ? p.rate : 55) * (afterTD ? Math.max(0.08, 1 - uSl * 0.8) : 1); p.g.rotation.z = p.ph; }
+    for (const p of plane.props) { p.ph += dt * (hit ? Math.max(2.2, 55 * Math.exp(-(t - S.TS) * 1.5)) : 55) * (afterTD ? Math.max(0.08, 1 - uSl * 0.8) : 1); p.g.rotation.z = p.ph; }      // dead engines: every propeller winds down
     if (s >= 0 && !S.exploded && t > S.T_STOP) plane.root.position.set(C.x, y, C.z);
     // ---- fire and smoke from the engines while it is flying (and until it blows)
     const wp = new V3();
-    // ---- the birds, and the moment they go into the engines
-    if (S.flock) { const F = S.flock, d = F.d, tb = t - S.TS, c = F.at.clone(); c.y = heightAt(S.S0 + S.V0 * S.TS) + 1.2; c.addScaledVector(F.vel, tb);
-      F.birds.forEach((b, i) => {
-        const k = tb > 0 ? Math.min(1.6, tb) : 0; d.position.copy(c).add(b.o).addScaledVector(b.away, k * (1 + tb * 0.25)); const sc = b.gone && tb > 0 ? 0 : 1.15;
-        d.rotation.set(0, F.yaw, 0); d.scale.setScalar(sc); d.updateMatrix(); F.body.setMatrixAt(i, d.matrix);
-        const f = Math.sin(t * b.sp + b.ph) * 0.7; d.rotation.set(0, F.yaw, f); d.updateMatrix(); F.wl.setMatrixAt(i, d.matrix); d.rotation.set(0, F.yaw, Math.PI - f); d.updateMatrix(); F.wr.setMatrixAt(i, d.matrix);
-      });
-      F.body.instanceMatrix.needsUpdate = F.wl.instanceMatrix.needsUpdate = F.wr.instanceMatrix.needsUpdate = true;
-      if (tb > 6) { for (const m of [F.body, F.wl, F.wr]) scene.remove(m); F.geos.forEach((g) => g.dispose()); F.dark.dispose(); S.flock = null; } }
+    // ---- the barrier: nothing to see until the nose goes through it, then a ripple running out across the sky and blue fire crawling over the airframe
+    if (S.barrier && hit) { const B = S.barrier, tb = t - S.TS, u = tb / 2.3, e = 1 - (1 - Math.min(1, u)) ** 3;
+      if (!B.on) { B.on = true; const at = plane.root.position.clone().addScaledVector(D, 14); for (const m of [B.wall, B.ring, B.ring2]) { m.position.copy(at); m.lookAt(at.x + D.x, at.y, at.z + D.z); m.visible = true; } }
+      B.wall.scale.setScalar(50 + 620 * e); B.wall.material.opacity = 0.5 * (1 - Math.min(1, u)) ** 2;
+      B.ring.scale.setScalar(10 + 330 * e); B.ring.material.opacity = 0.5 * (1 - Math.min(1, u)) ** 1.5;
+      B.ring2.scale.setScalar(4 + 200 * (1 - (1 - Math.min(1, Math.max(0, u - 0.12))) ** 3)); B.ring2.material.opacity = 0.32 * (1 - Math.min(1, u)) ** 1.5 * (u > 0.12 ? 1 : 0);
+      if (tb < 1.25) { plane.root.updateMatrixWorld(true); const k = 1 - tb / 1.25, nn = Math.floor(260 * k * dt + Math.random());
+        for (let i = 0; i < nn; i++) { if (Math.random() < 0.62) wp.set(rr(-19.5, 19.5), 1.25 + rr(-0.3, 0.5), rr(0, 2.4)); else wp.set(rr(-2.1, 2.1), rr(-1.6, 2.2), rr(-17, 15)); wp.applyMatrix4(plane.bank.matrixWorld);
+          fire.emit(wp.x, wp.y, wp.z, D.x * v * 0.93 + rr(-5, 5), rr(-4, 5), D.z * v * 0.93 + rr(-5, 5), { life: rr(0.1, 0.3), s0: rr(1.2, 2.4), s1: 0.2, a: 0.75, drag: 1.5, c0: [0.6, 0.82, 1.0], c1: [0.15, 0.32, 1.0] }); } }
+      if (u >= 1) { for (const m of [B.wall, B.ring, B.ring2]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } S.barrier = null; } }
     if (hit && !S.struck) {
-      S.struck = true; S.flash = 0.16; S.shake = Math.max(S.shake, 0.35);
+      S.struck = true; S.flash = 0.2; S.shake = Math.max(S.shake, 0.4);                                 // every system on board dies in the same instant; the overload sets the port engines alight
       plane.eng.forEach((e) => { if (!e.burning && !e.hurt) return; e.g.updateWorldMatrix(true, false); wp.set(0, 0, 1.5).applyMatrix4(e.g.matrixWorld);
         burst(fire, e.burning ? 26 : 8, wp.x, wp.y, wp.z, 11, { life: 0.55, s0: 2.6, s1: 7, a: 0.5, drag: 1.4, c0: [1, 0.72, 0.3], c1: [0.8, 0.14, 0.02] }, 1);
         burst(smoke, e.burning ? 14 : 8, wp.x, wp.y, wp.z, 7, { ...POOF, life: 3.2, s0: 2.4, s1: 10, a: 0.8 }, 1); });
-      spawnDebris(5, wp.x, wp.y, wp.z, D.x * v * 0.5, D.z * v * 0.5, 7, 3);
-      audio.explosion && audio.explosion(0.75, 0); audio.thud && audio.thud(1.1);
+      audio.thunder && audio.thunder(); audio.thud && audio.thud(1.2);
       setTimeout(() => { if (S && !S.finished) audio.alarm && audio.alarm(); }, 350);
       // the call for help, once: over the radio, with its words on the screen
       setTimeout(() => { if (!S || S.finished || S.exploded) return;
@@ -244,7 +249,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
         let a = null; const vol = Math.max(0, Math.min(1, Number(Settings.get('vol', 0.55)) / 0.55));
         try { if (vol > 0) { a = new Audio('/audio/vo/mayday.mp3'); a.volume = vol; const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); } } catch (e) { a = null; }
         const off = () => { if (a) { try { a.pause(); } catch (e) { /* ignore */ } a = null; } sub.remove(); if (S && S.radio === off) S.radio = null; };
-        S.radio = off; setTimeout(off, 5200);
+        S.radio = off; setTimeout(off, 6200); if (a) a.addEventListener("ended", () => setTimeout(off, 500));
       }, 650);
     }
     if (!S.exploded && hit) {
@@ -378,7 +383,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     const fl = $('flash'); if (fl) fl.style.opacity = '0';
     S.hint.remove();
     scene.remove(S.plane.root); if (S.tailOff) scene.remove(S.plane.tail);
-    if (S.flock) { for (const m of [S.flock.body, S.flock.wl, S.flock.wr]) scene.remove(m); S.flock.geos.forEach((g) => g.dispose()); S.flock.dark.dispose(); S.flock = null; }
+    if (S.barrier) { for (const m of [S.barrier.wall, S.barrier.ring, S.barrier.ring2]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } S.barrier = null; }
     linger = { smoke: S.smoke, fire: S.fire, t: 0, C: S.C, D: S.D, N: S.N }; out.linger = true;
     for (const d of S.debris) { scene.remove(d.m); d.m.geometry.dispose(); }
     S.dbMats.forEach((m) => m.dispose());

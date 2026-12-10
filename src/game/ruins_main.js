@@ -131,7 +131,7 @@ function plane(kit, e, out) {
     }
     for (const [lx, lz, ry] of [[-6.2, 0.3, 0.6], [-5.1, -0.2, 1.9], [2.4, 0.4, 0.3]]) { st.put('crate2', boxG(0.9, 0.55, 0.6, 0.8), lx, FL + 0.28, lz, ry, 0, (R() - 0.5) * 0.3); }      // ammunition boxes thrown loose
     const hg = new THREE.Group(), [wx, wz] = st.W(0, 0); hg.position.set(wx, 0, wz); hg.rotation.y = -st.phi; g.add(hg);
-    const WHO = ['male_adult_05', 'business_male_02', 'pilot_male_01'], sat = W2.slice(0, 12);
+    const WHO = ['male_adult_05', 'business_male_02', 'pilot_male_01'], sat = W2.slice(0, 12); sat.push({ x: 8.35, z: 0.7, ry: Math.PI / 2 });      // twelve of the platoon, and the pilot at the controls
     loadPeople(WHO).then(() => sat.forEach((q, i) => { const b = person(WHO[i % 3], { burnt: true, soldier: 'a', helmet: i % 3 !== 1, pose: 'sleep', nod: 0.4 + (i % 4) * 0.12, loll: (i % 2 ? -1 : 1) * (0.3 + (i % 3) * 0.2) }); if (!b) return; b.position.set(q.x, FL, q.z); b.rotation.y = q.ry; b.traverse((n) => { n.castShadow = false; }); hg.add(b); bakePose(b); }));
   }
   st.colBox(-1.5, 1.5, 8.6, 0.36, FL + 1.0); st.colBox(-1.5, -1.5, 8.6, 0.36, FL + 1.0);                 // the seats along the walls; the middle of the hold stays clear
@@ -139,7 +139,7 @@ function plane(kit, e, out) {
   const ny = FL + 1.05; st.put('black', boxG(0.7, 0.95, 1.6, 1), 10.4, FL + 0.5, 0); st.colBox(10.4, 0, 0.4, 0.9, FL + 1.0);
   st.put('glowGreen', boxG(0.06, 0.3, 0.7, 1), 10.02, FL + 0.8, 0);
   tick.push(H.lantern(st, g, 9.4, 0, FL + 1.5, { glow: 'glowGreen', color: 0x78ff9a, base: 5, dist: 12, day: 0.6, size: 0.06 }));
-  st.put('bone', new THREE.SphereGeometry(0.17, 8, 6), 8.4, FL + 0.95, 0.7); st.put('bone', boxG(0.2, 0.5, 0.14, 1), 8.45, FL + 0.55, 0.7);   // the pilot
+  st.put('black', boxG(0.5, 0.5, 0.5, 1), 8.25, FL + 0.25, 0.7); st.put('black', boxG(0.1, 0.75, 0.5, 1), 8.02, FL + 0.85, 0.7);            // the pilot's seat (he is still in it: see the bodies above)
   H.rubble(st, -22, 0, 12, 7, { mat: 'metal', s: 0.9 }); H.rubble(st, 5, -9, 6, 3, { mat: 'metal', s: 0.8 });
   st.put('ash', new THREE.CircleGeometry(7, 18).rotateX(-Math.PI / 2), -2, gh + 0.04, 0);
   // the compass is inside: on the first seat by the aisle, a few steps in from the break in the hull

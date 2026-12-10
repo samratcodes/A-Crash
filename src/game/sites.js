@@ -1,4 +1,5 @@
 // Explorable sites: ancient temple and hidden cave.
+import { weather } from './skin.js';
 import { makePortal } from './portal.js';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -126,8 +127,8 @@ export function buildSites(scene, ctx) {
   const blocks = bakeStone('blocks', 11), rockT = bakeStone('rock', 23);
   const stoneBase = blocks.albedo, stoneN = blocks.normal;
   const mats = {
-    stone: new THREE.MeshStandardMaterial({ map: blocks.albedo, normalMap: blocks.normal, roughness: 0.95 }),
-    dark: new THREE.MeshStandardMaterial({ map: blocks.albedo, normalMap: blocks.normal, color: 0x9a948a, roughness: 0.96 }),
+    stone: weather(new THREE.MeshStandardMaterial({ map: blocks.albedo, normalMap: blocks.normal, roughness: 0.95 }), { k: 0.85 }),      // old stone: stained and green with damp (skin.js)
+    dark: weather(new THREE.MeshStandardMaterial({ map: blocks.albedo, normalMap: blocks.normal, color: 0x9a948a, roughness: 0.96 }), { k: 0.85 }),
     moss: new THREE.MeshStandardMaterial({ color: 0x4f6b33, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -4 }),
     gold: new THREE.MeshStandardMaterial({ color: 0xc89a30, emissive: 0xd8a030, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.8 }),
     wood: new THREE.MeshStandardMaterial({ map: bt.planks.albedo, normalMap: bt.planks.normal, color: 0xffffff, roughness: 0.95, side: THREE.DoubleSide }),

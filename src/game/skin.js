@@ -116,3 +116,24 @@ export function relief(mat, { size = 1.6, k = 0.26, bump = 0.5 } = {}) {
   mat.customProgramCacheKey = () => 'relief';
   return mat;
 }
+
+// ---- masonry that has stood in the rain for years. weather() works on any wall material, with or without its own textures: dark
+// streaks run down the faces, blotches of green damp spread across them, and the whole surface varies in tone from metre to metre.
+// Floors and roofs (anything facing up) only get the change of tone.
+export function weather(mat, { k = 1 } = {}) {
+  if (mat.userData.weather) return mat; mat.userData.weather = true;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uGrit = { value: gritTex() }; sh.uniforms.uWeaK = { value: k };
+    sh.vertexShader = 'varying vec3 vWeaP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  { vec4 wq = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  wq = instanceMatrix * wq;\n  #endif\n  vWeaP = (modelMatrix * wq).xyz; }');
+    sh.fragmentShader = 'varying vec3 vWeaP;\nuniform sampler2D uGrit;\nuniform float uWeaK;\n' + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  { vec3 wA = abs(normalize(cross(dFdx(vWeaP), dFdy(vWeaP)))); float wSide = 1.0 - smoothstep(0.45, 0.8, wA.y), wU = wA.x > wA.z ? vWeaP.z : vWeaP.x;
+    float wS = texture2D(uGrit, vec2(wU * 0.21, vWeaP.y * 0.013)).g * 0.6 + texture2D(uGrit, vec2(wU * 0.057 + 0.4, vWeaP.y * 0.021 + 0.3)).g * 0.4;     // columns of stain: each its own width, length and strength
+    float wB = texture2D(uGrit, vec2(wU, vWeaP.y) * 0.043 + 0.17).g, wT = texture2D(uGrit, vec2(wU + vWeaP.y * 0.3, vWeaP.y - wU * 0.3) * 0.0125 + 0.6).g;
+    vec3 wC = diffuseColor.rgb * (1.0 + (wT - 0.5) * 0.36);
+    wC = mix(wC, wC * vec3(0.46, 0.45, 0.42), smoothstep(0.52, 0.74, wS) * 0.6 * wSide * uWeaK);
+    wC = mix(wC, wC * vec3(0.6, 0.7, 0.5), smoothstep(0.55, 0.78, wB) * 0.45 * wSide * uWeaK);
+    diffuseColor.rgb = wC; }`);
+  };
+  mat.customProgramCacheKey = () => 'weather';
+  return mat;
+}

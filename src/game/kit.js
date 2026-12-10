@@ -1,6 +1,6 @@
 // Shared building kit for the extra ruins / artifacts on both islands: materials, a local-frame "Site" helper that merges geometry per material
 // and registers colliders with the shared structures, plus a sign texture and glow helpers.
-import { relief } from './skin.js';
+import { relief, weather } from './skin.js';
 import * as THREE from 'three';
 import { groundH } from './world.js';
 import { mulberry32 } from './noise.js';
@@ -68,7 +68,7 @@ export function makeKit(scene, ctx) {
     skin: stdMat(0x7a5a45, 0.9), webbing: stdMat(0x5a231c, 1, { side: THREE.DoubleSide }),
     // a burn mark on the ground: soot at the heart fading out into the grass (its see-through edge is in the geometry: scorchGeo)
     scorch: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
-    concrete: cc ? new THREE.MeshStandardMaterial({ map: cc.albedo, normalMap: cc.normal, color: 0xc4c4bc, roughness: 0.97 }) : stdMat(0x9b9d95, 0.97), concreteD: cc ? new THREE.MeshStandardMaterial({ map: cc.albedo, normalMap: cc.normal, color: 0x8a8a84, roughness: 0.98 }) : stdMat(0x6a6c66, 0.97), hazard: stdMat(0xd2ac1c, 0.7), glowRed: new THREE.MeshBasicMaterial({ color: 0xff3b30 }), tank: stdMat(0xa8d4c8, 0.05, { metalness: 0.1, transparent: true, opacity: 0.28, side: THREE.DoubleSide }), leaf: stdMat(0x2f4a24, 1, { side: THREE.DoubleSide }),
+    concrete: cc ? weather(new THREE.MeshStandardMaterial({ map: cc.albedo, normalMap: cc.normal, color: 0xc4c4bc, roughness: 0.97 })) : stdMat(0x9b9d95, 0.97), concreteD: cc ? weather(new THREE.MeshStandardMaterial({ map: cc.albedo, normalMap: cc.normal, color: 0x8a8a84, roughness: 0.98 })) : stdMat(0x6a6c66, 0.97), hazard: stdMat(0xd2ac1c, 0.7), glowRed: new THREE.MeshBasicMaterial({ color: 0xff3b30 }), tank: stdMat(0xa8d4c8, 0.05, { metalness: 0.1, transparent: true, opacity: 0.28, side: THREE.DoubleSide }), leaf: stdMat(0x2f4a24, 1, { side: THREE.DoubleSide }),
   };
   /** Local frame (lx, lz) rotated by phi around (ox, oz). Add geometry by material key and call done() once. */
   function Site(ox, oz, phi, y0 = groundH(ox, oz)) {

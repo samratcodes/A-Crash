@@ -399,6 +399,8 @@ function airport() {
   const MEN = ['male_adult_05', 'female_adult_04', 'business_male_02', 'pilot_male_01', 'male_adult_01', 'female_adult_01', 'pilot_male_02'], SP = 1.35;
   { let foot = 0; for (let i = 0; i < 3; i++) foot += Math.hypot(file[i + 1][0] - file[i][0], file[i + 1][2] - file[i][2]);
     for (let i = 0; i < 13; i++) { const w = boarder(MEN[i % MEN.length], file, SP, foot + 3.5 - i * 2.7 + (R() - 0.5) * 0.5, { soldier: i % 2 ? 'b' : 'a' }); if (w) { scene.add(w); walkers.push(w); } } }
+  // the take-off roll kicks up what lies on the runway: a train of dust behind the aircraft until the wheels leave the ground
+  const dustT = puffTex(), dust = []; for (let i = 0; i < 34; i++) { const d = sprite(dustT, 0xcbbfa6, 1, -190, -50, 0, 0, false); d.visible = false; scene.add(d); dust.push(d); }
   const look = new THREE.Vector3(), fwd = new THREE.Vector3();
   return {
     scene, cam,
@@ -407,12 +409,14 @@ function airport() {
       if (line < 1) for (const w of walkers) { w.visible = true; w.userData.walk(t); }
       if (term.userData.flag) term.userData.flag.rotation.y = Math.PI / 2 + 0.3 + Math.sin(t * 2.1) * 0.12;
       if (line === 0) {                                                                             // the army base at first light, from across the apron: the trucks, the platoon in single file, the transport with its ramp down
-        park(); if (ramp) ramp(1); const k = ease(sat(lt / 5.2)); cam.fov = 29; cam.position.set(lerp(47, 52, k), lerp(2.3, 2.6, k), lerp(75, 69, k)); look.set(lerp(96, 94, k), 4.2, 15);
+        park(); if (ramp) ramp(1); for (const d of dust) d.visible = false; const k = ease(sat(lt / 5.2)); cam.fov = 29; cam.position.set(lerp(47, 52, k), lerp(2.3, 2.6, k), lerp(75, 69, k)); look.set(lerp(96, 94, k), 4.2, 15);
       } else {                                                                                      // the take-off roll and rotation
         if (ramp) ramp(0); for (const w of walkers) w.visible = false;
         const a = 5.2, tt = lt + 5.6, z = -640 + 0.5 * a * tt * tt, v = a * tt, up = Math.max(0, tt - 9.2);
         P.position.set(-190, GEAR_Y + up * up * 3.4, z); P.rotation.set(-Math.min(0.2, Math.max(0, tt - 8.4) * 0.16), 0, 0);
-        cam.fov = 30; cam.position.set(-236, 2.1, -398); look.set(-190, P.position.y + 1, z + v * 0.2);            // from the far side of the runway, the sun behind the camera and the base beyond the aircraft
+        cam.fov = 30; cam.position.set(-236, 2.1, -398); look.set(-190, P.position.y + 1, z + v * 0.2);
+        dust.forEach((d, i) => { const b = i * 0.17 + 5.6, age = tt - b - (i % 3) * 0.05, on = age > 0 && age < 2.6 && b < 9.3; d.visible = on; if (!on) return; const zb = -640 + 0.5 * a * b * b - 15, k = age / 2.6;
+          d.position.set(-190 + Math.sin(i * 12.9) * 5 * (0.4 + k), 1.2 + age * 2.4, zb - age * 6); d.scale.setScalar(7 + age * 10); d.material.opacity = 0.3 * Math.min(1, age * 5) * (1 - k) ** 1.4; });            // from the far side of the runway, the sun behind the camera and the base beyond the aircraft
       }
       if (line === 0) sun.target.position.set(100, 0, 16); else sun.target.position.copy(P.position);                 // the shadow map covers the column and the aircraft, then follows the take-off
       sun.position.copy(sun.target.position).addScaledVector(sunDir, 220);

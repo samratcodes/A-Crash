@@ -27,7 +27,13 @@ export function barracks(kit, e, out) {
     const piece = (b0, b1, y0, y1) => { if (b1 - b0 < 0.02 || y1 - y0 < 0.02) return; const m = (b0 + b1) / 2, L = b1 - b0, hh = y1 - y0;
       if (axis === 'x') { S.put(mat, boxG(L, hh, th, 1.4), m, y0 + hh / 2, at); if (col) S.colBox(m, at, L / 2, th / 2, y1, 0, y0 - 0.2); }
       else { S.put(mat, boxG(th, hh, L, 1.4), at, y0 + hh / 2, m); if (col) S.colBox(at, m, th / 2, L / 2, y1, 0, y0 - 0.2); } };
-    for (const [b0, b1, sill, top] of cut) { piece(p, b0, yb, yb + h); if (sill > 0) piece(b0, b1, yb, yb + sill); piece(b0, b1, yb + top, yb + h); p = b1; }
+    // every opening is finished as a builder would have left it: a steel frame, a concrete sill under a window, what is left of the glass
+    const pb = (key, la, lh, lt, a, y) => (axis === 'x' ? S.put(key, boxG(la, lh, lt, 1), a, y, at) : S.put(key, boxG(lt, lh, la, 1), at, y, a));
+    const trim = (b0, b1, sill, top) => { const L = b1 - b0, hh = top - sill, mid = (b0 + b1) / 2, D = th + 0.09, y0 = yb + sill;
+      pb('rust', 0.07, hh, D, b0 + 0.035, y0 + hh / 2); pb('rust', 0.07, hh, D, b1 - 0.035, y0 + hh / 2); pb('rust', L, 0.07, D, mid, yb + top - 0.035);
+      if (sill > 0) { pb('rust', L, 0.06, D, mid, y0 + 0.03); pb('rust', 0.045, hh, 0.05, mid, y0 + hh / 2); pb('rust', L, 0.045, 0.05, mid, y0 + hh * 0.62); pb('concreteD', L + 0.26, 0.09, th + 0.28, mid, y0 - 0.045);
+        if (R() < 0.6) pb('glass', L * 0.44, hh * 0.3, 0.014, b0 + 0.07 + L * 0.22, y0 + 0.06 + hh * 0.15); if (R() < 0.35) pb('glass', L * 0.3, hh * 0.22, 0.014, b1 - 0.07 - L * 0.15, yb + top - 0.07 - hh * 0.11); } };
+    for (const [b0, b1, sill, top] of cut) { piece(p, b0, yb, yb + h); if (sill > 0) piece(b0, b1, yb, yb + sill); piece(b0, b1, yb + top, yb + h); trim(b0, b1, sill, top); p = b1; }
     piece(p, a1, yb, yb + h);
   }
   // a rectangular block: x0..x1, z0..z1. gaps per side: { px: [...], nx: [...], pz: [...], nz: [...] }
@@ -156,6 +162,25 @@ export function barracks(kit, e, out) {
     st.put('rust', boxG(4.0, 0.08, 1.3, 1), -1.6, yb - 0.02, z); st.put('metal', boxG(4.0, 0.04, 0.04, 1), -1.6, yb + 1.0, z + 0.62);
     for (const x of [-3.5, 0.3, 3.5, 6.5]) { const y = Math.min(yb, gA + (yb - gA) * Math.max(0, (9.6 - x) / 9.2)); st.put('rust', boxG(0.08, y - gA, 0.08, 1), x, gA + (y - gA) / 2, z + 0.55); }
     slot('barracks_stairs', 9.9, -8.1, gA + 0.2); }
+  // ---- what years of standing empty have done to the outside
+  // roofs: a kerb round each flat roof, vent pipes, the mast and dish the control room's radio section used, a water tank on its legs
+  { const kerb = (S, x0, x1, z0, z1, y) => { for (const [cx, cz, w, d] of [[(x0 + x1) / 2, z0, x1 - x0, 0.24], [(x0 + x1) / 2, z1, x1 - x0, 0.24], [x0, (z0 + z1) / 2, 0.24, z1 - z0], [x1, (z0 + z1) / 2, 0.24, z1 - z0]]) S.put('concreteD', boxG(w, 0.36, d, 1.4), cx, y + 0.18, cz); };
+    kerb(st, -21.1, -10.9, -17.1, -8.9, gC + 3.45); kerb(su, -4.2, 10.2, 8.8, 17.2, gBd + 6.55); kerb(su, -4.2, 10.2, -17.2, -8.8, gA + 6.55);
+    const rA = gA + 6.55, rB = gBd + 6.55;
+    su.put('rust', cylG(0.05, 0.08, 6.0, 6, 1), 7.6, rA + 3.0, -15.2); su.put('metal', boxG(1.7, 0.04, 0.04, 1), 7.6, rA + 4.9, -15.2); su.put('metal', boxG(1.1, 0.04, 0.04, 1), 7.6, rA + 5.5, -15.2); su.put('metal', boxG(0.04, 0.04, 1.3, 1), 7.6, rA + 5.2, -15.2);
+    for (const [ox, oz] of [[2.4, 1.6], [-2.2, 1.4], [0.4, -1.5]]) { const L = Math.hypot(ox, oz, 4.4); su.put('metal', cylG(0.012, 0.012, L, 4, 1), 7.6 + ox / 2, rA + 2.2, -15.2 + oz / 2, Math.atan2(ox, oz), Math.atan2(Math.hypot(ox, oz), 4.4), 0); }      // guy wires
+    su.put('metal', new THREE.SphereGeometry(0.62, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.34), 4.6, rA + 1.0, -15.6, 0.6, -1.15, 0); su.put('rust', cylG(0.05, 0.05, 0.9, 6, 1), 4.6, rA + 0.45, -15.6);
+    for (const [x, z, S, y] of [[0.5, -11, su, rA], [-2, -14, su, rA], [3, 12, su, rB], [-1.5, 14.5, su, rB], [-14, -15, st, gC + 3.45]]) { S.put('rust', cylG(0.13, 0.13, 0.9, 8, 1), x, y + 0.45, z); S.put('rust', cylG(0.22, 0.22, 0.06, 8, 1), x, y + 0.95, z); }
+    su.put('rust', cylG(0.95, 0.95, 1.4, 14, 1), 7.2, rB + 1.5, 13.2); for (const [ox, oz] of [[-0.6, -0.6], [0.6, -0.6], [-0.6, 0.6], [0.6, 0.6]]) su.put('rust', boxG(0.08, 0.8, 0.08, 1), 7.2 + ox, rB + 0.4, 13.2 + oz); su.put('metal', cylG(0.03, 0.03, 0.8, 5, 1), 6.2, rB + 0.4, 13.2);
+    // the parade ground: bare, trodden earth between the buildings, laid to the lie of the land
+    { const dirt = (lx, lz, Rr, seed, rgb) => { const ge = scorchGeo(Rr, seed), P = ge.attributes.position, C = ge.attributes.color, y0 = gy(lx, lz); for (let i = 0; i < P.count; i++) { P.setY(i, gy(lx + P.getX(i), lz + P.getZ(i)) - y0); const k = 0.85 + 0.3 * R(); C.setXYZ(i, rgb[0] * k, rgb[1] * k, rgb[2] * k); C.setW(i, C.getW(i) * 0.92); } st.put('scorch', ge, lx, y0 + 0.07, lz); };
+      dirt(-4, 0, 13, 3, [0.3, 0.24, 0.16]); dirt(15, 0, 9, 5, [0.28, 0.23, 0.16]); dirt(-16, 2, 7, 7, [0.26, 0.22, 0.16]); }
+    // what was dropped and never picked up: lumps of fallen concrete, drums, tyres, a stack of rotting crates
+    for (let i = 0; i < 12; i++) { const side = R() < 0.5 ? -1 : 1, x = -3 + R() * 12, z = side > 0 ? 8.2 - R() * 1.6 : -(6.9 - R() * 0.9), s2 = 0.25 + R() * 0.45; st.put('concreteD', boxG(s2 * 1.4, s2 * 0.7, s2, 1), x, gy(x, z) + s2 * 0.3, z, R() * 3, (R() - 0.5) * 0.6, (R() - 0.5) * 0.6); }
+    for (const [x, z] of [[11.2, 6.2], [11.9, 7.0], [-9.5, -7.6]]) H.barrel(st, x, z, 'rust');
+    for (const [x, z, flat] of [[12.4, -6.4, 1], [12.9, -5.6, 0], [-9.8, 6.9, 1]]) st.put('dark', new THREE.TorusGeometry(0.38, 0.14, 6, 14), x, gy(x, z) + (flat ? 0.14 : 0.5), z, R() * 3, flat ? Math.PI / 2 : 0.15, 0);
+    for (const [x, z, k] of [[13.4, 7.6, 0], [13.5, 7.7, 1], [14.3, 7.2, 0]]) st.put('crate', boxG(0.9, 0.6, 0.7, 1), x, gy(x, z) + 0.3 + k * 0.6, z, 0.3 + k * 0.4, 0, k ? 0.06 : 0); }
+
   // inside the quarters: bunks under the back wall, lockers, a table with a candle stub, the things they left
   for (const x of [-2.3, 0.6, 3.5, 6.4]) bunk(st, x, -16.2, gA);
   bunk(st, -3.1, -12.0, gA, Math.PI / 2);
