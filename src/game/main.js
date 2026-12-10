@@ -902,8 +902,15 @@ async function boot() {
     { const nm = noMap(); if (nm !== game._nm) { game._nm = nm; document.body.classList.toggle('nomap', nm); } }
     post.toward(game.dimension ? 'past' : game.cine ? 'film' : 'day', Math.min(1, dt * 1.2));
     post.kick *= Math.exp(-dt * 2.2); { const want = game.dead ? 1 : clamp(1 - health.hp / (health.max * 0.3), 0, 1); post.hurt += (want - post.hurt) * Math.min(1, dt * 3); }
+    // Hidden things (sleeping animals with all their bones, far terrain, unused props) do not have their matrices recomputed:
+    // three.js would walk every one of them each frame. They are caught up the frame they are shown again.
+    mwScan(scene, 0);
+    const _r0 = performance.now();
     post.render(scene, camera, () => weapons.render(renderer), t);
+    prof.render += performance.now() - _r0;
   }
+  const prof = game.prof = { frame: 0, render: 0, n: 0 };
+  function mwScan(o, d) { const ch = o.children; for (let i = 0; i < ch.length; i++) { const c = ch[i], k = c.children.length; if (k === 0) continue; const want = c.visible || k < 4 || !!c.isCamera || !!c.isLight; if (c.matrixWorldAutoUpdate !== want) c.matrixWorldAutoUpdate = want; if (want && d < 3) mwScan(c, d + 1); } }
   game.frame = frame;
   game.setCam = (x, y, z, yw, pt) => { player.pos.set(x, y, z); player.yaw = yw; player.pitch = pt; player.vel.set(0, 0, 0); };
   game.setTime = (h) => { sky.setHours(h); sky.paused = true; };
@@ -944,14 +951,14 @@ async function boot() {
     if (window.__manual || state === 'ready') return;
     if (prWant !== autoScale) { autoScale = prWant; applyPR(); }
     if (state === 'playing') farCullTick(dt);
-    frame(dt, false);
+    { const _f0 = performance.now(); frame(dt, false); prof.frame += performance.now() - _f0; prof.n++; }
     perfT += dt; perfN++; clk += dt;
     if (perfT > 2 && state === 'playing') {
       const ms = perfT / perfN * 1000, win = perfT; perfT = 0; perfN = 0;
-      if (ms > 21.5 && autoScale > 0.5) {
-        prWant = Math.max(0.5, Math.round((autoScale - (ms > 40 ? 0.2 : 0.1)) * 10) / 10); calmT = 0; ceilT = clk;
+      if (ms > 31 && autoScale > 0.6) {   // resolution is only given up below ~30 fps: a sharp picture at 30 beats a blurred one at 35
+        prWant = Math.max(0.6, Math.round((autoScale - (ms > 50 ? 0.2 : 0.1)) * 10) / 10); calmT = 0; ceilT = clk;
         if (clk - lastUp < 25) ceilS = prWant;
-      } else if (ms < 17.4 && autoScale < ceilS) {
+      } else if (ms < 24 && autoScale < ceilS) {
         calmT += win;
         if (calmT >= 6) { prWant = Math.min(ceilS, Math.round((autoScale + 0.1) * 10) / 10); calmT = 0; lastUp = clk; }
       } else calmT = 0;
