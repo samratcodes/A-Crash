@@ -974,48 +974,36 @@ export function makeStory(game, ctx) {
       const afterCrash = () => {
         st.intro = true; save();
         { const tg = slots.plane || planeE || startLoc; game.tele(startLoc.x, startLoc.z, 0, Math.atan2(-(tg.x - startLoc.x), -(tg.z - startLoc.z))); }
-        game.sky.setHours(7.4); game.sky.setWeather(0.15); game.sky.wxT = 240;      // a clear, low morning sun: he has to be able to see the mountain
-        // no music from the crash until he is on his feet: first the cabin and the people in it, then his eyes open
+        game.sky.setHours(8.15); game.sky.setWeather(0.12); game.sky.wxT = 240;      // a clear morning, the sun well up
+        // no music from the crash until he is on his feet
         const go = () => { if (audio.holdMusic) audio.holdMusic(false); chapterCard(0, 600); giveKit(); say('Rifle, pistol, a few magazines, bandages, a torch. That is everything I have.', 4600, 'think'); say('The radio. If anything in that wreck still works, I need it.', 4200, 'think'); };
         const eyes = () => { wake(); ui.hold = 4.4; if (game.health) game.health.hp = Math.min(game.health.hp, 70);   /* he comes out of the crash hurt: the bandages in his pack are for this */ if (!game.noCine) firstLook(go); else go(); };
-        // The first minute awake, played for you: the wreck ("oh my God"), the volcano beyond, the thought of the compass. Then control.
+        // Waking, seen through his own eyes and kept short: the sky, then up onto his feet and the wreck still burning. One line, then control.
         const firstLook = (done) => {
-          const pl = game.player, vol = world.volcanoes.filter((v) => v.x < 0).sort((p, q) => Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z) - Math.hypot(q.x - pl.pos.x, q.z - pl.pos.z))[0] || world.volcanoes[0];
-          const SHOTS = [
-            { at: 1.6, x: planeE.x, z: planeE.z, y: groundH(planeE.x, planeE.z) + 2.2, clip: 'wake_a', text: 'Oh my God... oh my God. No... no, no.', ms: 4600 },
-            { at: 7.0, x: vol ? vol.x : pl.pos.x + 200, z: vol ? vol.z : pl.pos.z, y: (vol && vol.h ? vol.h : 140) * 0.8, clip: 'wake_b', text: 'What is this place?... Is that... a volcano?', ms: 4400 },
-            { at: 12.2, x: planeE.x, z: planeE.z, y: groundH(planeE.x, planeE.z) + 1.4, clip: 'wake_c', text: 'Okay. Think. Hale, Okafor, the whole team... gone. The radio. There has to be a radio in that plane.', ms: 6600 },
-          ];
-          const SHOTS2 = [{ at: 4.6 }, { at: 10.5 }, { at: 15.4 }]; for (let i = 0; i < 3; i++) SHOTS[i].at = SHOTS2[i].at;
-          const p0 = { x: pl.pos.x, z: pl.pos.z }, gy0 = groundH(p0.x, p0.z), toP = Math.atan2(planeE.z - p0.z, planeE.x - p0.x), vx = (vol ? vol.x : p0.x + 200) - p0.x, vz = (vol ? vol.z : p0.z) - p0.z, vd = Math.hypot(vx, vz) || 1;
+          const pl = game.player, p0 = { x: pl.pos.x, z: pl.pos.z }, gy0 = groundH(p0.x, p0.z), toP = Math.atan2(planeE.z - p0.z, planeE.x - p0.x), END = 8.6;
           const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); }, mix = (a, b, k) => a + (b - a) * k;
-          // The whole minute is seen through his own eyes (he is never shown): low in the grass at first, then up onto his feet, the wreck, the mountain, the wreck again.
+          const LINE = { at: 3.6, clip: 'wake_a', text: "They're dead... All of them.", ms: 3400 };
           const camAt = (tt) => {
-            const ey = pl.pos.y, rise = sm(3.4, 9.4, tt), y = mix(gy0 + 0.3, ey, rise) + Math.sin(tt * 1.9) * 0.02 * rise * (1 - sm(14, 18, tt));
-            const yawOf = (x, z) => Math.atan2(z - p0.z, x - p0.x), pitOf = (x, yy, z) => Math.atan2(yy - y, Math.hypot(x - p0.x, z - p0.z) || 1), turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
-            const yP = toP, pP = pitOf(planeE.x, groundH(planeE.x, planeE.z) + 2.0, planeE.z), yV = yawOf(p0.x + vx, p0.z + vz), pV = pitOf(p0.x + vx, gy0 + (vol && vol.h ? vol.h : 140) * 0.8, p0.z + vz);
-            const up = sm(0.6, 4.6, tt), toV = sm(10.2, 12.8, tt) - sm(15.2, 17.6, tt);
-            const yaw = turn(turn(yP + 0.5, yP, up), yV, toV) + Math.sin(tt * 0.7) * 0.012, pit = mix(mix(0.5, pP, up), Math.min(0.45, pV), toV) - 0.16 * Math.sin(Math.PI * sm(3.4, 9.4, tt));   // he looks down at his hands and knees as he gets up
-            const cp = Math.cos(pit);
-            return { x: p0.x, y, z: p0.z, lx: p0.x + Math.cos(yaw) * cp * 30, ly: y + Math.sin(pit) * 30, lz: p0.z + Math.sin(yaw) * cp * 30, fov: mix(62, 72, sm(15.6, 19.0, tt)), fp: 1 };
+            const ey = pl.pos.y, rise = sm(1.8, 5.2, tt), y = mix(gy0 + 0.3, ey, rise) + Math.sin(tt * 1.9) * 0.02 * rise * (1 - sm(6, END, tt));
+            const pP = Math.atan2(groundH(planeE.x, planeE.z) + 2.0 - y, Math.hypot(planeE.x - p0.x, planeE.z - p0.z) || 1), up = sm(0.5, 3.6, tt);
+            const yaw = toP + 0.5 * (1 - up) + Math.sin(tt * 0.7) * 0.012 * (1 - sm(6, END, tt)), pit = mix(0.5, pP, up) - 0.14 * Math.sin(Math.PI * sm(1.8, 5.2, tt)), cp = Math.cos(pit);
+            return { x: p0.x, y, z: p0.z, lx: p0.x + Math.cos(yaw) * cp * 30, ly: y + Math.sin(pit) * 30, lz: p0.z + Math.sin(yaw) * cp * 30, fov: mix(62, 72, sm(6.4, END, tt)), fp: 1 };
           };
-          let t0 = performance.now(), cur = -1, snd = null, ended = false; game.wakeHold = true; pl.active = false; pl.keys && pl.keys.clear(); pl.pitch = -0.5; game.wakePose = 0; game.wakeCam = camAt(0); let rumbled = false; document.body.classList.add('wake'); { const b = $('bars'); b && b.classList.add('on'); }
+          let t0 = performance.now(), said = false, snd = null, ended = false; game.wakeHold = true; pl.active = false; pl.keys && pl.keys.clear(); pl.pitch = -0.5; game.wakePose = 0; game.wakeCam = camAt(0); document.body.classList.add('wake'); { const b = $('bars'); b && b.classList.add('on'); }
           const fin = () => { if (ended) return; ended = true; game.wakeHold = false; game.wakeCam = null; game.wakePose = null; game.wakeLook = null; document.body.classList.remove('wake'); { const b = $('bars'); b && b.classList.remove('on'); } if (game.getState && game.getState() === 'playing') pl.active = true; removeEventListener('keydown', skip, true); done(); };
           const skip = (e) => { if (e.code === 'Escape') { if (snd) try { snd.pause(); } catch (e2) { /* ignore */ } fin(); } }; addEventListener('keydown', skip, true);
           let last = t0; const step = (now) => {
             if (ended) return; const tt = typeof window !== 'undefined' && window.__wakeT != null ? window.__wakeT : (now - t0) / 1000, dt = Math.min(0.05, (now - last) / 1000); last = now; pl.active = false; if (pl.keys) pl.keys.clear();
-            let k = -1; for (let i = 0; i < SHOTS.length; i++) if (tt >= SHOTS[i].at) k = i;
-            if (k !== cur && k >= 0) { cur = k; const s = SHOTS[k]; say(s.text, s.ms, 'think'); if (s.clip) try { snd = new Audio('/audio/vo/' + s.clip + '.mp3'); snd.volume = 0.95; const pr = snd.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* no sound */ } }
-            if (k >= 0) { const s = SHOTS[k], dx = s.x - pl.pos.x, dz = s.z - pl.pos.z, yw = Math.atan2(-dx, -dz), pt = Math.atan2(s.y - pl.pos.y, Math.hypot(dx, dz)); let dy = yw - pl.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const sp = Math.min(1, dt * 1.7); pl.yaw += dy * sp; pl.pitch += (Math.max(-0.5, Math.min(0.45, pt)) - pl.pitch) * sp; }
-            else pl.pitch += (-0.15 - pl.pitch) * Math.min(1, dt * 0.8);                 // lids opening: his eyes come up off the grass
-            game.wakePose = tt < 3.2 ? 0 : tt < 5.6 ? 0.4 * sm(3.2, 5.6, tt) : tt < 7.0 ? 0.4 : tt < 8.4 ? 0.4 + 0.32 * sm(7.0, 8.4, tt) : 0.72 + 0.28 * sm(8.4, 10.0, tt);
-            { const lk = cur === 1 ? { x: p0.x + vx, z: p0.z + vz } : planeE; game.wakeLook = Math.atan2(-(lk.x - pl.pos.x), -(lk.z - pl.pos.z)); }
+            if (!said && tt >= LINE.at) { said = true; say(LINE.text, LINE.ms, 'think'); try { snd = new Audio('/audio/vo/' + LINE.clip + '.mp3'); snd.volume = 0.95; const pr = snd.play(); if (pr && pr.catch) pr.catch(() => {}); } catch (e) { /* no sound */ } }
+            // his own view is turned to where the film leaves it (the wreck), so nothing jumps when control comes back
+            { const dx = planeE.x - pl.pos.x, dz = planeE.z - pl.pos.z, yw = Math.atan2(-dx, -dz), pt = Math.atan2(groundH(planeE.x, planeE.z) + 2.0 - pl.pos.y, Math.hypot(dx, dz)); let dy = yw - pl.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); const sp = Math.min(1, dt * 2.4); pl.yaw += dy * sp; pl.pitch += (Math.max(-0.5, Math.min(0.45, pt)) - pl.pitch) * sp; }
+            game.wakePose = tt < 1.8 ? 0 : tt < 3.0 ? 0.4 * sm(1.8, 3.0, tt) : tt < 4.2 ? 0.4 + 0.32 * sm(3.0, 4.2, tt) : 0.72 + 0.28 * sm(4.2, 5.2, tt);
+            game.wakeLook = Math.atan2(-(planeE.x - pl.pos.x), -(planeE.z - pl.pos.z));
             game.wakeCam = camAt(tt);
-            if (!rumbled && tt > 12.0) { rumbled = true; game.shakeT = Math.max(game.shakeT || 0, 0.5); if (audio.thunder) audio.thunder(); }      // the mountain answers him
-            if (tt > 19.2) return fin(); requestAnimationFrame(step);
+            if (tt > END) return fin(); requestAnimationFrame(step);
           }; requestAnimationFrame(step);
         };
-        if (game.cuts && !game.noCine) game.cuts.play('after', { onDone: eyes }); else eyes();
+        eyes();
       };
       // a fresh story opens at the air base, then the transport comes down (Space / Esc skip)
       const crash = () => { if (game.crash && planeE && !game.noCine) game.crash.play({ site: planeE, startLoc, onDone: afterCrash }); else afterCrash(); };

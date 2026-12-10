@@ -813,7 +813,7 @@ async function boot() {
     const psdt = game.dead ? 0 : sdt;
     player.update(psdt);
     if (psdt > 0 && !player.seated && player._collideCreatures) player._collideCreatures(player.pos);   // an animal that walks into you stops at your body too
-    if (game.cine) game.crash.update(sdt);
+    if (game.cine || game.crash.linger) game.crash.update(sdt);
     if (worldFilm.on) worldFilm.update(dt);
     reveal.update(dt);
     vehicles.update(psdt, U.uTime.value, envV);        // after the player so a driven camera is final before the sky, water and terrain follow it
@@ -863,7 +863,7 @@ async function boot() {
       if (!radio.has && (game.mode === 'open' || (story.st && story.st.stage >= 3))) radio.give(false);      // the Sight: woken at the temple altar
       radio.update(dt, pos.x, pos.z, dimension.dim ? [dinos.list] : [animals.list], dimension.dim ? null : wraiths.list);
       darkfx.update(t, camPos, dimension.mix != null ? dimension.mix : (dimension.dim ? 1 : 0), pos);
-      { const sp = player.seated ? player.seated.p : pos, fy = player.seated ? sp.y : pos.y - player.eye; pickups.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead }); game.nightK = night; story.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead });
+      { const sp = player.seated ? player.seated.p : pos, fy = player.seated ? sp.y : pos.y - player.eye; pickups.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead, cine: !!game.cine }); game.nightK = night; story.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead });
         haunt.update(sdt, t, { night, weather: wth, caveAmt, seated: !!player.seated, dead: game.dead, dim: dimension.dim, paused: state !== 'playing', zones: dimension.dim ? null : hauntZones, boss: false });
         if (endingPending && state === 'playing') { endingPending = false; state = 'map'; player.active = false; player.keys.clear(); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; story.showEnding(); }
         if (!game.dead && state === 'playing') {

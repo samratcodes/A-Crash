@@ -1,15 +1,21 @@
-// The opening cinematic of Story mode: a burning cargo plane comes in low over the island, belly-slides into the clearing, loses its tail,
-// and blows up. Everything is procedural (a modelled aircraft, a CPU particle cloud for fire / smoke / dust / sparks, flying debris, sound),
+// The opening cinematic of Story mode, all of it on the real island: the transport comes in low over the trees, a flock of birds goes
+// through its port engines, the crew calls a mayday, it belly-slides into the clearing, loses its tail and blows up; then the wreck
+// and the dead in it. Everything is procedural (a modelled aircraft, a CPU particle cloud for fire / smoke / dust / sparks, flying debris, sound),
 // the camera is scripted in two shots and the player is frozen. Space / Enter / click skips it.
 import * as THREE from 'three';
 import { FX } from './fx.js';
 import { buildPlane } from './plane_model.js';
-import { maydayCall } from './radio.js';
+import { Settings } from './settings.js';
+
+// the one thing said in the whole opening: the call for help, after the birds have hit (recording: public/audio/vo/mayday.mp3)
+export const MAYDAY = { who: 'Raven-6 · radio', text: 'Mayday, mayday, mayday! Raven Six, bird strike! Two engines out, we are going down!' };
 
 const V3 = THREE.Vector3;
 const clamp = (x, a, b) => Math.max(a, Math.min(b, x)), lerp = (a, b, t) => a + (b - a) * t;
 const sstep = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const rr = (a, b) => a + Math.random() * (b - a);
+// where the wreck goes on burning, in its own frame (x along the hull towards the nose, z out to the side): beside it, never in the hold
+const SEATS = [[-6, 6.5], [4, -7], [9, 5.5], [-13, -5.5], [-1, 11], [13, -3.5]];
 
 // ------------------------------------------------------------------ particles
 const VS = `attribute float aSize; attribute vec4 aCol; varying vec4 vCol; uniform float uPx;
@@ -71,12 +77,12 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
 
   out.play = ({ site, startLoc, onDone }) => {
     if (out.active) return;
-    out.active = true;
+    out.active = true; if (linger) { linger.smoke.dispose(scene); linger.fire.dispose(scene); linger = null; out.linger = false; }
     const C = new V3(site.x, 0, site.z), yaw = (site.yaw || 0) + yawFix, D = new V3(Math.cos(yaw), 0, Math.sin(yaw)), N = new V3(-D.z, 0, D.x);
     const gC = groundH(C.x, C.z); C.y = gC;
     const gOf = (s) => Math.max(0, groundH(C.x + D.x * s, C.z + D.z * s));
     const P = (s) => new V3(C.x + D.x * s, 0, C.z + D.z * s);
-    const V0 = 82, S0 = -900, STD = -130, SL = 130, ACC = V0 * V0 / (2 * SL), T_TD = (STD - S0) / V0, T_SL = V0 / ACC, T_STOP = T_TD + T_SL, T_CUT = 9.0, T_EXP = T_STOP + 0.35, T_FADE = T_EXP + 5.2, T_END = T_FADE + 1.7;
+    const V0 = 82, S0 = -900, STD = -130, SL = 130, ACC = V0 * V0 / (2 * SL), T_TD = (STD - S0) / V0, T_SL = V0 / ACC, T_STOP = T_TD + T_SL, T_CUT = 9.0, T_EXP = T_STOP + 0.35, T_C = T_EXP + 3.3, T_FADE = T_C + 5.4, T_END = T_FADE + 1.3, TS = 3.0;
     // camera spots: pick the side with fewer trees
     const pickSide = (a, b, hh) => { const p1 = P(a).addScaledVector(N, hh), p2 = P(a).addScaledVector(N, -hh); return treesAt(p1.x, p1.z) <= treesAt(p2.x, p2.z) ? 1 : -1; };
     const sideA = pickSide(-400, 0, 170), sideB = -sideA;
@@ -106,11 +112,11 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     hint.style.cssText = 'position:fixed;right:22px;bottom:16px;z-index:36;color:#fff;opacity:.55;font:600 12px system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;pointer-events:none';
     document.body.appendChild(hint);
     document.body.classList.add('cine'); { const b = $('bars'); b && b.classList.add('on'); }
-    sky.setHours(7.25); sky.setWeather(0.28); sky.wxT = 200;            // early morning, the same light he wakes in eleven minutes later
+    sky.setHours(8.0); sky.setWeather(0.1); sky.wxT = 240;               // a clear morning, the sun well up: the same light he wakes in
     if (game.animals && game.animals.clearArea) game.animals.clearArea(C.x, C.z, 230);
     player.cine = true; game.cine = true; if (player.keys) player.keys.clear();
     const fade = $('fade'); if (fade) { fade.classList.add('on'); setTimeout(() => fade.classList.remove('on'), 120); }
-    S = { t: 0, plane, smoke, fire, debris, tailOff: null, shake: 0, exploded: false, small: false, cut: false, look: new V3(), nextRoar: 0, nextScr: 0, spt: 0, sputT: [3.2, 5.6, 7.3, 9.1], hint, fading: false, wreck, lightFire, lightBoom, done: false, onDone, dbMats, C, D, N, camA, camB, startLoc, flash: 0, finished: false };
+    S = { t: 0, plane, smoke, fire, debris, tailOff: null, shake: 0, exploded: false, small: false, cut: false, look: new V3(), nextRoar: 0, nextScr: 0, spt: 0, sputT: [TS + 0.9, TS + 2.7, TS + 4.4, TS + 6.1], TS, T_C, struck: false, hint, fading: false, wreck, lightFire, lightBoom, done: false, onDone, dbMats, C, D, N, camA, camB, startLoc, flash: 0, finished: false };
     const skip = (e) => { if (e.type === 'keydown' && e.code !== 'Space' && e.code !== 'Enter') return; if (e.type === 'keydown') e.preventDefault(); finish(); };
     S.skip = skip; window.addEventListener('keydown', skip, true); window.addEventListener('mousedown', skip, true);
     S.look.copy(P(S0)); S.look.y = gC + 190;
@@ -123,7 +129,13 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       const old = scene.getObjectByName('crashScar'); if (old) scene.remove(old);
       const m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ color: 0x3d2c1b, roughness: 1, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6, side: THREE.DoubleSide })); m.name = 'crashScar'; m.receiveShadow = true; m.frustumCulled = false; scene.add(m);
       S.scar = { mesh: m, n, step }; }
-    audio.alarm && audio.alarm();
+    // the flock: thirty big birds crossing the approach, drawn as three instanced meshes (bodies and two wings that beat)
+    { const sS = S0 + V0 * TS, at = P(sS).addScaledVector(N, -7.8), n = 30, dark = new THREE.MeshBasicMaterial({ color: 0x15140f, side: THREE.DoubleSide });
+      const wing = new THREE.BufferGeometry(); wing.setAttribute('position', new THREE.Float32BufferAttribute([0, 0, 0.5, 0, 0, -0.45, 2.1, 0, -0.15, 0, 0, 0.5, 2.1, 0, -0.15, 1.5, 0, 0.3], 3));
+      const body = new THREE.BoxGeometry(0.34, 0.3, 1.7), mk = (g) => { const m = new THREE.InstancedMesh(g, dark, n); m.frustumCulled = false; scene.add(m); return m; };
+      const vel = N.clone().multiplyScalar(-9.5 * sideA).addScaledVector(D, -5).setY(2.6), birds = [];
+      for (let i = 0; i < n; i++) birds.push({ o: new V3(rr(-13, 13), rr(-3.5, 3.5), rr(-9, 9)), ph: rr(0, 6), sp: rr(10, 13), away: new V3(rr(-1, 1), rr(-0.2, 1), rr(-1, 1)).normalize().multiplyScalar(rr(9, 22)), gone: i < 6 });
+      S.flock = { at, vel, birds, body: mk(body), wl: mk(wing), wr: mk(wing), dark, geos: [wing, body], yaw: Math.atan2(vel.x, vel.z), d: new THREE.Object3D() }; }
   };
 
   function planeState(t) {
@@ -170,9 +182,22 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     }
   }
 
+  // After the film the wreck goes on burning for a while, dying down over about a minute: he wakes beside it, and it is still smoking
+  let linger = null;
+  function smoulder(dt) {
+    const L = linger; L.t += dt; const k = Math.max(0, 1 - L.t / 55), { C, D, N } = L;
+    const seat = () => { const q = SEATS[(Math.random() * SEATS.length) | 0]; return [C.x + D.x * q[0] + N.x * q[1] + rr(-0.6, 0.6), C.z + D.z * q[0] + N.z * q[1] + rr(-0.6, 0.6)]; };
+    if (k > 0) {
+      for (let i = Math.floor(64 * k * dt + Math.random()); i > 0; i--) { const [fx, fz] = seat(); L.fire.emit(fx, groundH(fx, fz) + rr(0.15, 0.8), fz, rr(-0.5, 0.5), rr(2.4, 5.2), rr(-0.5, 0.5), { life: rr(0.35, 0.8), s0: rr(1.0, 1.9), s1: 0.3, a: 0.5, drag: 0.4, c0: [1, 0.58, 0.18], c1: [0.75, 0.12, 0.0] }); }
+      for (let i = Math.floor(14 * (0.35 + 0.65 * k) * dt + Math.random()); i > 0; i--) { const [fx, fz] = seat(); L.smoke.emit(fx, groundH(fx, fz) + rr(1.5, 3), fz, rr(-0.6, 0.6) + 0.8, rr(4, 8), rr(-0.6, 0.6), { life: rr(7, 11), s0: 2.4, s1: 13, a: 0.55, drag: 0.1, grav: -0.2, c0: [0.05, 0.05, 0.055], c1: [0.26, 0.26, 0.28] }); }
+    }
+    L.smoke.update(dt); L.fire.update(dt);
+    if (L.t > 68) { L.smoke.dispose(scene); L.fire.dispose(scene); linger = null; out.linger = false; }
+  }
   out.update = (dt) => {
-    if (!out.active || !S || S.finished) return;
     dt = Math.min(dt, 0.05); if (dt <= 0) return;
+    if (linger) smoulder(dt);
+    if (!out.active || !S || S.finished) return;
     try { step(dt); } catch (e) { console.error(e); finish(); }
   };
 
@@ -188,13 +213,41 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     if (afterTD && bounce < 0.12 && uSl > 0.9 && !S.hit2) { S.hit2 = true; S.shake = Math.max(S.shake, 0.75); audio.thud && audio.thud(1.5); audio.crash && audio.crash(1.3); spawnDebris(14, pos.x, y, pos.z, D.x * v * 0.55, D.z * v * 0.55, 10, 9); }
     const flare = 0.11 * sstep(S.STD - 60, S.STD - 4, s) * (afterTD ? Math.max(0, 1 - uSl * 1.3) : 1);
     plane.root.rotation.x = -(pitchUp * (afterTD ? 0 : 1) + flare) + (afterTD ? 0.015 * Math.sin(uSl * 9) : 0.045 + 0.03 * Math.sin(t * 1.1));
-    const bankA = lerp(0.04, 0.3, sstep(0, 8, t)) * (1 - sstep(S.STD - 150, S.STD - 8, s)) + 0.015 * Math.sin(t * 2.3) + (afterTD ? 0.09 * Math.sin(uSl * 6) * Math.max(0, 1 - uSl / S.T_SL) + 0.16 * sstep(0.8, 1.8, uSl) * (S.slewDir || 1) : 0);
+    const hit = t >= S.TS, bankA = lerp(0.02, 0.3, sstep(S.TS, S.TS + 5.5, t)) * (1 - sstep(S.STD - 150, S.STD - 8, s)) + 0.015 * Math.sin(t * 2.3) + (afterTD ? 0.09 * Math.sin(uSl * 6) * Math.max(0, 1 - uSl / S.T_SL) + 0.16 * sstep(0.8, 1.8, uSl) * (S.slewDir || 1) : 0);
     plane.bank.rotation.z = bankA;
-    for (const p of plane.props) { p.ph += dt * p.rate * (afterTD ? Math.max(0.08, 1 - uSl * 0.8) : 1); p.g.rotation.z = p.ph; }
+    for (const p of plane.props) { p.ph += dt * (hit ? p.rate : 55) * (afterTD ? Math.max(0.08, 1 - uSl * 0.8) : 1); p.g.rotation.z = p.ph; }
     if (s >= 0 && !S.exploded && t > S.T_STOP) plane.root.position.set(C.x, y, C.z);
     // ---- fire and smoke from the engines while it is flying (and until it blows)
     const wp = new V3();
-    if (!S.exploded) {
+    // ---- the birds, and the moment they go into the engines
+    if (S.flock) { const F = S.flock, d = F.d, tb = t - S.TS, c = F.at.clone(); c.y = heightAt(S.S0 + S.V0 * S.TS) + 1.2; c.addScaledVector(F.vel, tb);
+      F.birds.forEach((b, i) => {
+        const k = tb > 0 ? Math.min(1.6, tb) : 0; d.position.copy(c).add(b.o).addScaledVector(b.away, k * (1 + tb * 0.25)); const sc = b.gone && tb > 0 ? 0 : 1.15;
+        d.rotation.set(0, F.yaw, 0); d.scale.setScalar(sc); d.updateMatrix(); F.body.setMatrixAt(i, d.matrix);
+        const f = Math.sin(t * b.sp + b.ph) * 0.7; d.rotation.set(0, F.yaw, f); d.updateMatrix(); F.wl.setMatrixAt(i, d.matrix); d.rotation.set(0, F.yaw, Math.PI - f); d.updateMatrix(); F.wr.setMatrixAt(i, d.matrix);
+      });
+      F.body.instanceMatrix.needsUpdate = F.wl.instanceMatrix.needsUpdate = F.wr.instanceMatrix.needsUpdate = true;
+      if (tb > 6) { for (const m of [F.body, F.wl, F.wr]) scene.remove(m); F.geos.forEach((g) => g.dispose()); F.dark.dispose(); S.flock = null; } }
+    if (hit && !S.struck) {
+      S.struck = true; S.flash = 0.16; S.shake = Math.max(S.shake, 0.35);
+      plane.eng.forEach((e) => { if (!e.burning && !e.hurt) return; e.g.updateWorldMatrix(true, false); wp.set(0, 0, 1.5).applyMatrix4(e.g.matrixWorld);
+        burst(fire, e.burning ? 26 : 8, wp.x, wp.y, wp.z, 11, { life: 0.55, s0: 2.6, s1: 7, a: 0.5, drag: 1.4, c0: [1, 0.72, 0.3], c1: [0.8, 0.14, 0.02] }, 1);
+        burst(smoke, e.burning ? 14 : 8, wp.x, wp.y, wp.z, 7, { ...POOF, life: 3.2, s0: 2.4, s1: 10, a: 0.8 }, 1); });
+      spawnDebris(5, wp.x, wp.y, wp.z, D.x * v * 0.5, D.z * v * 0.5, 7, 3);
+      audio.explosion && audio.explosion(0.75, 0); audio.thud && audio.thud(1.1);
+      setTimeout(() => { if (S && !S.finished) audio.alarm && audio.alarm(); }, 350);
+      // the call for help, once: over the radio, with its words on the screen
+      setTimeout(() => { if (!S || S.finished || S.exploded) return;
+        const sub = document.createElement('div'); sub.style.cssText = 'position:fixed;left:0;right:0;bottom:11.5vh;z-index:37;text-align:center;pointer-events:none;padding:0 6vw;text-shadow:0 2px 10px #000,0 0 3px #000,0 0 1px #000';
+        sub.innerHTML = '<div style="font:700 11px system-ui,sans-serif;letter-spacing:.3em;text-transform:uppercase;color:#9fd0ff;margin-bottom:7px"></div><div style="font:400 clamp(17px,2.1vw,26px)/1.35 Georgia,serif;color:#f3f0e8"></div>';
+        sub.children[0].textContent = MAYDAY.who; sub.children[1].textContent = MAYDAY.text; document.body.appendChild(sub);
+        let a = null; const vol = Math.max(0, Math.min(1, Number(Settings.get('vol', 0.55)) / 0.55));
+        try { if (vol > 0) { a = new Audio('/audio/vo/mayday.mp3'); a.volume = vol; const pr = a.play(); if (pr && pr.catch) pr.catch(() => {}); } } catch (e) { a = null; }
+        const off = () => { if (a) { try { a.pause(); } catch (e) { /* ignore */ } a = null; } sub.remove(); if (S && S.radio === off) S.radio = null; };
+        S.radio = off; setTimeout(off, 5200);
+      }, 650);
+    }
+    if (!S.exploded && hit) {
       plane.eng.forEach((e) => {
         if (!e.burning && !e.hurt) return;
         e.g.updateWorldMatrix(true, false); wp.set(0, 0, -2.4).applyMatrix4(e.g.matrixWorld);
@@ -249,13 +302,15 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       if (S.wreck) { S.wreck.userData.hide = false; S.wreck.visible = true; }
     }
     if (S.exploded) {
-      const te = t - S.T_EXP, lvl = Math.max(0, 1 - te / 7);
+      const te = t - S.T_EXP, lvl = Math.max(S.shotC ? 0.42 : 0, 1 - te / 7);
       // the wing tanks go one after the other
       for (const [k, at, off] of [[1, 0.7, 9], [2, 1.5, -8]]) if (te > at && !(S.sec & k)) { S.sec |= k; const sx = C.x + N.x * off + D.x * rr(-4, 4), sz = C.z + N.z * off + D.z * rr(-4, 4); burst(fire, 70, sx, S.gC + 2, sz, 13, { life: 1.3, s0: 4, s1: 13, a: 0.34, drag: 1.2, c0: [1, 0.6, 0.18], c1: [0.7, 0.08, 0.0] }, 5); burst(smoke, 60, sx, S.gC + 3, sz, 8, { life: 7, s0: 6, s1: 26, a: 0.9, drag: 0.4, grav: -3, c0: [0.04, 0.04, 0.045], c1: [0.22, 0.22, 0.23] }, 7); spawnDebris(10, sx, S.gC + 1, sz, 0, 0, 20, 18); S.shake = Math.max(S.shake, 0.7); S.flash = Math.max(S.flash || 0, 0.4); audio.explosion && audio.explosion(0.9, off > 0 ? 0.5 : -0.5); }
       S.lightBoom.intensity = (240 * Math.pow(Math.max(0, 1 - te / 3.5), 1.5) + 60 * lvl) * (0.85 + 0.15 * Math.sin(te * 37));
-      const nf = Math.floor((70 * lvl + 10) * dt + Math.random()), ns2 = Math.floor(40 * dt + Math.random());
-      for (let i = 0; i < nf; i++) fire.emit(C.x + rr(-9, 9), S.gC + rr(0.5, 2.5), C.z + rr(-9, 9), rr(-1, 1), rr(2, 6), rr(-1, 1), { life: rr(0.5, 1.2), s0: rr(2.4, 4.2), s1: 0.8, a: 0.16, drag: 0.4, c0: [1, 0.45, 0.1], c1: [0.6, 0.07, 0.0] });
-      for (let i = 0; i < ns2; i++) smoke.emit(C.x + rr(-8, 8), S.gC + rr(2, 4), C.z + rr(-8, 8), rr(-0.6, 0.6) + 0.8, rr(5, 9), rr(-0.6, 0.6), { life: rr(7, 11), s0: 4, s1: 20, a: 0.85, drag: 0.1, grav: -0.2, c0: [0.05, 0.05, 0.055], c1: [0.26, 0.26, 0.28] });
+      const seat = () => { const q = SEATS[(Math.random() * SEATS.length) | 0]; return [C.x + D.x * q[0] + N.x * q[1] + rr(-0.9, 0.9), C.z + D.z * q[0] + N.z * q[1] + rr(-0.9, 0.9)]; };
+      const nf = Math.floor(((S.shotC ? 170 : 70) * lvl + 10) * dt + Math.random()), ns2 = Math.floor(40 * dt + Math.random());
+      for (let i = 0; i < nf; i++) { const [fx, fz] = S.shotC ? seat() : [C.x + rr(-9, 9), C.z + rr(-9, 9)]; if (S.shotC) fire.emit(fx, groundH(fx, fz) + rr(0.15, 0.8), fz, rr(-0.5, 0.5), rr(2.4, 5.2), rr(-0.5, 0.5), { life: rr(0.35, 0.8), s0: rr(1.0, 1.9), s1: 0.3, a: 0.5, drag: 0.4, c0: [1, 0.58, 0.18], c1: [0.75, 0.12, 0.0] });      // small, bright tongues of flame, not a glow
+        else fire.emit(fx, S.gC + rr(0.4, 2.5), fz, rr(-1, 1), rr(2, 6), rr(-1, 1), { life: rr(0.5, 1.2), s0: rr(2.4, 4.2), s1: 0.8, a: 0.16, drag: 0.4, c0: [1, 0.45, 0.1], c1: [0.6, 0.07, 0.0] }); }
+      for (let i = 0; i < ns2; i++) { const [fx, fz] = S.shotC ? seat() : [C.x + rr(-8, 8), C.z + rr(-8, 8)]; smoke.emit(fx, S.gC + rr(2, 4), fz, rr(-0.6, 0.6) + 0.8, rr(5, 9), rr(-0.6, 0.6), { life: rr(7, 11), s0: S.shotC ? 2.6 : 4, s1: S.shotC ? 13 : 20, a: S.shotC ? 0.6 : 0.85, drag: 0.1, grav: -0.2, c0: [0.05, 0.05, 0.055], c1: [0.26, 0.26, 0.28] }); }
     }
     // ---- debris
     for (const d of S.debris) {
@@ -293,12 +348,25 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     S.camYaw = Math.atan2(-(S.look.x - camPos.x), -(S.look.z - camPos.z));
     camera.rotateZ((Math.random() - 0.5) * hand * 0.05 + 0.002 * Math.sin(t * 1.3));
     const fov = S.cut ? lerp(40, 62, sstep(S.T_CUT, S.T_TD + 1.4, t)) * (S.exploded ? 0.92 : 1) : lerp(34, 24, sstep(0, S.T_CUT, t));
-    if (Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    if (!S.shotC && Math.abs(camera.fov - fov) > 0.05) { camera.fov = fov; camera.updateProjectionMatrix(); }
+    // ---- shot C: the wreck, a little later. From behind the break in the hull, moving slowly in on the hold and the men still in their seats
+    if (t >= S.T_C - 0.3 && !S.dipC) { S.dipC = true; const f = $('fade'); if (f) { f.style.transition = 'opacity .25s'; f.classList.add('on'); } }
+    if (t >= S.T_C && !S.shotC) {
+      S.shotC = true; S.shake = 0; const W = (lx, lz, up) => { const q = new V3(C.x + D.x * lx + N.x * lz, 0, C.z + D.z * lx + N.z * lz); q.y = Math.max(S.gC + up, groundH(q.x, q.z) + 1.3); return q; };
+      S.c0 = W(-23.5, 3.2, 2.5); S.c1 = W(-15.6, 0.8, 2.25); S.cL = W(3, 0, 2.0); S.lightBoom.obj.position.copy(W(-6, 0, 2.7));
+      game.forceTerrain = 1; for (const f of game.fields) f.update(S.c0.x, S.c0.z, true);
+      const f = $('fade'); if (f) setTimeout(() => { f.classList.remove('on'); setTimeout(() => { f.style.transition = ''; }, 500); }, 220);
+    }
+    if (S.shotC) {
+      const u = sstep(0, 6.2, t - S.T_C); camera.position.lerpVectors(S.c0, S.c1, u); camera.position.y += 0.012 * Math.sin(t * 1.3); camera.lookAt(S.cL);
+      const fc = lerp(42, 37, u); if (Math.abs(camera.fov - fc) > 0.05) { camera.fov = fc; camera.updateProjectionMatrix(); }
+      S.lightBoom.intensity = 15 * (0.8 + 0.2 * Math.sin(t * 23) * Math.sin(t * 9.1));          // firelight reaching into the hold, no more
+    }
     // the world streams around the camera, not around the (frozen) player
     player.pos.set(camera.position.x, camera.position.y, camera.position.z); player.vel && player.vel.set(0, 0, 0);
     // ---- flash, fade, end
     const fl = $('flash'); if (fl) { S.flash = Math.max(0, S.flash - dt * 2.4); fl.style.opacity = String(S.flash * 0.85); }
-    if (t >= S.T_FADE && !S.fading) { S.fading = true; const f = $('fade'); f && f.classList.add('on'); game.ui && game.ui.say && game.ui.say('Hours later…', 3600, 'nar'); }
+    if (t >= S.T_FADE && !S.fading) { S.fading = true; const f = $('fade'); if (f) { f.style.transition = ''; f.classList.add('on'); } }
     if (t >= S.T_END) finish();
   }
 
@@ -310,7 +378,8 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     const fl = $('flash'); if (fl) fl.style.opacity = '0';
     S.hint.remove();
     scene.remove(S.plane.root); if (S.tailOff) scene.remove(S.plane.tail);
-    S.smoke.dispose(scene); S.fire.dispose(scene);
+    if (S.flock) { for (const m of [S.flock.body, S.flock.wl, S.flock.wr]) scene.remove(m); S.flock.geos.forEach((g) => g.dispose()); S.flock.dark.dispose(); S.flock = null; }
+    linger = { smoke: S.smoke, fire: S.fire, t: 0, C: S.C, D: S.D, N: S.N }; out.linger = true;
     for (const d of S.debris) { scene.remove(d.m); d.m.geometry.dispose(); }
     S.dbMats.forEach((m) => m.dispose());
     pool.remove(S.lightFire); pool.remove(S.lightBoom);
@@ -319,7 +388,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     player.cine = false; game.cine = false;
     const od = S.onDone; S = null; out.active = false;
     camera.fov = player.baseFov || 72; camera.updateProjectionMatrix();
-    sky.setHours(7.4); sky.setWeather(0.4); sky.wxT = 80;
+    sky.setHours(8.15); sky.setWeather(0.12); sky.wxT = 240;
     if (od) od();
     setTimeout(() => { const ff = $('fade'); ff && ff.classList.remove('on'); }, 250);
   }

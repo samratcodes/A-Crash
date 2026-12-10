@@ -40,7 +40,7 @@ export function makeCutscenes(game) {
     return C.manual ? 0 : setTimeout(fin, 15000);          // never hangs on a file that does not play
   }
   // while the title is up: fetch the character models, then build and warm every scene of the opening so it plays without a hitch
-  const ALLART = ['airport', 'cabin', 'dive', 'after']; let warm = null; const warmUp = () => warm || (warm = (() => { const T0 = performance.now(); return loadPeople().then(() => { window.__peopleMs = Math.round(performance.now() - T0); return stage.prepare(ALLART); }).catch(() => {}); })());
+  const ALLART = ['airport']; let warm = null; const warmUp = () => warm || (warm = (() => { const T0 = performance.now(); return loadPeople().then(() => { window.__peopleMs = Math.round(performance.now() - T0); return stage.prepare(ALLART); }).catch(() => {}); })());
   // ...and, still under the title, draw the crash film's views of the island once, so that cost is not paid after Start
   let readyP = null; const allReady = () => readyP || (readyP = warmUp().then(() => new Promise((r) => setTimeout(r, 50))).then(() => { try { if (game.crash && game.crash.prewarm) { const e = game.world && game.world.extras && game.world.extras.find((q) => q.kind === 'plane'); if (e) game.crash.prewarm(e); } } catch (e2) { /* optional */ } }).then(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))));
   setTimeout(() => { try { allReady(); } catch (e) { /* later */ } }, 400);
@@ -62,7 +62,7 @@ export function makeCutscenes(game) {
       const show = () => {
         if (over) return;
         const sc = scenes[si], ln = sc.lines[li], c = CAST[ln.who] || CAST.nar; ambient(ln.amb || sc.amb || null);
-        if (li === 0 && art.animate) art.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 420, easing: 'ease-out' });
+        if ((li === 0 || (sc.art && stage.has(sc.art))) && art.animate) art.animate([{ opacity: 0 }, { opacity: 1 }], { duration: li === 0 ? 700 : 380, easing: 'ease-out' });      // each new camera comes up out of black
         game.filmOn = !!(sc.art && stage.has(sc.art));
         if (sc.world && game.worldFilm) { stage.hide(); art.innerHTML = ''; el.classList.remove('art'); el.classList.add('world'); game.worldFilm.shot(li); }
         if (sc.art && stage.has(sc.art)) { el.classList.add('art'); if (!stage.show(sc.art, li, art) && ART[sc.art]) art.innerHTML = `<svg viewBox="0 0 1600 700" preserveAspectRatio="xMidYMid slice">${ART[sc.art]()}</svg>`; }      // a real 3D scene, one camera move per line

@@ -165,7 +165,7 @@ export function makePickups(scene, ctx) {
       if (!armed) { if (!arm0) arm0 = [pl.x, pl.z, t]; if (Math.hypot(pl.x - arm0[0], pl.z - arm0[1]) < 1.2 && t - arm0[2] < 600) return; armed = true; }
       for (const it of items) {
         if (it.taken) continue;
-        const dx = it.x - pl.x, dz = it.z - pl.z, d2 = dx * dx + dz * dz, vis = d2 < 320 * 320;
+        const dx = it.x - pl.x, dz = it.z - pl.z, d2 = dx * dx + dz * dz, vis = d2 < 320 * 320 && !pl.cine;              // (nothing floats or glows in a film)
         if (it.g.visible !== vis) it.g.visible = vis;
         if (!vis) continue;
         it.mesh.rotation.y = t * 1.4 + it.ph; it.mesh.position.y = 0.6 + Math.sin(t * 2 + it.ph) * 0.08; it.beam.visible = d2 > 3.5 * 3.5 && d2 < 110 * 110;

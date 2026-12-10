@@ -201,6 +201,7 @@ body.cine #hud>*{visibility:hidden!important}body.cine #hud>#bars,body.cine #hud
 #hud:not(.full) #toast:not(.f){display:none}
 #dread{position:fixed;inset:0;pointer-events:none;z-index:6;background:radial-gradient(ellipse at center,transparent 28%,#02030a 98%);opacity:0}
 #flash{position:fixed;inset:0;pointer-events:none;z-index:37;background:#fff;opacity:0}
+body.cine #flash{top:9vh;bottom:9vh}
 #scare{position:fixed;inset:0;pointer-events:none;z-index:36;background:#000 center/cover no-repeat;opacity:0;transition:opacity .08s}
 #journal{position:fixed;inset:0;z-index:31;background:#06070ae8;display:flex;align-items:center;justify-content:center;padding:14px}
 #journal .panel{width:min(760px,96vw);max-height:90vh;overflow:auto;padding:20px 24px 22px;border-radius:18px;background:#16120cf2;border:1px solid #d9c28a55;box-shadow:0 20px 80px #000b}

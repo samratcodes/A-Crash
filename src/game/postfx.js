@@ -38,7 +38,7 @@ void main(){
 export const LOOKS = {   // tuned on laptop graphics (Intel UHD): a light hand, so the grass keeps its colour and the sky does not turn to haze
   day: { sat: 1.1, con: 0.2, vig: 0.18, exp: 1.08, lo: [0.98, 1.0, 1.03], hi: [1.02, 1.0, 0.98], bloom: 0.14 },
   past: { sat: 0.95, con: 0.32, vig: 0.32, exp: 0.92, lo: [0.9, 1.0, 1.04], hi: [1.04, 1.0, 0.93], bloom: 0.26 },
-  film: { sat: 1.06, con: 0.28, vig: 0.3, exp: 1.04, lo: [0.95, 1.0, 1.05], hi: [1.04, 1.0, 0.95], bloom: 0.2 },
+  film: { sat: 1.05, con: 0.16, vig: 0.2, exp: 1.1, lo: [0.98, 1.0, 1.03], hi: [1.02, 1.0, 0.98], bloom: 0.16 },      // films: close to the day look, so shade keeps its detail
 };
 
 export function makePost(renderer, opts = {}) {

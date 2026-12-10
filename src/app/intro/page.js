@@ -2,7 +2,7 @@
 
 import { useEffect, useRef } from 'react';
 
-// Intro scene viewer (for checking the opening scenes without loading the game):  /intro?s=cabin&l=1   s = airport | cabin | cockpit | dive | cast
+// Intro scene viewer (for checking the opening scenes without loading the game):  /intro?s=airport&l=1   s = airport | cast | temple
 export default function IntroView() {
   const ref = useRef(null);
   useEffect(() => {

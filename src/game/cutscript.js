@@ -8,20 +8,18 @@ export const CAST = {
   gate: { name: 'Kestrel tower', col: '#9fd0ff', voice: 'af_sarah', speed: 1.0, radio: true },
   hale: { name: 'Major Hale', col: '#c8d8a0', voice: 'bm_daniel', speed: 0.98 },
   crew: { name: 'Loadmaster', col: '#ffb0c8', voice: 'bf_emma', speed: 1.0 },
-  fo: { name: 'Co-pilot Lin', col: '#b8c8ff', voice: 'am_puck', speed: 1.12, radio: true },
+  fo: { name: 'Raven-6 · radio', col: '#b8c8ff', voice: 'am_puck', speed: 1.14, radio: true },                 // the mayday (crash.js)
   gpws: { name: 'Cockpit warning', col: '#ff6a5a', voice: 'am_adam', speed: 1.15, robot: true },
   guide: { name: '', col: '#ffe9a8', voice: 'bm_george', speed: 0.8, god: true },                 // the one in the light: no name, no face
   voss: { name: 'Dr. Elara Voss · recording', col: '#c9a8ff', voice: 'bf_isabella', speed: 0.95, radio: true },
 };
 const L = (who, text, ms, amb) => ({ who, text, ms, amb });
 export const CUTS = {
-  // about 50 seconds: the air base before dawn, the transport on the apron, the flight out seen from outside, the dive
+  // ten seconds, two shots and no speech: the army base at first light with the platoon filing aboard, then the take-off.
+  // Everything after that is played on the island itself (crash.js: the birds, the mayday, the crash, the wreck and the dead).
   intro: [
-    { art: 'airport', amb: 'amb_airport', lines: [L('cap', 'Kestrel Air Base · 06:10', 3600), L('cap', 'Transport Raven-6 · Operation Recall', 3400), L('gate', 'Raven-six, Kestrel tower. Runway two-seven, wind calm. Cleared for take-off.', 7000, 'amb_takeoff')] },
-    { art: 'cabin', amb: 'amb_cabin', lines: [L('hale', 'Two hours out, people. Site 7: an island the army wiped off the maps.', 4800), L('hale', 'Six missions went in before us. None of them came back. We will.', 4200), L('cap', 'Captain Alex Rana · 2nd Platoon · 13 on board', 3800)] },
-    { art: 'dive', lines: [L('fo', 'Mayday, mayday, mayday! Raven-six, both engines gone. We are going down!', 8200, 'amb_strike')] },
+    { art: 'airport', amb: 'amb_airport', lines: [L('cap', 'Kestrel Army Base · 06:10', 4800), L('cap', '', 5600, 'amb_takeoff')] },
   ],
-  after: [{ art: 'after', amb: 'aftermath', lines: [L('cap', 'Eleven minutes later', 5000), L('nar', 'Thirteen soldiers boarded Raven-six to take back an island the army had abandoned.'), L('nar', 'Six missions before them never came back. Only one of them is still alive.')] }],
   wake: [],
   // the film behind the temple door. He pushes; light pours out; something stands in it with no face. It tells him what this place
   // is and what he has to do, shows him, and then lets him go.
