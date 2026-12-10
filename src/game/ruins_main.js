@@ -2,6 +2,7 @@
 import { makeSeats } from './seat.js';
 import { loadPeople, person } from './intro3d.js';
 import { buildWreck } from './plane_model.js';
+import { bakePose, mergeStatic } from './bake.js';
 import * as THREE from 'three';
 import { makeOut, begin, end, pillar } from './ruins_common.js';
 import { boxG, cylG, TAU } from './kit.js';
@@ -107,7 +108,7 @@ function plane(kit, e, out) {
   const c = begin(kit, e, out), { st, g, tick, H, R, y0 } = c, gh = y0, AX = gh + 2.0, FL = gh + 0.9;
   // the aircraft itself is the same model as the plane in the crash (plane_model.js): its nose points along the site's +x and the open
   // break behind the wing (x = -11) is the way in. Everything below is what stands inside and around it.
-  { const [wx, wz] = st.W(0, 0), w = buildWreck(); w.position.set(wx, AX, wz); w.rotation.y = Math.PI / 2 - st.phi; g.add(w); }
+  { const [wx, wz] = st.W(0, 0), w = buildWreck(); w.position.set(wx, AX, wz); w.rotation.y = Math.PI / 2 - st.phi; g.add(w); mergeStatic(w); }
   st.put('metal', boxG(19.4, 0.14, 3.5, 1.5), -1.3, FL - 0.07, 0); st.put('metal', boxG(2.9, 0.14, 2.5, 1.5), 9.8, FL - 0.07, 0);              // the steel cargo deck
   st.floor(-0.5, 0, 10.5, 1.85, FL);
   st.colBox(0, 2.05, 11, 0.2, gh + 5.2); st.colBox(0, -2.05, 11, 0.2, gh + 5.2); st.colBox(12, 0, 1.8, 2.3, gh + 5.2);
@@ -131,7 +132,7 @@ function plane(kit, e, out) {
     for (const [lx, lz, ry] of [[-6.2, 0.3, 0.6], [-5.1, -0.2, 1.9], [2.4, 0.4, 0.3]]) { st.put('crate2', boxG(0.9, 0.55, 0.6, 0.8), lx, FL + 0.28, lz, ry, 0, (R() - 0.5) * 0.3); }      // ammunition boxes thrown loose
     const hg = new THREE.Group(), [wx, wz] = st.W(0, 0); hg.position.set(wx, 0, wz); hg.rotation.y = -st.phi; g.add(hg);
     const WHO = ['male_adult_05', 'business_male_02', 'pilot_male_01'], sat = W2.slice(0, 12);
-    loadPeople(WHO).then(() => sat.forEach((q, i) => { const b = person(WHO[i % 3], { burnt: true, soldier: 'a', helmet: i % 3 !== 1, pose: 'sleep', nod: 0.4 + (i % 4) * 0.12, loll: (i % 2 ? -1 : 1) * (0.3 + (i % 3) * 0.2) }); if (!b) return; b.position.set(q.x, FL, q.z); b.rotation.y = q.ry; b.traverse((n) => { n.castShadow = false; }); hg.add(b); }));
+    loadPeople(WHO).then(() => sat.forEach((q, i) => { const b = person(WHO[i % 3], { burnt: true, soldier: 'a', helmet: i % 3 !== 1, pose: 'sleep', nod: 0.4 + (i % 4) * 0.12, loll: (i % 2 ? -1 : 1) * (0.3 + (i % 3) * 0.2) }); if (!b) return; b.position.set(q.x, FL, q.z); b.rotation.y = q.ry; b.traverse((n) => { n.castShadow = false; }); hg.add(b); bakePose(b); }));
   }
   st.colBox(-1.5, 1.5, 8.6, 0.36, FL + 1.0); st.colBox(-1.5, -1.5, 8.6, 0.36, FL + 1.0);                 // the seats along the walls; the middle of the hold stays clear
   st.put('crate', boxG(1.1, 0.7, 0.8, 1), -3.2, FL + 0.35, 0.2, 0.4, 0, 0.2);                               // a pallet crate broken loose, across the deck
