@@ -986,20 +986,18 @@ export function makeStory(game, ctx) {
             { at: 7.0, x: vol ? vol.x : pl.pos.x + 200, z: vol ? vol.z : pl.pos.z, y: (vol && vol.h ? vol.h : 140) * 0.8, clip: 'wake_b', text: 'What is this place?... Is that... a volcano?', ms: 4400 },
             { at: 12.2, x: planeE.x, z: planeE.z, y: groundH(planeE.x, planeE.z) + 1.4, clip: 'wake_c', text: 'Okay. Think. Hale, Okafor, the whole team... gone. The radio. There has to be a radio in that plane.', ms: 6600 },
           ];
-          // the same minute is now SEEN: he lies where he was thrown, pushes himself up, gets to his feet and turns to the mountain. The camera stays
-          // outside him until the last beat, when it settles into his eyes and hands over control.
           const SHOTS2 = [{ at: 4.6 }, { at: 10.5 }, { at: 15.4 }]; for (let i = 0; i < 3; i++) SHOTS[i].at = SHOTS2[i].at;
           const p0 = { x: pl.pos.x, z: pl.pos.z }, gy0 = groundH(p0.x, p0.z), toP = Math.atan2(planeE.z - p0.z, planeE.x - p0.x), vx = (vol ? vol.x : p0.x + 200) - p0.x, vz = (vol ? vol.z : p0.z) - p0.z, vd = Math.hypot(vx, vz) || 1;
           const sm = (a, b, x) => { const u = Math.max(0, Math.min(1, (x - a) / (b - a))); return u * u * (3 - 2 * u); }, mix = (a, b, k) => a + (b - a) * k;
+          // The whole minute is seen through his own eyes (he is never shown): low in the grass at first, then up onto his feet, the wreck, the mountain, the wreck again.
           const camAt = (tt) => {
-            const ax = -Math.cos(toP), az = -Math.sin(toP), sx = -az, sz = ax;                       // away from the wreck, and to his side
-            const fx = Math.cos(toP), fz = Math.sin(toP), rise = sm(3.2, 9.8, tt), dS = mix(4.7, 4.0, sm(0, 10, tt)), dB = mix(2.7, 1.7, sm(0, 10, tt));
-            const A = { x: p0.x + sx * dS - fx * dB, y: gy0 + mix(0.7, 1.4, rise), z: p0.z + sz * dS - fz * dB, lx: p0.x - fx * 0.45 * (1 - rise), ly: gy0 + mix(0.3, 1.02, rise), lz: p0.z - fz * 0.45 * (1 - rise) };
-            const ux = vx / vd, uz = vz / vd, bd = mix(3.4, 2.8, sm(10.3, 15.6, tt)), B = { x: p0.x - ux * bd - uz * 1.15, y: gy0 + 2.2, z: p0.z - uz * bd + ux * 1.15, lx: p0.x + ux * 60 + uz * 6, ly: gy0 + 2.9, lz: p0.z + uz * 60 - ux * 6 };
-            const ey = pl.pos.y, C = { x: p0.x, y: ey, z: p0.z, lx: p0.x + Math.cos(toP) * 30, ly: ey - 4, lz: p0.z + Math.sin(toP) * 30 };
-            const k1 = tt >= 10.3 ? 1 : 0, k2 = sm(15.6, 19.0, tt), o = {};
-            for (const q of ['x', 'y', 'z', 'lx', 'ly', 'lz']) o[q] = mix(mix(A[q], B[q], k1), C[q], k2);
-            o.fov = mix(mix(42, 50, k1), 72, k2); o.fp = k2; return o;
+            const ey = pl.pos.y, rise = sm(3.4, 9.4, tt), y = mix(gy0 + 0.3, ey, rise) + Math.sin(tt * 1.9) * 0.02 * rise * (1 - sm(14, 18, tt));
+            const yawOf = (x, z) => Math.atan2(z - p0.z, x - p0.x), pitOf = (x, yy, z) => Math.atan2(yy - y, Math.hypot(x - p0.x, z - p0.z) || 1), turn = (a, b, k) => a + Math.atan2(Math.sin(b - a), Math.cos(b - a)) * k;
+            const yP = toP, pP = pitOf(planeE.x, groundH(planeE.x, planeE.z) + 2.0, planeE.z), yV = yawOf(p0.x + vx, p0.z + vz), pV = pitOf(p0.x + vx, gy0 + (vol && vol.h ? vol.h : 140) * 0.8, p0.z + vz);
+            const up = sm(0.6, 4.6, tt), toV = sm(10.2, 12.8, tt) - sm(15.2, 17.6, tt);
+            const yaw = turn(turn(yP + 0.5, yP, up), yV, toV) + Math.sin(tt * 0.7) * 0.012, pit = mix(mix(0.5, pP, up), Math.min(0.45, pV), toV) - 0.16 * Math.sin(Math.PI * sm(3.4, 9.4, tt));   // he looks down at his hands and knees as he gets up
+            const cp = Math.cos(pit);
+            return { x: p0.x, y, z: p0.z, lx: p0.x + Math.cos(yaw) * cp * 30, ly: y + Math.sin(pit) * 30, lz: p0.z + Math.sin(yaw) * cp * 30, fov: mix(62, 72, sm(15.6, 19.0, tt)), fp: 1 };
           };
           let t0 = performance.now(), cur = -1, snd = null, ended = false; game.wakeHold = true; pl.active = false; pl.keys && pl.keys.clear(); pl.pitch = -0.5; game.wakePose = 0; game.wakeCam = camAt(0); let rumbled = false; document.body.classList.add('wake'); { const b = $('bars'); b && b.classList.add('on'); }
           const fin = () => { if (ended) return; ended = true; game.wakeHold = false; game.wakeCam = null; game.wakePose = null; game.wakeLook = null; document.body.classList.remove('wake'); { const b = $('bars'); b && b.classList.remove('on'); } if (game.getState && game.getState() === 'playing') pl.active = true; removeEventListener('keydown', skip, true); done(); };

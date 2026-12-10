@@ -46,7 +46,8 @@ export class Player {
       this.keys.add(e.code);
       if (e.code === 'KeyG' && !this.seated && this.canFly) { this.setMode(this.mode === 'fly' ? 'walk' : 'fly'); }
       if (e.code === 'KeyV' && !this.seated && this.active) { this.third = !this.third; this.onToast && this.onToast(this.third ? 'Third-person view  (V)' : 'First-person view  (V)'); }
-      if (e.code === 'KeyF' && !this.seated) { const dark = (this.night || 0) > 0.45; if (dark) { this.flashOff = !this.flashOff; this.flash = false; } else { this.flash = !this.flash; this.flashOff = false; } const on = dark ? !this.flashOff : this.flash; this.onToast && this.onToast(on ? 'Torch on' : 'Torch off'); }
+      if (this.manualTorch && (e.code === 'KeyT' || e.code === 'KeyF') && !this.seated) { this.flash = !this.flash; this.flashOff = !this.flash; this.onToast && this.onToast(this.flash ? 'Torch on  (T)' : 'Torch off  (T)'); }
+      else if (e.code === 'KeyF' && !this.seated) { const dark = (this.night || 0) > 0.45; if (dark) { this.flashOff = !this.flashOff; this.flash = false; } else { this.flash = !this.flash; this.flashOff = false; } const on = dark ? !this.flashOff : this.flash; this.onToast && this.onToast(on ? 'Torch on' : 'Torch off'); }
     });
     addEventListener('keyup', (e) => this.keys.delete(e.code));
     addEventListener('blur', () => { this.keys.clear(); this.ptr.in = false; });
@@ -370,7 +371,7 @@ export class Player {
       if (this.groundAt) { const gy = this.groundAt(cam.position.x, cam.position.z) + 0.35; if (cam.position.y < gy) cam.position.y = gy; } }
     if (Math.abs(cam.fov - this.fov) > 0.01) { cam.fov = this.fov; cam.updateProjectionMatrix(); }
     const dark = (this.night || 0) > 0.45; if (!dark) this.flashOff = false;                 // the torch comes on by itself when night falls (F switches it off)
-    const tgt = this.flash || (dark && !this.flashOff) ? 38 : 0; this.spot.intensity += (tgt - this.spot.intensity) * (1 - Math.exp(-dt * 20));
+    const tgt = (this.manualTorch ? this.flash : this.flash || (dark && !this.flashOff)) ? 38 : 0; this.spot.intensity += (tgt - this.spot.intensity) * (1 - Math.exp(-dt * 20));
     cam.updateMatrixWorld();
   }
 }

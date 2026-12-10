@@ -886,6 +886,8 @@ async function boot() {
     trail.update(dt, player, state === 'playing' && !game.cine && !game.dead && game.mode === 'story' && story.tracked ? story.tracked() : null);
     roads.update(player.pos.x, player.pos.z);
     rainFx.update(dt, camera, indoors || dimension.dim || game.cine ? 0 : clamp((wth - 0.3) / 0.5, 0, 1), envV.night || 0); player.night = dimension.dim ? 0 : (envV.night || 0);
+    // story: the torch is in his hand, not automatic. When it gets dark and it is off, say so (T), and say it again now and then until he lights it
+    if (game.mode === 'story') { player.manualTorch = true; const darkNow = player.night > 0.45 && !indoors; if (darkNow && !player.flash && !game.cine && !game.dead && !player.seated) { game.torchT = (game.torchT || 0) - dt; if (game.torchT <= 0) { game.torchT = 25; ui.toast('It is dark  ·  press T to switch your torch on', 5200, true); } } else if (!darkNow) game.torchT = 0; }
     if (state === 'playing') {
       const i = Math.round((pos.x + HALF) / CELL), j = Math.round((pos.z + HALF) / CELL);
       const forest = world.ctrl[(clamp(j, 0, W - 1) * W + clamp(i, 0, W - 1)) * 4] / 255;
@@ -955,7 +957,8 @@ async function boot() {
     perfT += dt; perfN++; clk += dt;
     if (perfT > 2 && state === 'playing') {
       const ms = perfT / perfN * 1000, win = perfT; perfT = 0; perfN = 0;
-      if (ms > 31 && autoScale > 0.6) {   // resolution is only given up below ~30 fps: a sharp picture at 30 beats a blurred one at 35
+      if (ms > 150) { /* the tab is in the background and the browser is holding frames back: no reason to lose sharpness */ }
+      else if (ms > 31 && autoScale > 0.6) {   // resolution is only given up below ~30 fps: a sharp picture at 30 beats a blurred one at 35
         prWant = Math.max(0.6, Math.round((autoScale - (ms > 50 ? 0.2 : 0.1)) * 10) / 10); calmT = 0; ceilT = clk;
         if (clk - lastUp < 25) ceilS = prWant;
       } else if (ms < 24 && autoScale < ceilS) {

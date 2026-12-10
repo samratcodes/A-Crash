@@ -35,10 +35,10 @@ void main(){
 }`;
 
 /** the grade for each world: [saturation, contrast, vignette, exposure, shadows tint, highlights tint, bloom] */
-export const LOOKS = {
-  day: { sat: 1.12, con: 0.34, vig: 0.3, exp: 1.0, lo: [0.94, 1.0, 1.07], hi: [1.05, 1.01, 0.95], bloom: 0.42 },
-  past: { sat: 0.92, con: 0.5, vig: 0.46, exp: 0.86, lo: [0.84, 1.0, 1.04], hi: [1.06, 1.0, 0.9], bloom: 0.6 },
-  film: { sat: 1.06, con: 0.42, vig: 0.4, exp: 1.0, lo: [0.92, 1.0, 1.08], hi: [1.07, 1.01, 0.93], bloom: 0.5 },
+export const LOOKS = {   // tuned on laptop graphics (Intel UHD): a light hand, so the grass keeps its colour and the sky does not turn to haze
+  day: { sat: 1.1, con: 0.2, vig: 0.18, exp: 1.08, lo: [0.98, 1.0, 1.03], hi: [1.02, 1.0, 0.98], bloom: 0.14 },
+  past: { sat: 0.95, con: 0.32, vig: 0.32, exp: 0.92, lo: [0.9, 1.0, 1.04], hi: [1.04, 1.0, 0.93], bloom: 0.26 },
+  film: { sat: 1.06, con: 0.28, vig: 0.3, exp: 1.04, lo: [0.95, 1.0, 1.05], hi: [1.04, 1.0, 0.95], bloom: 0.2 },
 };
 
 export function makePost(renderer, opts = {}) {
@@ -74,7 +74,7 @@ export function makePost(renderer, opts = {}) {
       renderer.setRenderTarget(out.rt); renderer.render(scene, camera); if (extra) extra();
       const ac = renderer.autoClear, sa = renderer.shadowMap.autoUpdate, sn = renderer.shadowMap.needsUpdate; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
       renderer.autoClear = true;
-      let src = out.rt; for (let i = 0; i < N; i++) { mDown.uniforms.tMap.value = src.texture; mDown.uniforms.uTexel.value.set(1 / src.width, 1 / src.height); mDown.uniforms.uThr.value = i === 0 ? 1.0 : 0; pass(mDown, mips[i]); src = mips[i]; }
+      let src = out.rt; for (let i = 0; i < N; i++) { mDown.uniforms.tMap.value = src.texture; mDown.uniforms.uTexel.value.set(1 / src.width, 1 / src.height); mDown.uniforms.uThr.value = i === 0 ? 1.25 : 0; pass(mDown, mips[i]); src = mips[i]; }
       renderer.autoClear = false;
       for (let i = N - 1; i > 0; i--) { mUp.uniforms.tMap.value = mips[i].texture; mUp.uniforms.uTexel.value.set(1 / mips[i].width, 1 / mips[i].height); mUp.uniforms.uGain.value = 1; pass(mUp, mips[i - 1]); }
       renderer.autoClear = true;

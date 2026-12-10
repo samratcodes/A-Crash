@@ -341,16 +341,8 @@ function airport() {
   const plane = buildPlane({ healthy: true }); addGear(plane); scene.add(shade(plane.root));
   const P = plane.root; const park = () => { P.position.set(72, GEAR_Y, 0); P.rotation.set(0, -Math.PI / 2 - 0.25, 0); };
   park(); P.updateMatrixWorld(true); const ramp = plane.ramp && plane.ramp.userData.open; if (ramp) ramp(1);
-  // the platoon files across the apron and up the ramp into the hold; Rana is the last man, the one the camera follows
-  const L2W = (x, y, z) => { const v = P.localToWorld(new THREE.Vector3(x, y, z)); return [v.x, v.y, v.z]; };
-  const file = [[121, 0, 40], [99, 0, 22], L2W(0, -GEAR_Y, -19.5), L2W(0, -GEAR_Y, -11.9), L2W(0, -1.45, -7.0), L2W(0, -1.45, 0.5)];
-  const MEN = ['male_adult_05', 'female_adult_04', 'business_male_02', 'pilot_male_01', 'male_adult_01', 'female_adult_01', 'pilot_male_02'], SP = 1.3;
-  let footD = 0; for (let i = 0; i < 3; i++) footD += Math.hypot(file[i + 1][0] - file[i][0], file[i + 1][1] - file[i][1], file[i + 1][2] - file[i][2]);
-  const aD0 = footD - 1.6 - 3.6 * SP;                                                                       // where Rana is when the film starts: at the foot of the ramp as the second caption comes up
-  for (let i = 1; i <= 9; i++) { const w = boarder(MEN[(i + 3) % MEN.length], file, SP, aD0 + i * 2.7 + (R() - 0.5) * 0.4, { soldier: i % 2 ? 'b' : 'a' }); if (w) { scene.add(w); walkers.push(w); } }
-  const alex = boarder('male_adult_01', file, SP, aD0, { soldier: 'a' }); if (alex) { scene.add(alex); walkers.push(alex); }
-  // the loadmaster at the foot of the ramp, and a sergeant with the manifest
-  for (const [n, lx, lz, ry, sd] of [['male_adult_05', 4.3, -12.4, 0.5, 'b'], ['business_male_02', -7.5, -19.5, -0.6, 'a']]) { const q = person(n, { pose: 'stand', soldier: sd, helmet: true }); if (!q) continue; const w = L2W(lx, -GEAR_Y, lz); q.position.set(w[0], 0, w[2]); q.rotation.y = P.rotation.y + Math.PI + ry; q.traverse((m) => { if (m.isMesh) m.castShadow = true; }); scene.add(q); }
+  // (the platoon is already aboard: the film keeps its distance, and nobody is seen on the apron)
+  const alex = null;
   const look = new THREE.Vector3(), fwd = new THREE.Vector3();
   return {
     scene, cam,
@@ -358,10 +350,8 @@ function airport() {
       for (const p of plane.props) p.g.rotation.z += p.rate * dt * (line < 2 ? 0.55 : 1);
       if (line < 2) for (const w of walkers) w.userData.walk(t);
       if (term.userData.flag) term.userData.flag.rotation.y = Math.PI / 2 + 0.3 + Math.sin(t * 2.1) * 0.12;
-      if (line === 0) { park(); if (ramp) ramp(1); const k = ease(lt / 3.8); cam.fov = 40; cam.position.set(lerp(104.5, 101, k), lerp(2.3, 2.0, k), lerp(23, 19.5, k)); look.set(85, 2.6, 3.5); }        // beside the file of men, the transport with its ramp down beyond them
-      else if (line === 1) { park(); if (ramp) ramp(1);                                                                                                         // behind Rana as he walks up into the hold
-        if (alex) { alex.userData.walkD(footD - 1.6 + lt * SP); const p = alex.position; fwd.set(Math.sin(alex.rotation.y), 0, Math.cos(alex.rotation.y)); cam.fov = 44; cam.position.set(p.x - fwd.x * 2.6 + fwd.z * 0.55, p.y + 1.95, p.z - fwd.z * 2.6 - fwd.x * 0.55); look.set(p.x + fwd.x * 6, p.y + 1.35, p.z + fwd.z * 6); }
-        else { const k = ease(lt / 3.2); cam.fov = 36; cam.position.set(lerp(40, 46, k), lerp(2.2, 3.0, k), lerp(34, 29, k)); look.set(76, 5.4, -4); } }
+      if (line === 0) { park(); if (ramp) ramp(1); const k = ease(sat(lt / 4.5)); cam.fov = 26; cam.position.set(lerp(-34, -22, k), lerp(7, 5.5, k), lerp(118, 108, k)); look.set(66, 6, -4); }        // the base at first light, from the far side of the apron: the transport, the trucks that brought them
+      else if (line === 1) { park(); const k = ease(sat(lt / 3.6)); if (ramp) ramp(1 - ease(sat((lt - 0.4) / 2.6))); cam.fov = 34; cam.position.set(lerp(24, 32, k), lerp(2.4, 3.2, k), lerp(52, 44, k)); look.set(74, 5.6, -3); }   // closer, low on the concrete: the engines turning, the ramp coming up
       else {                                                                                        // the take-off roll and rotation
         if (ramp) ramp(0); for (const w of walkers) w.visible = false;
         const a = 5.2, tt = lt + 5.0, z = -640 + 0.5 * a * tt * tt, v = a * tt, up = Math.max(0, tt - 9.2);
@@ -459,72 +449,55 @@ function holdInterior(scene, { wreck = false, LEN = 16 } = {}) {
 }
 
 function cabin() {
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(46, 2, 0.05, 200), glow = glowTex();
-  scene.background = new THREE.Color(0x0b0c0e); scene.fog = new THREE.Fog(0x1c1517, 7, 24);
-  scene.add(new THREE.HemisphereLight(0xd2ccc6, 0x3c3430, 1.55)); { const day = new THREE.DirectionalLight(0xc6d4e2, 0.9); day.position.set(-1, 0.6, 0.2); scene.add(day); const d2 = new THREE.DirectionalLight(0xc6d4e2, 0.5); d2.position.set(1, 0.5, -0.3); scene.add(d2); }
-  const LEN = holdInterior(scene, { LEN: 16 }).LEN;
-  const reds = []; for (let z = -LEN / 2 + 1.6; z < LEN / 2; z += 3.0) { const l = new THREE.PointLight(0xff3a28, 3.2, 6, 1.7); l.position.set(0, 2.75, z); scene.add(l); reds.push(l); scene.add(sprite(glow, 0xff4030, 0.4, 0, 3.0, z, 0.8)); }
-  // the platoon down both walls, facing in, helmets on, a rifle standing between every pair of knees; Rana on the port side, mid-hold
-  const MEN = ['male_adult_05', 'business_male_02', 'female_adult_04', 'pilot_male_01', 'pilot_male_02', 'female_adult_01', 'male_adult_01'], AZ = -0.6; let alex = null, mi = 0;
-  for (const sd of [-1, 1]) for (let z = -LEN / 2 + 1.9; z <= LEN / 2 - 5.2; z += 0.78) {
-    const me = sd < 0 && Math.abs(z - AZ) < 0.39; if (!me && R() < 0.1) continue;
-    const asleep = !me && R() < 0.22, p = person(me ? 'male_adult_01' : MEN[mi++ % MEN.length], { pose: asleep ? 'sleep' : 'sit', soldier: mi % 2 ? 'a' : 'b', helmet: true, look: me ? 0.15 : (R() - 0.5) * 0.7, nod: 0.3 + R() * 0.25, loll: (R() - 0.5) * 0.6 });
-    if (!p) continue; p.position.set(sd * 1.47, 0.02, z); p.rotation.y = -sd * Math.PI / 2; scene.add(p); if (me) alex = p;
-    const rf = new THREE.Mesh(kitGeo().rifle, KITM.rifle); rf.position.set(sd * 1.02, 0.47, z + 0.06); rf.rotation.set(0, 0, sd * 0.14); scene.add(rf);
-  }
-  // Major Hale at the map board on the forward bulkhead: the briefing
-  const hale = person('business_male_02', { pose: 'stand', soldier: 'b' }); if (hale) { hale.position.set(-0.1, 0, -LEN / 2 + 0.9); hale.rotation.y = 0.15; scene.add(hale); }
-  const look = new THREE.Vector3();
+  // The flight out, seen from outside: the transport alone over the sea in the early light, the island a shape on the horizon.
+  // (No faces and no hold: the men are inside, and the film stays with the aircraft.)
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(32, 2, 0.5, 60000), glow = glowTex(), puff = puffTex();
+  scene.fog = new THREE.FogExp2(SKY.fog, 0.00007); scene.environment = skyEnv(SKY.top, SKY.mid, SKY.bot); scene.environmentIntensity = 0.6;
+  const W = ocean(scene, glow, puff, false); clouds(scene, puff, 90, 0xffd9c8, 500, 1500, 26000, 2400, 0.7); clouds(scene, puff, 40, 0xfff0e4, 2500, 3400, 30000, 3200, 0.45);
+  const sun = new THREE.DirectionalLight(SKY.sun, 4.4); sun.position.set(-0.7, 0.3, -0.5); scene.add(sun); scene.add(new THREE.HemisphereLight(SKY.hemiSky, 0x5f5a68, 2.2));
+  const plane = buildPlane({ healthy: true }); scene.add(plane.root); const P = plane.root;
+  // navigation lights: red on the port tip, green on the starboard, a white strobe on the fin
+  const nav = [sprite(glow, 0x30ff60, 0.5, 0, 0, 0, 0.7), sprite(glow, 0xff3020, 0.5, 0, 0, 0, 0.7), sprite(glow, 0xffffff, 1.6, 0, 0, 0, 0)]; scene.add(...nav);
+  const look = new THREE.Vector3(), off = new THREE.Vector3(), q = new THREE.Vector3();
   return {
     scene, cam,
-    update(t, line, lt) {
-      const sway = Math.sin(t * 0.9) * 0.012 + (line > 0 ? Math.sin(t * 7.3) * 0.006 : 0), bob = Math.sin(t * 1.3) * 0.008;
-      for (const l of reds) l.intensity = 3.2 * (line === 2 && Math.sin(t * 31) > 0.85 ? 0.4 : 1);
-      if (line === 0) { const k = ease(lt / 4.8); cam.fov = 50; cam.position.set(0.25 + sway, 1.72 + bob, lerp(-LEN / 2 + 2.2, -LEN / 2 + 3.8, k)); look.set(0, 1.0, LEN / 2); }                   // down the hold, past the rows of men
-      else if (line === 1) { const k = ease(lt / 4.2); cam.fov = 40; cam.position.set(1.05 + sway, 1.42 + bob, lerp(-1.4, -2.0, k)); look.set(0.1, 1.55, -LEN / 2); }                           // over their helmets, to Hale and the map
-      else { const k = ease(lt / 3.8); cam.fov = lerp(36, 30, k); cam.position.set(-0.25 + sway, 1.18 + bob, AZ + 0.55); look.set(-1.47, 1.12, AZ - 0.05); }                                     // Rana
-      cam.updateProjectionMatrix(); cam.lookAt(look);
+    update(t, line, lt, dt) {
+      const v = 105, z = 400 + t * v, y = 1900 + Math.sin(t * 0.23) * 4;
+      for (const p of plane.props) p.g.rotation.z += p.rate * dt;
+      P.position.set(Math.sin(t * 0.3) * 6, y, z); P.rotation.set(Math.sin(t * 0.4) * 0.008, 0, Math.sin(t * 0.5) * 0.025, 'YXZ'); P.updateMatrixWorld();
+      W.isl.visible = true; W.isl.position.set(-2600, 0, z + 15500);                                   // Site 7, always two hours ahead
+      nav[0].position.copy(q.set(-19.6, 1.2, 1.0).applyMatrix4(P.matrixWorld)); nav[1].position.copy(q.set(19.6, 1.2, 1.0).applyMatrix4(P.matrixWorld));
+      nav[2].position.copy(q.set(0, 8.6, -17.5).applyMatrix4(P.matrixWorld)); nav[2].material.opacity = (t % 1.3) < 0.08 ? 1 : 0;
+      if (line === 0) { const k = ease(sat(lt / 6)); cam.fov = 30; off.set(lerp(62, 50, k), lerp(9, 5, k), lerp(95, 70, k)); look.copy(P.position); }                       // ahead and to one side: she comes on out of the dawn
+      else if (line === 1) { const k = ease(sat(lt / 5.5)); cam.fov = 34; off.set(lerp(-16, -10, k), lerp(20, 15, k), lerp(-78, -64, k)); look.copy(P.position).add(q.set(-40, -30, 900)); }   // above and behind: the sea ahead, and the island
+      else { const k = ease(sat(lt / 4.5)); cam.fov = 26; off.set(lerp(-66, -58, k), lerp(4, 6, k), lerp(-16, 10, k)); look.copy(P.position).add(q.set(0, 0.5, 2)); }           // abeam, level with the cabin windows
+      cam.position.copy(P.position).add(off); cam.updateProjectionMatrix(); cam.lookAt(look); W.dome.position.copy(cam.position);
     },
   };
 }
 
-// ---------------------------------------------------------------------------------------------------------------- after the crash
-// The same hold, minutes later: dark, smoke, a fire forward, grey daylight where the tail used to be. The webbing hangs torn, the pallets
-// have broken their straps, and the men are still in their places. The last shot finds Rana's: empty.
+// ---------------------------------------------------------------------------------------------------------------- eleven minutes later
+// The island from the air, far off: smoke climbing out of the jungle where the transport went in. Nothing is shown of the hold.
 function after() {
-  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(44, 2, 0.05, 120), glow = glowTex(), puff = puffTex();
-  scene.background = new THREE.Color(0x060504); scene.fog = new THREE.Fog(0x14100c, 2.5, 17);
-  scene.add(new THREE.HemisphereLight(0x8c97a8, 0x2a1c12, 0.55));
-  const LEN = holdInterior(scene, { LEN: 16, wreck: true }).LEN;
-  // the break: the tube ends in torn metal and grey daylight
-  const day = new THREE.Mesh(new THREE.CircleGeometry(2.6, 24), new THREE.MeshBasicMaterial({ color: 0xb9c2c6, fog: false })); day.position.set(0, 1, LEN / 2 - 0.2); day.rotation.y = Math.PI; scene.add(day);
-  for (let k = 0; k < 16; k++) { const a = k / 16 * TAU, tt = new THREE.Mesh(new THREE.ConeGeometry(0.3 + R() * 0.3, 0.8 + R() * 1.3, 3), M(0x2c2a28, 0.8, 0.4)); tt.position.set(Math.cos(a) * 2.1, 0.9 + Math.sin(a) * 2.1, LEN / 2 - 0.5); tt.rotation.set(0, 0, a - Math.PI / 2 + (R() - 0.5) * 0.6); scene.add(tt); }
-  const sun = new THREE.SpotLight(0xcfd8e2, 60, 22, 0.5, 0.8, 1.2); sun.position.set(0.5, 2.2, LEN / 2 + 1.5); sun.target.position.set(-0.3, 0.6, 0); scene.add(sun, sun.target);
-  const fire = new THREE.PointLight(0xff7a2a, 14, 11, 1.6); fire.position.set(1.2, 0.7, -LEN / 2 + 1.2); scene.add(fire); const fire2 = new THREE.PointLight(0xff5a1a, 6, 7, 1.6); fire2.position.set(-1.4, 0.4, 3.0); scene.add(fire2);
-  const fg = sprite(glow, 0xff6a1a, 1.6, -1.4, 0.35, 3.0, 0.8); scene.add(fg);
-  // the men, where they sat; Rana's place empty, its webbing torn
-  const MEN = ['male_adult_05', 'business_male_02', 'female_adult_04', 'pilot_male_01', 'pilot_male_02', 'female_adult_01'], AZ = -0.6; let mi = 0;
-  for (const sd of [-1, 1]) for (let z = -LEN / 2 + 1.9; z <= LEN / 2 - 5.2; z += 0.78) {
-    if (sd < 0 && Math.abs(z - AZ) < 0.39) continue; if (R() < 0.3) continue;
-    const p = person(MEN[mi++ % MEN.length], { burnt: true, pose: 'sleep', soldier: 'a', helmet: R() < 0.7, nod: 0.45 + R() * 0.35, loll: (R() < 0.5 ? -1 : 1) * (0.3 + R() * 0.5) }); if (!p) continue;
-    p.position.set(sd * 1.47, 0.02, z); p.rotation.y = -sd * Math.PI / 2; p.rotation.z = (R() - 0.5) * 0.2; scene.add(p);
-  }
-  { const torn = M(0x3a1612, 1, 0, { side: THREE.DoubleSide }); for (let k = 0; k < 7; k++) { const st = box(0.05, 0.5 + R() * 0.4, 0.04, torn, -1.6 + (R() - 0.5) * 0.3, 0.75, AZ + (R() - 0.5) * 0.7); st.rotation.set((R() - 0.5) * 0.6, 0, (R() - 0.5) * 0.6); scene.add(st); } }
-  const helmet = new THREE.Mesh(kitGeo().helmet, KITM.helmet); helmet.position.set(-0.9, 0.08, AZ + 0.5); helmet.rotation.set(0.3, 0.6, 2.6); scene.add(helmet);     // his helmet, on the deck
-  // webbing straps hanging, smoke drifting
-  const straps = new THREE.Group(); for (let z = -LEN / 2 + 2; z <= LEN / 2 - 2; z += 0.9) for (const x of [-1.6, 1.6]) { if (R() < 0.4) continue; const len = 0.35 + R() * 0.5, m = new THREE.Group(); m.add(box(0.04, len, 0.01, M(0x3a1612, 1), 0, -len / 2, 0)); m.position.set(x, 1.45, z); m.userData.ph = R() * 6; straps.add(m); } scene.add(straps);
-  const smoke = []; for (let k = 0; k < 16; k++) { const sp = sprite(puff, 0x8a8782, 2.5 + R() * 2.5, (R() - 0.5) * 3, 1.2 + R() * 1.1, -8 + R() * 16, 0.16 + R() * 0.12, false); sp.userData.v = 0.12 + R() * 0.2; scene.add(sp); smoke.push(sp); }
+  const scene = new THREE.Scene(), cam = new THREE.PerspectiveCamera(34, 2, 1, 60000), glow = glowTex(), puff = puffTex();
+  scene.fog = new THREE.FogExp2(0xb9a8a6, 0.00005);
+  const W = ocean(scene, glow, puff, false); clouds(scene, puff, 60, 0xe8cfc8, 900, 2000, 26000, 2600, 0.6); clouds(scene, puff, 26, 0x6a6470, 1300, 1900, 5200, 1700, 0.6);
+  const sun = new THREE.DirectionalLight(SKY.sun, 3.2); sun.position.set(-0.2, 0.5, 0.75); scene.add(sun); scene.add(new THREE.HemisphereLight(SKY.hemiSky, 0x5a5560, 2.4));
+  // where she came down: a burnt scar in the trees on the near slope, the fire still going, the smoke leaning with the wind
+  const C = new THREE.Vector3(1020, 95, 240);
+  const scar = new THREE.Mesh(new THREE.CircleGeometry(150, 20), new THREE.MeshBasicMaterial({ color: 0x15110e, transparent: true, opacity: 0.85, fog: true })); scar.rotation.x = -Math.PI / 2; scar.scale.set(1, 2.6, 1); scar.rotation.z = 0.6; scar.position.copy(C).add(new THREE.Vector3(60, 8, 120)); scene.add(scar);
+  const fire = sprite(glow, 0xff6a1a, 150, C.x, C.y + 20, C.z, 0.95), fire2 = sprite(glow, 0xffc050, 60, C.x, C.y + 14, C.z, 1); scene.add(fire, fire2);
+  const smoke = []; for (let k = 0; k < 46; k++) { const sp = sprite(puff, 0x191817, 60, 0, -999, 0, 0, false); sp.userData.o = k / 46; scene.add(sp); smoke.push(sp); }
   const look = new THREE.Vector3();
   return {
     scene, cam,
     update(t, line, lt) {
-      fire.intensity = 12 + Math.sin(t * 9) * 3 + Math.sin(t * 23) * 2; fire2.intensity = 5 + Math.sin(t * 11 + 1) * 2; fg.material.opacity = 0.6 + Math.sin(t * 13) * 0.2;
-      for (const m of straps.children) m.rotation.z = Math.sin(t * 1.3 + m.userData.ph) * 0.12;
-      for (const sp of smoke) { sp.position.z += sp.userData.v * 0.016; if (sp.position.z > LEN / 2) sp.position.z = -LEN / 2; }
-      if (line === 0) { const k = ease(lt / 12); cam.fov = 46; cam.position.set(0.05, 1.35, lerp(-LEN / 2 + 1.0, -LEN / 2 + 4.0, k)); look.set(0, 1.0, LEN / 2); }          // down the hold toward the light
-      else if (line === 1) { const k = ease(lt / 10); cam.fov = 38; cam.position.set(0.2, 1.25, lerp(2.6, 0.4, k)); look.set(lerp(1.4, -1.2, k), 0.95, lerp(1.0, -1.0, k)); }   // across the faces
-      else { const k = ease(lt / 7); cam.fov = lerp(40, 30, k); cam.position.set(0.25, 1.2, lerp(AZ + 1.6, AZ + 1.1, k)); look.set(-1.4, 0.75, AZ); }                         // his place in the webbing: empty
-      cam.updateProjectionMatrix(); cam.lookAt(look);
+      const fl = 0.8 + 0.3 * Math.sin(t * 9) * Math.sin(t * 5.3); fire.material.opacity = 0.9 * fl; fire.scale.setScalar(150 * (0.9 + 0.2 * fl)); fire2.material.opacity = fl;
+      for (const sp of smoke) { const u = (sp.userData.o + t * 0.035) % 1, h = u * 1500; sp.position.set(C.x + h * 0.42 + Math.sin(u * 9 + sp.userData.o * 40) * 30 * u, C.y + 20 + h, C.z - h * 0.18); sp.scale.setScalar(70 + u * 520); sp.material.opacity = 0.85 * Math.min(1, u * 8) * (1 - u) ** 1.2; }
+      if (line === 0) { const k = ease(sat(lt / 6)); cam.fov = 34; cam.position.set(lerp(5200, 4900, k), lerp(520, 470, k), lerp(6400, 6000, k)); look.set(300, 420, 0); }                    // far out over the water: the island, and one thread of smoke
+      else if (line === 1) { const k = ease(sat(lt / 8)); cam.fov = 30; cam.position.set(lerp(4300, 3900, k), lerp(430, 390, k), lerp(5300, 4800, k)); look.set(C.x + 60, C.y + 300, C.z); }   // closing on it
+      else { const k = ease(sat(lt / 8)); cam.fov = lerp(26, 23, k); cam.position.set(lerp(3500, 3250, k), lerp(400, 380, k), lerp(4350, 4050, k)); look.set(C.x + 120, lerp(C.y + 380, C.y + 240, k), C.z); }   // the smoke, down to where it starts
+      cam.updateProjectionMatrix(); cam.lookAt(look); W.dome.position.copy(cam.position);
     },
   };
 }
@@ -545,10 +518,15 @@ function ocean(scene, glow, puff, stormy) {
   sea.onBeforeRender = (r, sc, cam) => { const tt = performance.now() / 1000, T = 40000 / 110; sea.position.x = cam.position.x; sea.position.z = cam.position.z; wn.offset.set(cam.position.x / T + tt * 0.02, -cam.position.z / T + tt * 0.013); };
   const isl = new THREE.Group(), rock = M(0x4a5148, 1), jungle = M(0x24512c, 1), sand = M(0xcbb98a, 1);
   const beach = new THREE.Mesh(new THREE.CylinderGeometry(1500, 1650, 14, 40), sand); beach.position.y = 2; isl.add(beach);
-  for (let k = 0; k < 26; k++) { const a = R() * TAU, r = R() * 1150, hgt = 120 + R() * 360 * (1 - r / 1500), m = new THREE.Mesh(new THREE.ConeGeometry(240 + R() * 380, hgt, 9), jungle); m.position.set(Math.cos(a) * r, hgt / 2, Math.sin(a) * r); m.rotation.y = R() * 3; isl.add(m); }
-  const peak = new THREE.Mesh(new THREE.ConeGeometry(620, 980, 12), rock); peak.position.set(120, 470, -200); isl.add(peak);
-  const cap = new THREE.Mesh(new THREE.ConeGeometry(150, 240, 12), M(0x2a2624, 1)); cap.position.set(120, 850, -200); isl.add(cap);
-  isl.add(sprite(puff, 0x3a3836, 900, 180, 1250, -200, 0.75, false), sprite(puff, 0x4a4846, 1300, 420, 1650, -200, 0.55, false), sprite(glow, 0xff6a20, 260, 120, 990, -200, 0.9));
+  // hills and the volcano are turned on a lathe with a hollow flank and then roughened, so no straight-sided cones show on the skyline
+  const mount = (rad, hgt, mat, pw = 1.8, top = 0) => { const pts = []; for (let n = 0; n <= 12; n++) { const u = n / 12; pts.push(new THREE.Vector2(Math.max(0.001, rad * (top + (1 - top) * u)), hgt * Math.pow(1 - u, pw))); } const g = new THREE.LatheGeometry(pts, 30), P = g.attributes.position, s1 = R() * 9, s2 = R() * 9;
+    for (let n = 0; n < P.count; n++) { const x = P.getX(n), z = P.getZ(n), yy = P.getY(n), a = Math.atan2(z, x), rr = Math.hypot(x, z), w = 1 + 0.16 * Math.sin(a * 3 + s1) + 0.09 * Math.sin(a * 7 + s2 + yy * 0.01) + 0.05 * Math.sin(a * 13 + s1 * 2); P.setX(n, Math.cos(a) * rr * w); P.setZ(n, Math.sin(a) * rr * w); P.setY(n, yy * (1 + 0.06 * Math.sin(a * 5 + s2))); }
+    g.computeVertexNormals(); return new THREE.Mesh(g, mat); };
+  const JG = [0x2f6a36, 0x285c30, 0x3a7438, 0x44742f].map((c) => M(c, 1));
+  for (let k = 0; k < 34; k++) { const a = R() * TAU, r = R() * 1200, hgt = 90 + R() * 330 * (1 - r / 1500), m = mount(260 + R() * 400, hgt, JG[k % 4], 1.5 + R() * 0.8); m.position.set(Math.cos(a) * r, 6, Math.sin(a) * r); m.rotation.y = R() * 6; isl.add(m); }
+  const peak = mount(760, 900, rock, 2.3, 0.1); peak.position.set(120, 6, -200); isl.add(peak);
+  const cap = mount(230, 330, M(0x2a2624, 1), 1.4, 0.3); cap.position.set(120, 600, -200); isl.add(cap);
+  isl.add(sprite(puff, 0x3a3836, 700, 170, 1150, -200, 0.6, false), sprite(puff, 0x4a4846, 1100, 380, 1500, -200, 0.4, false), sprite(glow, 0xff6a20, 200, 120, 935, -200, 0.8));
   scene.add(isl);
   return { dome, sea, isl };
 }
@@ -658,9 +636,9 @@ function dive() {
       if (hit) { acc += dt; if (acc > 0.03) { acc = 0; const q = trail[ti++ % trail.length]; q.age = 0; q.s.position.copy(e); } }
       for (const q of trail) { q.age += dt; const k = q.age / 2.4; q.s.material.opacity = k < 1 ? 0.8 * (1 - k) : 0; q.s.scale.setScalar(5 + q.age * 18); q.s.position.y += dt * 3; }
       for (const q of deb) if (q.d.visible) { q.v.y -= 9.8 * dt; q.d.position.addScaledVector(q.v, dt); q.d.rotation.x += dt * 7; q.d.rotation.z += dt * 5; }
-      const sh = hit ? Math.sin(t * 23) * 0.16 * Math.max(0.35, 1 - td / 2) + (td < 0.5 ? Math.sin(t * 90) * 0.5 * (1 - td / 0.5) : 0) : 0;
-      if (t < TH + 0.55) { off.set(7.5 - t * 0.4, 4.4, -10.5 + t * 0.6); cam.fov = 48; look.copy(P.position).add(q0.set(9.5, 1.2, 60)); }               // over the wing, behind the engine, looking where it is going: the geese come out of the haze
-      else { const u = t - TH - 0.55; off.set(17 + u * 1.6, -2.5 + u * 0.5, 26 - u * 3.2); cam.fov = 40; look.copy(e); }           // outside: the engine burning, the aircraft rolling away
+      const sh = hit ? Math.sin(t * 23) * 0.05 * Math.max(0.35, 1 - td / 2) + (td < 0.5 ? Math.sin(t * 90) * 0.15 * (1 - td / 0.5) : 0) : 0;
+      if (t < TH + 0.9) { off.set(-52 + t * 1.5, 15 - t * 0.6, -104 + t * 2); cam.fov = 28; look.copy(P.position).add(q0.set(6, 1, 26)); }               // over the wing, behind the engine, looking where it is going: the geese come out of the haze
+      else { const u = t - TH - 0.9; off.set(96 + u * 5, 10 - u * 1.2, 70 - u * 7); cam.fov = 26; look.copy(P.position).add(q0.set(0, 3, -8)); }           // outside: the engine burning, the aircraft rolling away
       cam.position.copy(P.position).add(off); cam.position.y += sh; cam.updateProjectionMatrix(); cam.lookAt(look); W.dome.position.copy(cam.position);
     },
   };

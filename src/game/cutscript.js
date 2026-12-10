@@ -15,13 +15,13 @@ export const CAST = {
 };
 const L = (who, text, ms, amb) => ({ who, text, ms, amb });
 export const CUTS = {
-  // about 50 seconds: the air base before dawn, the platoon filing up the ramp, the hold and the briefing, the dive
+  // about 50 seconds: the air base before dawn, the transport on the apron, the flight out seen from outside, the dive
   intro: [
-    { art: 'airport', amb: 'amb_airport', lines: [L('cap', 'Kestrel Air Base · 06:10', 3600), L('cap', 'Transport Raven-6 · Operation Recall · 47 on board', 3400), L('gate', 'Raven-six, Kestrel tower. Runway two-seven, wind calm. Cleared for take-off.', 7000, 'amb_takeoff')] },
-    { art: 'cabin', amb: 'amb_cabin', lines: [L('hale', 'Two hours out, people. Site 7: an island the army wiped off the maps.', 4800), L('hale', 'Six missions went in before us. None of them came back. We will.', 4200), L('cap', 'Captain Alex Rana · 2nd Platoon', 3600)] },
+    { art: 'airport', amb: 'amb_airport', lines: [L('cap', 'Kestrel Air Base · 06:10', 3600), L('cap', 'Transport Raven-6 · Operation Recall', 3400), L('gate', 'Raven-six, Kestrel tower. Runway two-seven, wind calm. Cleared for take-off.', 7000, 'amb_takeoff')] },
+    { art: 'cabin', amb: 'amb_cabin', lines: [L('hale', 'Two hours out, people. Site 7: an island the army wiped off the maps.', 4800), L('hale', 'Six missions went in before us. None of them came back. We will.', 4200), L('cap', 'Captain Alex Rana · 2nd Platoon · 13 on board', 3800)] },
     { art: 'dive', lines: [L('fo', 'Mayday, mayday, mayday! Raven-six, both engines gone. We are going down!', 8200, 'amb_strike')] },
   ],
-  after: [{ art: 'after', amb: 'aftermath', lines: [L('cap', 'Eleven minutes later', 5000), L('nar', 'Forty-seven soldiers boarded Raven-six to take back an island the army had abandoned.'), L('nar', 'Six missions before them never came back. Only one of them is still alive.')] }],
+  after: [{ art: 'after', amb: 'aftermath', lines: [L('cap', 'Eleven minutes later', 5000), L('nar', 'Thirteen soldiers boarded Raven-six to take back an island the army had abandoned.'), L('nar', 'Six missions before them never came back. Only one of them is still alive.')] }],
   wake: [],
   // the film behind the temple door. He pushes; light pours out; something stands in it with no face. It tells him what this place
   // is and what he has to do, shows him, and then lets him go.
