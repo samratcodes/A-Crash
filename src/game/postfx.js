@@ -8,7 +8,7 @@ const VERT = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(positi
 const DOWN = `varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uTexel; uniform float uThr;
 void main(){ vec2 h = uTexel * 0.5; vec3 c = texture2D(tMap, vUv).rgb * 4.0;
   c += texture2D(tMap, vUv - h).rgb + texture2D(tMap, vUv + h).rgb + texture2D(tMap, vUv + vec2(h.x, -h.y)).rgb + texture2D(tMap, vUv - vec2(h.x, -h.y)).rgb; c *= 0.125;
-  if (uThr > 0.0) { c = min(c, vec3(24.0)); float l = max(c.r, max(c.g, c.b)), k = clamp((l - uThr) / max(uThr * 0.6, 1e-4), 0.0, 1.0); c *= k * k * (3.0 - 2.0 * k); }
+  if (uThr > 0.0) { c = min(c, vec3(3.5)); float l = max(c.r, max(c.g, c.b)), k = clamp((l - uThr) / max(uThr * 0.6, 1e-4), 0.0, 1.0); c *= k * k * (3.0 - 2.0 * k); }
   gl_FragColor = vec4(c, 1.0); }`;
 const UP = `varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uTexel; uniform float uGain;
 void main(){ vec2 h = uTexel * 0.5; vec3 c = texture2D(tMap, vUv + vec2(-h.x * 2.0, 0.0)).rgb + texture2D(tMap, vUv + vec2(h.x * 2.0, 0.0)).rgb + texture2D(tMap, vUv + vec2(0.0, h.y * 2.0)).rgb + texture2D(tMap, vUv + vec2(0.0, -h.y * 2.0)).rgb;
@@ -80,7 +80,7 @@ export function makePost(renderer, opts = {}) {
       renderer.setRenderTarget(out.rt); renderer.render(scene, camera); if (extra) extra();
       const ac = renderer.autoClear, sa = renderer.shadowMap.autoUpdate, sn = renderer.shadowMap.needsUpdate; renderer.shadowMap.autoUpdate = false; renderer.shadowMap.needsUpdate = false;
       renderer.autoClear = true;
-      let src = out.rt; for (let i = 0; i < N; i++) { mDown.uniforms.tMap.value = src.texture; mDown.uniforms.uTexel.value.set(1 / src.width, 1 / src.height); mDown.uniforms.uThr.value = i === 0 ? 1.25 : 0; pass(mDown, mips[i]); src = mips[i]; }
+      let src = out.rt; for (let i = 0; i < N; i++) { mDown.uniforms.tMap.value = src.texture; mDown.uniforms.uTexel.value.set(1 / src.width, 1 / src.height); mDown.uniforms.uThr.value = i === 0 ? 1.5 : 0; /* only real light sources glow: one over-bright speck no longer swells into an orb */ pass(mDown, mips[i]); src = mips[i]; }
       renderer.autoClear = false;
       for (let i = N - 1; i > 0; i--) { mUp.uniforms.tMap.value = mips[i].texture; mUp.uniforms.uTexel.value.set(1 / mips[i].width, 1 / mips[i].height); mUp.uniforms.uGain.value = 1; pass(mUp, mips[i - 1]); }
       renderer.autoClear = true;
