@@ -41,6 +41,7 @@ export function mergeStatic(root) {
       const geos = list.map((n) => { let g = n.geometry.index ? n.geometry.toNonIndexed() : n.geometry.clone(); const o = new THREE.BufferGeometry(); o.setAttribute('position', g.attributes.position);
         if (!g.attributes.normal) g.computeVertexNormals(); o.setAttribute('normal', g.attributes.normal);
         o.setAttribute('uv', g.attributes.uv || new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+        if (g.attributes.skinP) o.setAttribute('skinP', g.attributes.skinP);                                     // panel coordinates stay as the part had them (skin.js)
         m4.multiplyMatrices(inv, n.matrixWorld); o.applyMatrix4(m4); return o; });
       const merged = mergeGeometries(geos, false); if (!merged) continue; merged.computeBoundingSphere();
       const a = list[0], mesh = new THREE.Mesh(merged, a.material); mesh.castShadow = a.castShadow; mesh.receiveShadow = a.receiveShadow; mesh.renderOrder = a.renderOrder; mesh.matrixAutoUpdate = false;

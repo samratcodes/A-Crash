@@ -14,10 +14,15 @@ const UP = `varying vec2 vUv; uniform sampler2D tMap; uniform vec2 uTexel; unifo
 void main(){ vec2 h = uTexel * 0.5; vec3 c = texture2D(tMap, vUv + vec2(-h.x * 2.0, 0.0)).rgb + texture2D(tMap, vUv + vec2(h.x * 2.0, 0.0)).rgb + texture2D(tMap, vUv + vec2(0.0, h.y * 2.0)).rgb + texture2D(tMap, vUv + vec2(0.0, -h.y * 2.0)).rgb;
   c += (texture2D(tMap, vUv + vec2(-h.x, h.y)).rgb + texture2D(tMap, vUv + h).rgb + texture2D(tMap, vUv + vec2(h.x, -h.y)).rgb + texture2D(tMap, vUv - h).rgb) * 2.0;
   gl_FragColor = vec4(c / 12.0 * uGain, 1.0); }`;
-const FINAL = `varying vec2 vUv; uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uBloom, uTime, uSat, uCon, uVig, uGrain, uExp, uFade; uniform vec3 uLo, uHi; uniform vec2 uRes;
+const FINAL = `varying vec2 vUv; uniform sampler2D tScene; uniform sampler2D tBloom; uniform float uBloom, uTime, uSat, uCon, uVig, uGrain, uExp, uFade, uSharp; uniform vec3 uLo, uHi; uniform vec2 uRes;
 float hash(vec2 p){ p = fract(p * vec2(443.897, 441.423)); p += dot(p, p.yx + 19.19); return fract((p.x + p.y) * p.x); }
 void main(){
-  vec3 c = texture2D(tScene, vUv).rgb + texture2D(tBloom, vUv).rgb * uBloom;
+  // edges are steepened before anything else: each pixel is pushed away from the mean of its four neighbours, but never past the
+  // darkest or brightest of them, so lines and textures come out crisp with no halo (and a picture drawn below screen size keeps its bite)
+  vec2 px = 1.0 / uRes; vec3 c = texture2D(tScene, vUv).rgb;
+  vec3 n1 = texture2D(tScene, vUv + vec2(0.0, px.y)).rgb, n2 = texture2D(tScene, vUv - vec2(0.0, px.y)).rgb, n3 = texture2D(tScene, vUv + vec2(px.x, 0.0)).rgb, n4 = texture2D(tScene, vUv - vec2(px.x, 0.0)).rgb;
+  c = clamp(c + (c - (n1 + n2 + n3 + n4) * 0.25) * uSharp, min(c, min(min(n1, n2), min(n3, n4))), max(c, max(max(n1, n2), max(n3, n4))));
+  c += texture2D(tBloom, vUv).rgb * uBloom;
   c *= uExp;
   #ifdef TONE_MAPPING
     c = toneMapping(c);
@@ -51,7 +56,7 @@ export function makePost(renderer, opts = {}) {
   const sm = (fs, u, extra = {}) => new THREE.ShaderMaterial({ vertexShader: VERT, fragmentShader: fs, uniforms: u, depthTest: false, depthWrite: false, toneMapped: false, ...extra });
   const mDown = sm(DOWN, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uThr: { value: 0 } });
   const mUp = sm(UP, { tMap: { value: null }, uTexel: { value: new THREE.Vector2() }, uGain: { value: 1 } }, { blending: THREE.AdditiveBlending, transparent: true });
-  const mFin = sm(FINAL, { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.4 }, uTime: { value: 0 }, uSat: { value: 1 }, uCon: { value: 0.3 }, uVig: { value: 0.3 }, uGrain: { value: 0.022 }, uExp: { value: 1 }, uFade: { value: 0 },
+  const mFin = sm(FINAL, { tScene: { value: null }, tBloom: { value: null }, uBloom: { value: 0.4 }, uTime: { value: 0 }, uSat: { value: 1 }, uCon: { value: 0.3 }, uVig: { value: 0.3 }, uGrain: { value: 0.013 }, uSharp: { value: 1.1 }, uExp: { value: 1 }, uFade: { value: 0 },
     uLo: { value: new THREE.Vector3(1, 1, 1) }, uHi: { value: new THREE.Vector3(1, 1, 1) }, uRes: { value: new THREE.Vector2(1, 1) } }, { toneMapped: true });
   const mk = (w, h, o) => new THREE.WebGLRenderTarget(Math.max(2, w | 0), Math.max(2, h | 0), { type: THREE.HalfFloatType, minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, depthBuffer: false, ...o });
   function size() {

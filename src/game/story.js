@@ -812,14 +812,14 @@ export function makeStory(game, ctx) {
     if (!st.vars.done && dt > 0) st.t += dt;
     // collectibles
     for (const T of things) {
-      const act = !game.cine && !T.taken && (T.active ? T.active() : true), vis = act && T.dim === dim && (T.p.x - px) ** 2 + (T.p.z - pz) ** 2 < (T.vis || 600) ** 2;
+      const act = !game.cine && !game.wakeHold && !T.taken && (T.active ? T.active() : true), vis = act && T.dim === dim && (T.p.x - px) ** 2 + (T.p.z - pz) ** 2 < (T.vis || 600) ** 2;
       if (T.g.visible !== vis) T.g.visible = vis; if (!vis) continue;
       const m = T.mesh.userData.m; if (m) m.rotation.y = t * 1.1 + T.ph; if (T.mesh.userData.r) T.mesh.userData.r.rotation.z = t * 0.7; T.mesh.position.y = Math.sin(t * 1.6 + T.ph) * 0.14;
       const dx = T.p.x - px, dz = T.p.z - pz;
       if (dx * dx + dz * dz < T.r * T.r && Math.abs(py - (T.p.y - 0.9)) < T.dy && pl.alive && !heliSeated) { T.taken = true; T.g.visible = false; T.take(); }
     }
     for (const p of pages) {
-      if (p.taken) continue; const dx = p.x - px, dz = p.z - pz, d2 = dx * dx + dz * dz, vis = !game.cine && d2 < 260 * 260 && p.dim === dim; if (p.g.visible !== vis) p.g.visible = vis; if (!vis) continue;
+      if (p.taken) continue; const dx = p.x - px, dz = p.z - pz, d2 = dx * dx + dz * dz, vis = !game.cine && !game.wakeHold && d2 < 260 * 260 && p.dim === dim; if (p.g.visible !== vis) p.g.visible = vis; if (!vis) continue;
       p.m.rotation.y = t * 1.2 + p.ph; p.m.position.y = 0.3 + Math.sin(t * 2 + p.ph) * 0.06;
       if (d2 < 1.8 * 1.8 && Math.abs(py - p.y) < 3.2 && pl.alive && !heliSeated) collectPage(p);
     }

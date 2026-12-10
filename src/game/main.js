@@ -863,7 +863,7 @@ async function boot() {
       if (!radio.has && (game.mode === 'open' || (story.st && story.st.stage >= 3))) radio.give(false);      // the Sight: woken at the temple altar
       radio.update(dt, pos.x, pos.z, dimension.dim ? [dinos.list] : [animals.list], dimension.dim ? null : wraiths.list);
       darkfx.update(t, camPos, dimension.mix != null ? dimension.mix : (dimension.dim ? 1 : 0), pos);
-      { const sp = player.seated ? player.seated.p : pos, fy = player.seated ? sp.y : pos.y - player.eye; pickups.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead, cine: !!game.cine }); game.nightK = night; story.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead });
+      { const sp = player.seated ? player.seated.p : pos, fy = player.seated ? sp.y : pos.y - player.eye; pickups.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead, cine: !!game.cine || !!game.wakeHold }); game.nightK = night; story.update(t, sdt, { x: sp.x, y: fy, z: sp.z, alive: !game.dead });
         haunt.update(sdt, t, { night, weather: wth, caveAmt, seated: !!player.seated, dead: game.dead, dim: dimension.dim, paused: state !== 'playing', zones: dimension.dim ? null : hauntZones, boss: false });
         if (endingPending && state === 'playing') { endingPending = false; state = 'map'; player.active = false; player.keys.clear(); if (document.pointerLockElement) document.exitPointerLock(); document.documentElement.style.cursor = ''; story.showEnding(); }
         if (!game.dead && state === 'playing') {
@@ -882,8 +882,8 @@ async function boot() {
     updateAvatar(dt); shop.update(dt);
     if (state === 'playing' && !game.dead && !game.cine) { shop.burn(dt, !player.seated && !player.mount && player.speed > 5); player.stamRun = [0.82, 1, 1.14][shop.stamTier()]; nightHunt(dt); }
     { const over = weapons.weight() > weapons.capacity() + 1e-6; player.loadMul = over ? 0.62 : 1; if (over && !game.overT && state === 'playing') { game.overT = 1; ui.toast('Your bag is over its limit (' + weapons.weight().toFixed(0) + ' / ' + weapons.capacity() + ' kg): you walk slowly and cannot run. Press Tab to drop something.', 5200); } else if (!over) game.overT = 0; }
-    { const gt = game.mode === 'story' && !dimension.dim && story.gate ? story.gate() : null; beam.visible = !!gt && !game.cine; if (gt) { const open = story.st && story.st.put && story.st.put.every((q) => q); beam.position.set(gt.x, gt.y + 258, gt.z); const pu = 0.85 + 0.15 * Math.sin(t * (open ? 3 : 1.3)); beam.children[0].material.opacity = (open ? 0.6 : 0.34) * pu; beam.children[1].material.opacity = (open ? 0.2 : 0.1) * pu; const c = open ? 0xfff2c8 : 0xff8a4a; beam.children[0].material.color.setHex(c); beam.children[1].material.color.setHex(c); } }
-    trail.update(dt, player, state === 'playing' && !game.cine && !game.dead && game.mode === 'story' && story.tracked ? story.tracked() : null);
+    { const gt = game.mode === 'story' && !dimension.dim && story.gate ? story.gate() : null; beam.visible = !!gt && !game.cine && !game.wakeHold; if (gt) { const open = story.st && story.st.put && story.st.put.every((q) => q); beam.position.set(gt.x, gt.y + 258, gt.z); const pu = 0.85 + 0.15 * Math.sin(t * (open ? 3 : 1.3)); beam.children[0].material.opacity = (open ? 0.6 : 0.34) * pu; beam.children[1].material.opacity = (open ? 0.2 : 0.1) * pu; const c = open ? 0xfff2c8 : 0xff8a4a; beam.children[0].material.color.setHex(c); beam.children[1].material.color.setHex(c); } }
+    trail.update(dt, player, state === 'playing' && !game.cine && !game.wakeHold && !game.dead && game.mode === 'story' && story.tracked ? story.tracked() : null);
     roads.update(player.pos.x, player.pos.z);
     rainFx.update(dt, camera, indoors || dimension.dim || game.cine ? 0 : clamp((wth - 0.3) / 0.5, 0, 1), envV.night || 0); player.night = dimension.dim ? 0 : (envV.night || 0);
     // story: the torch is in his hand, not automatic. When it gets dark and it is off, say so (T), and say it again now and then until he lights it
@@ -936,6 +936,9 @@ async function boot() {
   // Steps are quantised, going back up needs several calm seconds, and a step that bounces straight back down
   // sets a ceiling so the resolution settles instead of hunting between two sizes.
   let last = performance.now(), prWant = autoScale, calmT = 0, clk = 0, lastUp = -99, ceilS = 1, ceilT = 0;
+  // Above 1: on a 125 % or 150 % laptop panel the picture is only truly sharp when it is drawn at the screen's own size. That is tried
+  // one step at a time once the game is holding its full frame rate, and given up straight away if it costs frames.
+  const topS = Math.max(1, Math.min(1.5, window.devicePixelRatio || 1) / userPR); let hiCeil = topS, hiT = 0, hiCalm = 0;
   game.perf = { get scale() { return autoScale; }, set: (s) => { prWant = s; } };
   // ---- heavy props far away are not drawn. The wrecked plane alone is half a million triangles; from across the island it is a speck, and it
   // was being drawn every frame. Each site group (the scene's "x…" groups) with a big triangle count gets a distance past which it is hidden.
@@ -958,6 +961,8 @@ async function boot() {
     if (perfT > 2 && state === 'playing') {
       const ms = perfT / perfN * 1000, win = perfT; perfT = 0; perfN = 0;
       if (ms > 150) { /* the tab is in the background and the browser is holding frames back: no reason to lose sharpness */ }
+      else if (autoScale > 1 && ms > 19.6) { prWant = Math.max(1, autoScale - 0.125); hiCeil = prWant; hiT = clk; hiCalm = 0; }      // the extra pixels cost frames: back a step, and stay there
+      else if (autoScale >= 1 && autoScale < hiCeil && ms < 17.6) { hiCalm += win; if (hiCalm >= 8) { prWant = Math.min(hiCeil, autoScale + 0.125); hiCalm = 0; } }
       else if (ms > 31 && autoScale > 0.6) {   // resolution is only given up below ~30 fps: a sharp picture at 30 beats a blurred one at 35
         prWant = Math.max(0.6, Math.round((autoScale - (ms > 50 ? 0.2 : 0.1)) * 10) / 10); calmT = 0; ceilT = clk;
         if (clk - lastUp < 25) ceilS = prWant;
@@ -966,6 +971,7 @@ async function boot() {
         if (calmT >= 6) { prWant = Math.min(ceilS, Math.round((autoScale + 0.1) * 10) / 10); calmT = 0; lastUp = clk; }
       } else calmT = 0;
       if (ceilS < 1 && clk - ceilT > 75) { ceilS = Math.min(1, ceilS + 0.1); ceilT = clk; }
+      if (hiCeil < topS && clk - hiT > 240) { hiCeil = Math.min(topS, hiCeil + 0.125); hiT = clk; }
     }
   };
   requestAnimationFrame(loop);

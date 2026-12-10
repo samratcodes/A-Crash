@@ -6,6 +6,7 @@
 // props = [{ g, rate, ph }] spin about z, eng = [{ x, g, burning, hurt }] (fire and smoke are emitted at each engine group).
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { skin, skinGeo, glassy } from './skin.js';
 
 const DEG = Math.PI / 180;
 const lerp = (a, b, t) => a + (b - a) * t;
@@ -128,7 +129,7 @@ function decal(p, tex, w, h, x, y, z, ry = 0, rx = 0, flip = false) {
 export function buildPlane({ healthy = false } = {}) {
   const root = new THREE.Group(), bank = new THREE.Group(), tail = new THREE.Group(); root.add(bank); bank.add(tail);
   const M = (c, r, m, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, side: THREE.DoubleSide, ...o });
-  const paint = M(0x6d7366, 0.78, 0.22), paintD = M(0x4c5149, 0.82, 0.25), stripe = M(0x3b4038, 0.85, 0.2), glass = M(0x0a1822, 0.08, 0.9);
+  const paint = skin(M(0x6d7366, 0.78, 0.22)), paintD = skin(M(0x4c5149, 0.82, 0.25)), stripe = skin(M(0x3b4038, 0.85, 0.2)), glass = glassy(M(0x0a1822, 0.08, 0.9));      // panelled, weathered paint; glazing that shows the sky
   const black = M(0x1b1d1f, 0.8, 0.3), burnt = M(0x141211, 0.95, 0.1), propM = M(0x232527, 0.6, 0.45), metal = M(0x9a9e9f, 0.45, 0.7);
   const add = (p, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); p.add(m); return m; };
   const MK = markings();
@@ -192,6 +193,7 @@ export function buildPlane({ healthy = false } = {}) {
     for (const s of [-1, 1]) add(ramp, new THREE.BoxGeometry(0.12, 0.3, L), paintD, s * 1.35, 0.1, -L / 2); }
   ramp.userData.open = (k) => { const o = k > 0.01; ramp.visible = inner.visible = o; shut.visible = !o; ramp.rotation.x = -k * 0.29; };
   root.traverse((o) => { o.frustumCulled = false; });
+  skinGeo(root);
   return { root, bank, tail, props, eng, ramp };
 }
 
@@ -220,7 +222,8 @@ function tailParts(tail, { paint, paintD, stripe }, add) {
 export function buildWreck() {
   const g = new THREE.Group();
   const M = (c, r, m, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, side: THREE.DoubleSide, ...o });
-  const paint = M(0x5f645a, 0.9, 0.12), paintD = M(0x41453e, 0.92, 0.15), stripe = M(0x33372f, 0.9, 0.08), glass = M(0x06090c, 0.35, 0.5);      // burnt out: soot-dark army paint
+  const SOOT = { grime: 0.36, tone: 0.14, dark: 0.5 };
+  const paint = skin(M(0x5f645a, 0.9, 0.12), SOOT), paintD = skin(M(0x41453e, 0.92, 0.15), SOOT), stripe = skin(M(0x33372f, 0.9, 0.08), SOOT), glass = glassy(M(0x06090c, 0.35, 0.5), 0.3);      // burnt out: soot-dark army paint
   const black = M(0x1b1d1f, 0.85, 0.2), burnt = M(0x191614, 1, 0.05), propM = M(0x232527, 0.7, 0.4), metal = M(0x8d9093, 0.5, 0.6), inner = M(0x4b5054, 0.9, 0.2);
   const add = (p, geo, mat, x = 0, y = 0, z = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.castShadow = true; m.receiveShadow = true; p.add(m); return m; };
   const WH = HULL.filter((k) => k[0] >= BREAK_Z).concat([[-11, 2.15, 2.15, 0]]), END = -11;
@@ -267,5 +270,6 @@ export function buildWreck() {
   const tail = new THREE.Group(); tail.position.set(6.5, -0.25, -12.5); tail.rotation.set(0, -0.45, 0.42); g.add(tail);
   tailParts(tail, { paint, paintD, stripe }, add);
   add(tail, loft(HULL, BREAK_Z, BREAK_Z - 0.8, { grow: 0.02, zOff: BREAK_Z }), burnt);
+  skinGeo(g);
   return g;
 }
