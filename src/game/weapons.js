@@ -119,7 +119,19 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
     c.v.copy(right).multiplyScalar(2.2 + rng() * 1.6).addScaledVector(up, 1.8 + rng() * 1.4).addScaledVector(back, 0.4 + rng() * 0.8);
     c.q.setFromEuler(_e.set(rng() * 6, rng() * 6, rng() * 6)); c.w.set((rng() - 0.5) * 40, (rng() - 0.5) * 40, (rng() - 0.5) * 40);
   };
+  const NCH = 36, chipM = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.022, 0), new THREE.MeshStandardMaterial({ color: 0x4a4034, roughness: 1 }), NCH); chipM.frustumCulled = false; chipM.count = 0; chipM.instanceMatrix.setUsage(THREE.DynamicDrawUsage); chipM.castShadow = false; scene.add(chipM);
+  const chips = []; for (let i = 0; i < NCH; i++) chips.push({ on: false, p: new THREE.Vector3(), v: new THREE.Vector3(), q: new THREE.Quaternion(), w: new THREE.Vector3(), life: 0, s: 1, b: 0 }); let chipI = 0; const _cs = new THREE.Vector3();
+  const throwChips = (x, y, z, n) => { for (let i = 0; i < n; i++) { const c = chips[chipI++ % NCH]; c.on = true; c.life = 6; c.b = 0; c.s = 0.6 + rng() * 1.3; c.p.set(x, y + 0.03, z); const a = rng() * 6.283, sp = 1 + rng() * 2.6; c.v.set(Math.cos(a) * sp, 2.2 + rng() * 3.2, Math.sin(a) * sp); c.w.set((rng() - 0.5) * 30, (rng() - 0.5) * 30, (rng() - 0.5) * 30); } };
+  function updateChips(dt) {
+    let n = 0;
+    for (const c of chips) { if (!c.on) continue; c.life -= dt; if (c.life <= 0) { c.on = false; continue; }
+      c.v.y -= 9.8 * dt; c.p.addScaledVector(c.v, dt); const gy = groundH(c.p.x, c.p.z) + 0.012 * c.s;
+      if (c.p.y < gy) { c.p.y = gy; if (Math.abs(c.v.y) > 0.8 && c.b < 3) { c.v.y *= -0.32; c.v.x *= 0.55; c.v.z *= 0.55; c.w.multiplyScalar(0.5); c.b++; } else { c.v.set(0, 0, 0); c.w.set(0, 0, 0); } }
+      _e.set(c.w.x * dt, c.w.y * dt, c.w.z * dt); _q.setFromEuler(_e); c.q.premultiply(_q); const k = c.s * Math.min(1, c.life * 2); _m.compose(c.p, c.q, _cs.set(k, k * 0.7, k)); chipM.setMatrixAt(n++, _m); }
+    chipM.count = n; chipM.instanceMatrix.needsUpdate = true;
+  }
   function updateCasings(dt) {
+    updateChips(dt);
     let nc = 0, ns = 0;
     for (const c of cas) {
       if (!c.on) continue; c.life -= dt; if (c.life <= 0) { c.on = false; continue; }
@@ -164,7 +176,7 @@ export function makeWeapons(scene, camera, { audio, pool, player, toast, $ }) {
   const impact = (x, y, z, r) => {
     const wet = waterSurface(x, z) > -1e8 && waterSurface(x, z) > y - 0.3;
     if (wet) burst(x, y + 0.1, z, 9, 0.8, 0.9, 1.0, 3, 0.6, 10, 0, 1, 0, false, 0.16);
-    else { burst(x, y + 0.05, z, 6, 0.5, 0.42, 0.3, 2.6 * r, 0.7, 7, 0, 1, 0, false, 0.18); burst(x, y + 0.05, z, 3, 1.0, 0.8, 0.35, 5, 0.22, 12, 0, 1, 0, true, 0.05); }
+    else { throwChips(x, y, z, r > 1.2 ? 5 : 3); burst(x, y + 0.05, z, 6, 0.5, 0.42, 0.3, 2.6 * r, 0.7, 7, 0, 1, 0, false, 0.18); burst(x, y + 0.05, z, 3, 1.0, 0.8, 0.35, 5, 0.22, 12, 0, 1, 0, true, 0.05); }
   };
   /** apply a hit: damage, a shove, a blood puff, kill bookkeeping */
   function hurt(e, dmg, ox, oz, head, kb, ix, iy, iz, dxn, dzn) {

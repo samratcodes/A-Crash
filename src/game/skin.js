@@ -90,3 +90,29 @@ export function grit(mat, { fine = 1.2, coarse = 7, k = 0.3 } = {}) {
   mat.customProgramCacheKey = () => 'grit';
   return mat;
 }
+
+// ---- plain painted, rusted or cast surfaces on the island's structures: a flat colour reads as plastic. relief() gives any such material
+// a grain it can be seen to have: mottled colour and a fine physical roughness that catches the light, laid by world position on
+// whichever of the three axes the surface faces (so boxes, plates and pipes all get it without any texture coordinates).
+export function relief(mat, { size = 1.6, k = 0.26, bump = 0.5 } = {}) {
+  if (mat.userData.relief) return mat;
+  mat.userData.relief = true;
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uGrit = { value: gritTex() }; sh.uniforms.uRel = { value: new THREE.Vector3(1 / size, k, bump) };
+    sh.vertexShader = 'varying vec3 vRelP;\n' + sh.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\n  { vec4 rp = vec4(transformed, 1.0);\n  #ifdef USE_INSTANCING\n  rp = instanceMatrix * rp;\n  #endif\n  vRelP = (modelMatrix * rp).xyz; }');
+    sh.fragmentShader = 'varying vec3 vRelP;\nuniform sampler2D uGrit;\nuniform vec3 uRel;\n' + sh.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+  vec3 rlW = abs(normalize(cross(dFdx(vRelP), dFdy(vRelP)))); rlW = rlW * rlW; rlW /= (rlW.x + rlW.y + rlW.z);
+  vec3 rlQ = vRelP * uRel.x;
+  float rlH = dot(rlW, vec3(texture2D(uGrit, rlQ.zy).r, texture2D(uGrit, rlQ.xz).r, texture2D(uGrit, rlQ.xy).r)) * 0.6
+            + dot(rlW, vec3(texture2D(uGrit, rlQ.zy * 0.19 + 0.3).g, texture2D(uGrit, rlQ.xz * 0.19 + 0.3).g, texture2D(uGrit, rlQ.xy * 0.19 + 0.3).g)) * 0.4;
+  diffuseColor.rgb *= 1.0 + (rlH - 0.5) * uRel.y * 2.0;`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = clamp(roughnessFactor + (0.5 - rlH) * 0.3, 0.05, 1.0);')
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+  { vec3 rlS = dFdx(-vViewPosition), rlT = dFdy(-vViewPosition); float rlX = dFdx(rlH), rlY = dFdy(rlH);       // the grain as real relief: the normal leans down its slope
+    vec3 rlR1 = cross(rlT, normal), rlR2 = cross(normal, rlS); float rlD = dot(rlS, rlR1);
+    normal = normalize(abs(rlD) * normal - uRel.z * 0.02 * sign(rlD) * (rlX * rlR1 + rlY * rlR2)); }`);
+  };
+  mat.customProgramCacheKey = () => 'relief';
+  return mat;
+}

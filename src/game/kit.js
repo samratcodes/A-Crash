@@ -1,5 +1,6 @@
 // Shared building kit for the extra ruins / artifacts on both islands: materials, a local-frame "Site" helper that merges geometry per material
 // and registers colliders with the shared structures, plus a sign texture and glow helpers.
+import { relief } from './skin.js';
 import * as THREE from 'three';
 import { groundH } from './world.js';
 import { mulberry32 } from './noise.js';
@@ -8,7 +9,8 @@ import { makeTorch } from './fx.js';
 
 export const TAU = Math.PI * 2;
 export { boxG, cylG, Parts, mulberry32, makeTorch };
-export const stdMat = (color, rough = 0.95, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });
+// (solid, opaque kit materials wear a grain: skin.js relief)
+export const stdMat = (color, rough = 0.95, extra = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra }); return extra.transparent ? m : relief(m, { k: (extra.metalness || 0) > 0.3 ? 0.3 : 0.22 }); };
 /** A flat burn mark of radius R (lying in the xz plane): rings of soot, darkest at the heart, fading to nothing at a ragged edge.
  *  The colour carries the alpha (rgba vertex colours), for the 'scorch' material. */
 export function scorchGeo(R, seed = 1) {

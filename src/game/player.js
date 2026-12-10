@@ -315,7 +315,7 @@ export class Player {
         const stick = this.mount ? Math.max(0.55, 0.3 + hSpeed * dt * 2) : 0.55;
         if (this.grounded && this.vel.y <= 0 && feet - ground1 < stick && feet > ground1 - 0.9) feet = ground1;   // stick to slopes / stairs
         if (feet <= ground1) {
-          if (!this.grounded && this.vel.y < -4.5) this.onLand(-this.vel.y, this._surface(pos.x, pos.z, g1, fl1 > g1));
+          if (!this.grounded && this.vel.y < -4.5) { this.onLand(-this.vel.y, this._surface(pos.x, pos.z, g1, fl1 > g1)); this.dipV = (this.dipV || 0) - Math.min(2.6, -this.vel.y * 0.16); }      // the knees take the landing: the view dips and comes back (camera only)
           if (!this.grounded && this.depth > 0.3 && this.vel.y < -2) this.onSplash(-this.vel.y);
           feet = ground1; this.vel.y = 0; this.grounded = true;
         } else this.grounded = false;
@@ -350,7 +350,8 @@ export class Player {
     { const zt = this.zoomFov > 0 ? 1 : 0; this.zoomK += (zt - this.zoomK) * (1 - Math.exp(-dt * 14)); if (this.zoomK > 0.002) this.fov = this.fov + (this.zoomFov - this.fov) * this.zoomK; }
     this.roll += (-st * 0.012 - this.roll) * (1 - Math.exp(-dt * 6));
     const cam = this.camera;
-    cam.position.set(pos.x + rx * bobX, pos.y + bobY, pos.z + rz * bobX);
+    { const d0 = this.dip || 0, v0 = (this.dipV || 0) + (-d0 * 120 - (this.dipV || 0) * 14) * dt; this.dipV = v0; this.dip = Math.max(-0.28, Math.min(0.05, d0 + v0 * dt)); }
+    cam.position.set(pos.x + rx * bobX, pos.y + bobY + (this.thirdK > 0.5 ? 0 : this.dip), pos.z + rz * bobX);
     if (this.mount && this.ride && (this.thirdK || 0) < 0.99) { const f = 1 - (this.thirdK || 0); cam.position.x += this.ride.dx * 0.3 * f; cam.position.z += this.ride.dz * 0.3 * f; cam.position.y += 0.5 * f; }   // first person in the saddle: sit tall enough to see over the horse's neck
     let kp = 0, kr = 0;
     if (this.knockT > 0) { this.knockT -= dt; const T = this.knockD || 1, u = 1 - Math.max(0, this.knockT) / T, k = u < 0.12 ? u / 0.12 : u > 0.5 ? Math.max(0, (1 - u) / 0.5) : 1, e = k * k * (3 - 2 * k); cam.position.y -= 0.72 * e; kp = 0.26 * e; kr = (this.knockS || 1) * 0.38 * e; }      // knocked down: the view drops, tips over and looks up at what did it, then you get back up
