@@ -7,6 +7,7 @@ import { world, groundH, caveShape, CAVE_LEN } from './world.js';
 import { mulberry32, vnoise, clamp } from './noise.js';
 import { boxG, cylG, Parts, texClone } from './structures.js';
 import { makeFlames } from './flames.js';
+import { mergeStatic } from './bake.js';
 const makeTorch = (parent, x, y, z, s = 1) => makeFlames(parent, [{ x, y, z, s: 0.34 * s }], { embers: s >= 2 ? 8 : 5, seed: 5 + Math.abs((x * 7 + z * 3) | 0) % 50 }).group;      // torches and braziers burn with real flames
 
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -258,8 +259,9 @@ export function buildSites(scene, ctx) {
         const chainM = new THREE.MeshStandardMaterial({ color: 0x2a2622, roughness: 0.6, metalness: 0.7 });
         for (const a of [0.62, -0.62]) { const ch = new THREE.Mesh(new THREE.BoxGeometry(3.7, 0.12, 0.1), chainM); ch.rotation.z = a; ch.position.z = 0.16; seal.add(ch); }
         const lock = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.5, 0.2), chainM); lock.position.z = 0.2; seal.add(lock);
-        const sig = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 20), new THREE.MeshBasicMaterial({ color: 0xff3a22 })); sig.position.z = 0.31; seal.add(sig); seal.userData.sig = sig;
+        const sig = new THREE.Mesh(new THREE.RingGeometry(0.1, 0.16, 20), new THREE.MeshBasicMaterial({ color: 0xff3a22 })); sig.position.z = 0.31; seal.add(sig); seal.userData.sig = sig; sig.userData.keep = true;
         seal.userData.sock = [0, 1, 2, 3, 4, 5].map((i) => { const a = Math.PI / 2 + i / 6 * Math.PI * 2, m = new THREE.Mesh(new THREE.OctahedronGeometry(0.15), new THREE.MeshBasicMaterial({ color: 0x241c1a })); m.position.set(Math.cos(a) * 1.15, Math.sin(a) * 1.15, 0.16); seal.add(m); return m; }); }
+      mergeStatic(seal);      // the two chains and the lock: one mesh
       const SOCK = [0x58c8ff, 0x8fe05a, 0xe8e8ff, 0xff6a2a, 0x9a6aff, 0xfff2b0];      // water, land, soul, fire, dark, unified
       tickers.push((t) => { seal.visible = !gate.lit; if (seal.visible) { seal.userData.sig.material.color.setScalar(1).multiply(new THREE.Color(0xff3a22)).multiplyScalar(0.6 + 0.4 * Math.sin(t * 2.2)); seal.userData.sock.forEach((m, i) => m.material.color.setHex(i < (gate.n || 0) ? SOCK[i] : 0x241c1a)); } });
       tickers.push((t) => { pt.disc.visible = pt.sparks.visible = gate.lit; pt.update(t, ctxNight.v); pl.intensity = gate.lit ? 12 + 4 * Math.sin(t * 3.1) * Math.sin(t * 1.3) + 6 * ctxNight.v : 0.8; });
@@ -268,7 +270,7 @@ export function buildSites(scene, ctx) {
       const door = (() => {
         const leaves = [-1, 1].map((sz) => { const pv = new THREE.Group(); pv.position.set(4.05, T, sz * 1.3); const m = new THREE.Mesh(new THREE.BoxGeometry(0.36, 3.3, 1.3), mats.stone); m.position.set(0, 1.65, -sz * 0.65); m.castShadow = m.receiveShadow = true; pv.add(m);
           for (const y of [0.5, 1.65, 2.8]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 1.22), mats.gold); b.position.set(0, y, -sz * 0.65); pv.add(b); }
-          const sun = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.44, 24, 1, false, sz > 0 ? Math.PI : 0, Math.PI), mats.gold); sun.rotation.z = Math.PI / 2; sun.position.set(0, 1.65, -sz * 1.3); pv.add(sun); g.add(pv); return pv; });
+          const sun = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.44, 24, 1, false, sz > 0 ? Math.PI : 0, Math.PI), mats.gold); sun.rotation.z = Math.PI / 2; sun.position.set(0, 1.65, -sz * 1.3); pv.add(sun); g.add(pv); mergeStatic(pv); return pv; });      // (each leaf: two meshes, turning together)
         const [dx, dz] = Wd(4.05, 0), box0 = { x: dx, z: dz, hx: 0.32, hz: 1.3, c, s, br: 1.4, top: h0 + T + 3.3 }; let open = 1, want = 1, has = false;
         tickers.push(() => { open += (want - open) * 0.025; leaves.forEach((pv, i) => { pv.rotation.y = (i ? 1 : -1) * open * 1.5; }); });
         return { x: dx, z: dz, y: h0 + T, nx: c, nz: s, isOpen: () => want > 0.5,
@@ -280,6 +282,7 @@ export function buildSites(scene, ctx) {
     const sL = pool.add(0xffb060, 16, 1.6, g, -1.6, T + 2.8, 0); sL.intensity = 9;
     tickers.push((t) => { sL.intensity = (7 + 3 * ctxNight.v) * (0.92 + 0.08 * Math.sin(t * 9.3)); });
     tickers.push((t) => { glyphMat.emissiveIntensity = 0.35 + 1.1 * ctxNight.v + 0.1 * Math.sin(t * 0.8); });
+    mergeStatic(glyphs);      // the seven glyph panels: one mesh
     out.items.push({ id: 'temple', name: 'Ancient Temple', x: tp.x, z: tp.z, r: 38 });
   }
 

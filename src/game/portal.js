@@ -1,6 +1,7 @@
 // A standing-stone portal ring with a swirling energy disc and orbiting sparks. Used for the temple gateway and the way home.
 import * as THREE from 'three';
 import { U } from './shaderlib.js';
+import { mergeStatic } from './bake.js';
 
 const DISC_VS = 'varying vec2 vUv; void main(){ vUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }';
 const DISC_FS = /* glsl */`
@@ -60,5 +61,6 @@ export function makePortal(o = {}) {
   const sg = new THREE.BufferGeometry(); sg.setAttribute('position', new THREE.BufferAttribute(new Float32Array(n * 3), 3)); sg.setAttribute('aSeed', new THREE.BufferAttribute(seeds, 3)); sg.boundingSphere = new THREE.Sphere(new THREE.Vector3(), R * 2);
   const sp = new THREE.Points(sg, new THREE.ShaderMaterial({ vertexShader: SP_VS, fragmentShader: SP_FS, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, uniforms: { uTime: U.uTime, uR: { value: R * 1.05 }, uPx: { value: 800 }, uB: { value: B } } }));
   sp.frustumCulled = false; sp.renderOrder = 7; g.add(sp);
+  mergeStatic(g);      // ring, base, the twelve blocks and the twenty-four runes: three meshes instead of thirty-eight (the disc and sparks are apart)
   return { group: g, disc, sparks: sp, radius: R, update(t, night = 0, px = 800) { sp.material.uniforms.uPx.value = px; discMat.uniforms.uBoost.value = 1.0 + 0.6 * night + 0.12 * Math.sin(t * 2.3); } };
 }

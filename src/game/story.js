@@ -10,6 +10,7 @@ import { world, groundH, MAIN } from './world.js';
 import { clamp } from './noise.js';
 import { pillar } from './ruins_common.js';
 import { makePortal } from './portal.js';
+import { mergeStatic } from './bake.js';
 import { buildGuide } from './worldfilm.js';
 
 const $ = (id) => document.getElementById(id);
@@ -256,6 +257,7 @@ export function makeStory(game, ctx) {
     add(new THREE.CylinderGeometry(0.42, 0.55, 0.8, 12), darkM, 0, 0.96, 0); add(new THREE.CylinderGeometry(0.58, 0.4, 0.22, 14), goldM, 0, 1.46, 0);
     for (let i = 0; i < NC; i++) { const a = i / NC * TAU + 0.3, x = Math.cos(a) * 1.15, z = Math.sin(a) * 1.15; add(new THREE.CylinderGeometry(0.15, 0.19, 0.75, 8), darkM, x, 0.8, z); add(new THREE.TorusGeometry(0.19, 0.03, 6, 14).rotateX(Math.PI / 2), goldM, x, 1.2, z); sockets.push({ x, y: 1.55, z }); }
     for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; add(new THREE.BoxGeometry(0.1, 0.02, 0.5), goldM, Math.cos(a) * 1.7, 0.285, Math.sin(a) * 1.7).rotation.y = -a; } }
+  mergeStatic(altar);      // twenty-two pieces of stone and gold: three meshes (the crystals set on it later stay their own)
   { const c = Math.cos(tp.yaw), s = Math.sin(tp.yaw);
     for (const [r, y] of [[1.75, 0.28], [1.3, 0.56]]) structures.floors.push({ x: aPos.x, z: aPos.z, hx: r, hz: r, c, s, y: aPos.y + y, br: r * 1.5 });
     structures.colCircles.push({ x: aPos.x, z: aPos.z, r: 0.62, top: aPos.y + 1.6 }); }

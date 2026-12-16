@@ -379,6 +379,10 @@ async function boot() {
   const reveal = makeReveal(game); game.reveal = reveal;
   const haunt = makeHaunt(game); game.haunt = haunt;
   __T('haunt');
+  // glows that add light (beams over pickups and pages, rings, lighthouse cones) look the same whichever face is drawn first, yet a
+  // two-sided see-through material is drawn twice a frame, back faces then front. One pass is enough for these.
+  const onePass = () => { scene.traverse((o) => { const m = o.material; if (!m || Array.isArray(m)) return; if (m.transparent && m.side === THREE.DoubleSide && m.blending === THREE.AdditiveBlending && m.depthWrite === false) m.forceSinglePass = true; }); };
+  onePass(); setTimeout(onePass, 9000);
   dinos.onKilled = (a) => story.onBossKill(a);
   wraiths.onKill = (w) => story.onWraithKill(w); wraiths.onAttack = onAttack;
   const darkfx = makeDarkFX(scene);
@@ -690,11 +694,14 @@ async function boot() {
     // the shadow map only): it walks, rides and turns with him
     { const B = g.userData.B, ghost = new THREE.MeshBasicMaterial({ colorWrite: false, depthFunc: THREE.NeverDepth }), wp = (k) => B[k] && B[k].getWorldPosition(new THREE.Vector3()), Y = new THREE.Vector3(0, 1, 0);
       g.position.set(0, 0, 0); g.updateMatrixWorld(true);
-      const seg = (k0, a, b, r) => { if (!a || !b || !B[k0]) return; const d = b.clone().sub(a), L = d.length(); const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.02, L - r), 3, 8), ghost); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.castShadow = true; m.frustumCulled = false; scene.add(m); m.updateMatrixWorld(true); B[k0].attach(m); };
+      const seg = (k0, a, b, r) => { if (!a || !b || !B[k0]) return; const d = b.clone().sub(a), L = d.length(); const m = new THREE.Mesh(new THREE.CapsuleGeometry(r, Math.max(0.02, L - r), 3, 8), ghost); m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(Y, d.normalize()); m.castShadow = true; m.frustumCulled = false; m.layers.set(3); scene.add(m); m.updateMatrixWorld(true); B[k0].attach(m); };
       const head = wp('Head'); seg('Spine', wp('Hips'), wp('Neck'), 0.2); seg('Neck', wp('Neck'), head, 0.06); if (head) seg('Head', head, head.clone().add(new THREE.Vector3(0, 0.22, 0)), 0.13);
       for (const sd of ['Left', 'Right']) { seg(sd + 'Arm', wp(sd + 'Arm'), wp(sd + 'ForeArm'), 0.055); seg(sd + 'ForeArm', wp(sd + 'ForeArm'), wp(sd + 'Hand'), 0.045); seg(sd + 'UpLeg', wp(sd + 'UpLeg'), wp(sd + 'Leg'), 0.1); seg(sd + 'Leg', wp(sd + 'Leg'), wp(sd + 'Foot'), 0.075); const f = wp(sd + 'Foot'); if (f) seg(sd + 'Foot', f, f.clone().add(new THREE.Vector3(0, -0.06, 0.16)), 0.045); }
-      g.traverse((n) => { if (n.isSkinnedMesh) n.castShadow = false; }); }
+      g.traverse((n) => { if (n.isSkinnedMesh) n.castShadow = false; });
+      sky.sun.shadow.camera.layers.enable(3); }      // the capsules live on layer 3, which only the sun's shadow pass sees: thirteen draws a frame saved
     if (v) { v.visible = false; const VB = v.userData.B; for (const k of ['Head', 'Neck', 'LeftArm', 'RightArm']) if (VB[k]) VB[k].scale.setScalar(0.001); v.traverse((n) => { if (n.isMesh) { n.castShadow = false; n.receiveShadow = true; n.frustumCulled = false; } }); scene.add(v); avatar.v = v; avatar.rigs.push(rigOf(v)); }
+    // he loads after the island's shaders were built: build his now, quietly, so the first look at him (the wake) does not stall the frame
+    globalThis.__warmObj(g); if (v) globalThis.__warmObj(v);
   });
   function updateAvatar(dt) {
     weapons.hideView = (player.thirdK || 0) > 0.5 || !!game.cine || !!game.filmOn || !!game.wakeHold;
@@ -947,7 +954,7 @@ async function boot() {
   const scanHeavy = () => { for (const top of scene.children) { if (!top.isGroup) continue; for (const o of top.children) { if (o.userData.fc || !o.isGroup || !/^x/.test(o.name || '')) continue; const n = triCount(o); if (n < 60000) { if (farCull.scans > 6) o.userData.fc = 1; continue; } o.userData.fc = 1; const sph = new THREE.Box3().setFromObject(o).getBoundingSphere(new THREE.Sphere()); if (!(sph.radius > 0) || sph.radius > 160) continue; farCull.list.push({ o, c: sph.center.clone(), r: sph.radius, hid: false }); } } farCull.scans++; };
   const farCullTick = (dt) => { farCull.t -= dt; farCull.scanT -= dt; if (farCull.scanT <= 0 && farCull.scans < 14) { farCull.scanT = 5; scanHeavy(); } if (farCull.t > 0) return; farCull.t = 0.3;
     const cp = camera.position, lim = 250 + (game.cine || game.filmOn ? 1e6 : 0);
-    for (const f of farCull.list) { const far = cp.distanceTo(f.c) - f.r > (f.hid ? lim - 25 : lim); if (far && !f.hid && f.o.visible) { f.o.visible = false; f.hid = true; } else if (!far && f.hid) { f.o.visible = true; f.hid = false; } } };
+    for (const f of farCull.list) { const far = cp.distanceTo(f.c) - f.r > (f.hid ? lim - 25 : lim); if (far && !f.hid && f.o.visible) { f.o.visible = false; f.hid = true; } else if (!far && f.hid) { if (!f.o.userData.hide) f.o.visible = true; f.hid = false; } } };      // (a building the story has hidden stays hidden)
   game.farCull = farCull;
   const loop = (now) => {
     requestAnimationFrame(loop);

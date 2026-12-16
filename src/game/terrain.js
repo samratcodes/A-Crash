@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { S, HALF, CELL, W, world, groundH, sampleH } from './world.js';
 import { U, GLSL_NOISE, addShared, inject, replaceChunk } from './shaderlib.js';
 
 const CS = 64, NC = S / CS;
 const LOD_RES = [64, 32, 16, 8, 4];
+const BLOCK_LOD = 2;          // this level of detail and coarser are drawn in blocks (they never cast shadows)
 
 export function makeWorldTextures() {
   const ht = new THREE.DataTexture(world.heights, W, W, THREE.RedFormat, THREE.FloatType);
@@ -150,12 +152,28 @@ export class Terrain {
       this.chunks.push({ cx, cz, x0, z0, midx: x0 + CS / 2, midz: z0 + CS / 2, mn, mx, lod: -1, mesh: null, skip: mx < -42 });
     }
     this.lastX = 1e9; this.lastZ = 1e9; this.range = [-1e9, 1e9];
+    // chunks from the third level of detail outwards are drawn together, sixteen to a block (4 x 4 chunks): a long view across the island
+    // is a few dozen draws instead of a few hundred. Each block is rebuilt when one of its chunks changes detail or is hidden.
+    this.blocks = new Map(); this.dirty = new Set();
+  }
+  inBlock(ch) { return ch.lod >= BLOCK_LOD; }
+  shown(ch) { return !ch.farHid && ch.x0 + CS > this.range[0] && ch.x0 < this.range[1]; }
+  blockOf(ch) { const k = (ch.cx >> 2) + ',' + (ch.cz >> 2); let b = this.blocks.get(k); if (!b) this.blocks.set(k, (b = { k, members: new Set(), mesh: null })); return b; }
+  rebuildBlocks() {
+    for (const b of this.dirty) {
+      if (b.mesh) { this.group.remove(b.mesh); b.mesh.geometry.dispose(); b.mesh = null; }
+      const geos = []; for (const ch of b.members) if (ch.mesh && this.shown(ch)) geos.push(ch.mesh.geometry);
+      if (!geos.length) continue;
+      const g = geos.length === 1 ? geos[0].clone() : mergeGeometries(geos, false); if (!g) continue; g.computeBoundingSphere(); g.computeBoundingBox();
+      const m = new THREE.Mesh(g, this.material); m.receiveShadow = true; m.castShadow = false; m.matrixAutoUpdate = false; b.mesh = m; this.group.add(m);
+    }
+    this.dirty.clear();
   }
   // only chunks whose x-range lies inside [lo, hi] are built / shown (each dimension owns one island)
   setRange(lo, hi) {
     this.range = [lo, hi];
-    for (const ch of this.chunks) { const vis = ch.x0 + CS > lo && ch.x0 < hi; if (ch.mesh) ch.mesh.visible = vis; }
-    this.lastX = 1e9;
+    for (const ch of this.chunks) { const vis = ch.x0 + CS > lo && ch.x0 < hi; if (ch.mesh) ch.mesh.visible = vis; if (this.inBlock(ch)) this.dirty.add(this.blockOf(ch)); }
+    this.rebuildBlocks(); this.lastX = 1e9;
   }
   /** render distance in metres (>= 1800 means unlimited): far chunks are hidden and the rest drop to cheaper detail sooner */
   setFar(R) {
@@ -208,8 +226,9 @@ export class Terrain {
     return m;
   }
   set(ch, lod) {
-    if (ch.mesh) { this.group.remove(ch.mesh); ch.mesh.geometry.dispose(); ch.mesh = null; }
-    ch.lod = lod; ch.mesh = this.build(ch, lod); ch.mesh.visible = ch.x0 + CS > this.range[0] && ch.x0 < this.range[1]; this.group.add(ch.mesh);
+    if (ch.mesh) { if (this.inBlock(ch)) { const b = this.blockOf(ch); b.members.delete(ch); this.dirty.add(b); } else this.group.remove(ch.mesh); ch.mesh.geometry.dispose(); ch.mesh = null; }
+    ch.lod = lod; ch.mesh = this.build(ch, lod); ch.mesh.visible = ch.x0 + CS > this.range[0] && ch.x0 < this.range[1];
+    if (this.inBlock(ch)) { const b = this.blockOf(ch); b.members.add(ch); this.dirty.add(b); } else this.group.add(ch.mesh);
   }
   update(cam, budget = 2, force = false) {
     const px = cam.x, pz = cam.z;
@@ -222,8 +241,8 @@ export class Terrain {
       if (ch.skip || ch.x0 + CS <= this.range[0] || ch.x0 >= this.range[1]) continue;
       const dx = Math.max(ch.x0 - px, 0, px - (ch.x0 + CS)), dz = Math.max(ch.z0 - pz, 0, pz - (ch.z0 + CS));
       const d = Math.hypot(dx, dz);
-      if (d > this.far) { if (ch.mesh && ch.mesh.visible) ch.mesh.visible = false; ch.farHid = true; continue; }
-      if (ch.farHid) { ch.farHid = false; if (ch.mesh) ch.mesh.visible = ch.x0 + CS > this.range[0] && ch.x0 < this.range[1]; }
+      if (d > this.far) { if (ch.mesh && ch.mesh.visible) ch.mesh.visible = false; if (!ch.farHid && this.inBlock(ch)) this.dirty.add(this.blockOf(ch)); ch.farHid = true; continue; }
+      if (ch.farHid) { ch.farHid = false; if (ch.mesh) ch.mesh.visible = ch.x0 + CS > this.range[0] && ch.x0 < this.range[1]; if (this.inBlock(ch)) this.dirty.add(this.blockOf(ch)); }
       let want = this.lodFor(d);
       if (ch.lod >= 0 && Math.abs(want - ch.lod) === 1) { // hysteresis
         if (this.lodFor(d * 0.92) === ch.lod || this.lodFor(d * 1.08) === ch.lod) want = ch.lod;
@@ -235,6 +254,7 @@ export class Terrain {
     let n = 0, spent = 0;
     if (force) n = todo.length; else while (n < todo.length && (n === 0 || spent < 3000)) { spent += LOD_RES[todo[n].want] ** 2; n++; }
     for (let i = 0; i < n; i++) this.set(todo[i].ch, todo[i].want);
+    if (this.dirty.size) this.rebuildBlocks();
     this.pending = todo.length > n;
   }
 }

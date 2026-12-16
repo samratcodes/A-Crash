@@ -5,6 +5,7 @@
 // A roped horse can be ridden (E to mount and dismount): faster than running, and you can still shoot from the saddle.
 import * as THREE from 'three';
 import { waterSurface } from './world.js';
+import { mergeStatic } from './bake.js';
 
 const M = (color, rough = 0.9, metal = 0, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, metalness: metal, ...extra });
 
@@ -219,6 +220,18 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
       camps.push({ x, z, g, lid, i }); if (H.camps[i]) lid.rotation.z = -1.1;
     }
   }
+  // every station, stage, pen, fence and camp was built from loose parts: each now becomes a handful of meshes, one per material (three
+  // hundred draws near the homestead become a few dozen). Kept apart: what moves or is shown and hidden on its own (the cooking flame,
+  // the axe, the top rail of each fence, the strongbox lids, the rope coil); the house is merged stage by stage, so it still rises as built.
+  let cullT = 0, jf = null;
+  { if (fire) fire.userData.keep = true; if (axe) axe.userData.keep = true; if (coil) coil.userData.keep = true; for (const J of jumps) if (J.rails[0]) J.rails[0].userData.keep = true; for (const c of camps) c.lid.userData.keep = true;
+    // the yard (every station and the pen within 45 m) merges as one, a draw per material; the camps and fences far out merge each on its
+    // own; the house stages and the plot sign merge within themselves, since they are shown and hidden as the house goes up
+    // the six fences of the jumping field (and its sign) become one more set: only their top rails, which fall when clipped, stay apart
+    if (jumpField) { jf = new THREE.Group(); root.add(jf); const fs = []; const campG = new Set(camps.map((q) => q.g)); for (const c of root.children) if (c.isGroup && c !== jf && !campG.has(c) && Math.hypot(c.position.x - jumpField.x, c.position.z - jumpField.z) < 30) fs.push(c); for (const c of fs) jf.attach(c); }
+    const apart = []; for (const c of root.children) if (c.isGroup && (c === hg || c === plotSign || c === jf || Math.hypot(c.position.x - hs.x, c.position.z - hs.z) > 45)) apart.push(c);
+    for (const c of apart) c.userData.keep = true; for (const st of stage) mergeStatic(st); mergeStatic(root);
+    for (const c of apart) { c.userData.keep = false; if (c !== hg) mergeStatic(c); } }
   const PAY = { cow: 30, horse: 45 };
   let cur = null, lead = null, chopCd = 0, swing = 0, mine = false;
   const say = (m, ms = 2400) => ui.toast(m, ms);
@@ -341,6 +354,10 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
     near() { let b = null, bd = 1e9; for (const s of stations) { if (s.id === 'chop') continue; const d = Math.hypot(s.x - player.pos.x, s.z - player.pos.z); if (d < s.r + 0.8 && d < bd) { bd = d; b = s.id; } } return b; },
     update(dt, t) {
       missions(dt);
+      // the camps and the jumping fences out in the wild are a few pixels beyond 320 m: they are not drawn from further off
+      if ((cullT -= dt) <= 0) { cullT = 0.5; const px = player.pos.x, pz = player.pos.z;
+        for (const c of camps) c.g.visible = Math.hypot(c.x - px, c.z - pz) < 320;
+        if (jf) jf.visible = Math.hypot(jumpField.x - px, jumpField.z - pz) < 340; }
       chopCd -= dt; if (chopHold) { if (cur && cur.kind === 'station' && cur.s.id === 'chop' && player.active) chop(); else chopHold = false; } const px = player.pos.x, pz = player.pos.z, far = Math.hypot(px - hs.x, pz - hs.z) > 260;
       if (fire) { fire.scale.set(1 + 0.12 * Math.sin(t * 17), 1 + 0.22 * Math.sin(t * 11.3 + 1), 1 + 0.12 * Math.sin(t * 13)); fire.rotation.y = t * 3; }
       { const lit = H.house >= 4, nt = player.night ? 1 : 0.35, inside = lit && inHouse(px, pz);

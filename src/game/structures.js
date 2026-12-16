@@ -6,6 +6,7 @@ import { world, groundH } from './world.js';
 import { makeCampfire, makeChimneySmoke } from './fx.js';
 import { makeFlames } from './flames.js';
 import { weather } from './skin.js';
+import { mergeStatic } from './bake.js';
 import { U } from './shaderlib.js';
 
 const V = THREE.Vector3;
@@ -369,6 +370,8 @@ export function buildStructures(scene, ctx) {
     // stylised windows on the outside
     const winM = new THREE.MeshStandardMaterial({ color: 0x14181c, roughness: 0.3 });
     for (let i = 0; i < 6; i++) { const a = i * 1.1 + 1.0, y = 5 + i * 3.4, r = rAt(y) + 0.02, w = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.9, 0.5), winM); w.position.set(Math.cos(a) * r, y, Math.sin(a) * r); w.rotation.y = -a; g.add(w); }
+    // eighty-four steps, the shell, the rails and the rest: one mesh per material (the turning beams and the lens stay as they are)
+    if (S.lighthouse) { S.lighthouse.beams.userData.keep = true; S.lighthouse.lantern.userData.keep = true; } mergeStatic(g);
   }
 
   // =============================================================== runtime helpers

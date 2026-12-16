@@ -95,7 +95,7 @@ export class LODField {
       }
     }
     for (let v = 0; v < nd; v++) for (let li = 0; li < this.meshes[v].length; li++) for (const m of this.meshes[v][li]) {
-      const n = counts[v][li], at = m.instanceMatrix; m.count = n;
+      const n = counts[v][li], at = m.instanceMatrix; m.count = n; m.visible = n > 0;      // an empty level of detail is still a draw call: skip it
       if (n > 0) { at.clearUpdateRanges(); at.addUpdateRange(0, n * 16); at.needsUpdate = true; }   // upload only the instances in use
     }
   }
