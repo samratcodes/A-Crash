@@ -703,7 +703,7 @@ async function boot() {
     const carV = player.seated && (player.seated.kind === 'jeep' || player.seated.kind === 'truck') && player.seated.driver && vehicles.thirdCam() ? player.seated : null;
     const on = (!player.seated || bikeV || carV) && !game.cine && !game.filmOn && state !== 'ready' && player.mode !== 'fly' && player.mode !== 'swim' && !(player.thirdK > 0.02 && player.thirdK < 0.5) && !game.dead;
     const third = (player.thirdK || 0) > 0.5 || !!bikeV || !!carV || (!!game.wakeCam && !(game.wakeCam.fp > 0.93)), mode = !on ? 'off' : third ? 'third' : 'first';
-    if (mode !== avatar.mode) { avatar.mode = mode; g.visible = mode !== 'off'; g.traverse((n) => { if (n.isMesh && n.userData.mat) n.material = mode === 'first' ? n.userData.ghost : n.userData.mat; }); }
+    if (mode !== avatar.mode) { avatar.mode = mode; g.visible = mode !== 'off'; g.traverse((n) => { if (n.isMesh && n.userData.mat) { n.material = mode === 'first' ? n.userData.ghost : n.userData.mat; n.visible = mode !== 'first'; } }); }      // (in first person the body itself draws nothing at all: it is not drawn; its shadow comes from the capsules)
     const look = mode === 'first' && (player.crouch || 0) < 0.15 && !player.mount;      // the body you see when you look down
     if (avatar.v) avatar.v.visible = look;
     if (mode === 'off') return;

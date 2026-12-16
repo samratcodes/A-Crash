@@ -50,3 +50,35 @@ export function mergeStatic(root) {
   }
   return root;
 }
+
+/** Like mergeStatic, but meshes whose materials merely look the same (same kind, textures, colour, finish) are merged too, not only
+ *  those sharing one material object: a crowd of figures that each cloned their materials becomes a handful of draws. Only for things
+ *  that never move again (the dead in the wreck). */
+const sig = (m) => [m.type, m.name, m.map && m.map.uuid, m.normalMap && m.normalMap.uuid, m.color && m.color.getHexString(), m.emissive && m.emissive.getHexString(), m.roughness, m.metalness, m.transparent, m.opacity, m.side, m.alphaTest, m.vertexColors, m.customProgramCacheKey ? m.customProgramCacheKey() : ''].join('|');
+export function fuseLike(root) {
+  root.updateMatrixWorld(true);
+  const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), by = new Map(), m4 = new THREE.Matrix4(), drop = [];
+  root.traverse((n) => {
+    if (!n.isMesh || n.isSkinnedMesh || n.isInstancedMesh || Array.isArray(n.material) || n.userData.keep) return;
+    for (let p = n; p && p !== root; p = p.parent) if (!p.visible) { drop.push(n); return; }                        // hidden for good (hair under a helmet)
+    const k = sig(n.material) + (n.castShadow ? 'c' : '') + (n.receiveShadow ? 'r' : '') + '|' + n.renderOrder; (by.get(k) || by.set(k, []).get(k)).push(n);
+  });
+  const done = [];
+  for (const list of by.values()) {
+    try {
+      const geos = list.map((n) => { const g = n.geometry.index ? n.geometry.toNonIndexed() : n.geometry.clone(); const o = new THREE.BufferGeometry(); o.setAttribute('position', g.attributes.position);
+        if (!g.attributes.normal) g.computeVertexNormals(); o.setAttribute('normal', g.attributes.normal);
+        o.setAttribute('uv', g.attributes.uv || new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+        m4.multiplyMatrices(inv, n.matrixWorld); o.applyMatrix4(m4); return o; });
+      const merged = mergeGeometries(geos, false); if (!merged) continue; merged.computeBoundingSphere();
+      const a = list[0], mesh = new THREE.Mesh(merged, a.material); mesh.castShadow = a.castShadow; mesh.receiveShadow = a.receiveShadow; mesh.renderOrder = a.renderOrder; mesh.frustumCulled = true; mesh.matrixAutoUpdate = false;
+      done.push(mesh); for (const n of list) n.userData._fused = true;
+    } catch (e) { /* these stay as they are */ }
+  }
+  // take away what was merged (and what was hidden for good), then everything left empty
+  const gone = []; root.traverse((n) => { if (n.isMesh && (n.userData._fused || drop.includes(n))) gone.push(n); }); for (const n of gone) n.parent.remove(n);
+  const empty = (n) => !n.isMesh && n.children.every(empty); for (const c of [...root.children]) if (empty(c)) root.remove(c);
+  for (const m of done) root.add(m);
+  return root;
+}
+

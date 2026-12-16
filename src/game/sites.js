@@ -165,6 +165,17 @@ export function buildSites(scene, ctx) {
       // moss on the tops
       for (let k = 0; k < 7; k++) { const mw = 1 + R() * 2.4, mx = (R() - 0.5) * (w - 2), mz = (R() - 0.5) * (w - 2); box('moss', mx, top + 0.01, mz, mw, 0.05, mw * (0.5 + R() * 0.8), R() * 3); }
     });
+    // what a mason would have left on it: a moulding round each tier between its courses (kept clear of the glyph panels), quoins
+    // laid long and short up every corner, and blocks fallen from the upper tiers lying round the foot
+    tiers.forEach(([w, top], i) => {
+      const y0 = i ? tiers[i - 1][1] : -0.9, h = top - y0, o = w / 2 + 0.07;
+      if (i) { const yb = y0 + h * 0.3; for (const sd of [-1, 1]) { box('dark', 0, yb, sd * o, w + 0.26, 0.22, 0.14, 0, 1.0); box('dark', sd * o, yb, 0, 0.14, 0.22, w + 0.26, 0, 1.0); } }
+      for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let k = 0, y = y0; y < top - 0.5; k++, y += 0.6) { const long = (k + (sx * sz > 0 ? 0 : 1)) % 2 === 0;
+        box(k % 3 === 1 ? 'dark' : 'stone', sx * (w / 2 - (long ? 0.42 : 0.22)), y, sz * (w / 2 - (long ? 0.22 : 0.42)), long ? 0.98 : 0.58, 0.56, long ? 0.58 : 0.98, 0, 1.0); }
+    });
+    for (let k = 0; k < 16; k++) { const a = R() * Math.PI * 2, d = 15.6 + R() * 3.2, x = Math.cos(a) * d, z = Math.sin(a) * d; if (x > 12 && Math.abs(z) < 7) continue;      // never on the approach to the stair
+      const sw = 0.45 + R() * 0.75; box(R() < 0.4 ? 'dark' : 'stone', x, -0.25, z, sw * 1.3, sw * 0.8, sw, R() * 3, 1.0); if (sw > 0.75) circ(x, z, sw * 0.6, sw * 0.6); }
+    // main stairway (a wedge of steps climbing all three tiers)
     // main stairway (a wedge of steps climbing all three tiers)
     const N = 40, runTot = 17, riseTot = 8.8, run = runTot / N, rise = riseTot / N;
     for (let i = 0; i < N; i++) {
@@ -178,6 +189,12 @@ export function buildSites(scene, ctx) {
     box('stone', -4.05, T, 0, 0.9, wallH, 9, 0, 1.6); box('stone', 0, T, 4.05, 9, wallH, 0.9, 0, 1.6); box('stone', 0, T, -4.05, 9, wallH, 0.9, 0, 1.6);
     box('stone', 4.05, T, 2.9, 0.9, wallH, 3.2, 0, 1.6); box('stone', 4.05, T, -2.9, 0.9, wallH, 3.2, 0, 1.6); box('dark', 4.05, T + 3.3, 0, 1.1, 1.1, 3.0, 0, 1.2);
     box('dark', 0, T + wallH, 0, 10.6, 0.7, 10.6, 0, 1.4);
+    // the shrine: pilasters at its corners, a frieze under the roof slab, a base course on the three walls without the door, and
+    // stepped finials on the four corners of the roof
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { box('dark', sx * 4.5, T, sz * 4.5, 1.1, wallH, 1.1, 0, 1.0); box('stone', sx * 4.5, T + wallH - 0.5, sz * 4.5, 1.3, 0.5, 1.3, 0, 1.0); circ(sx * 4.5, sz * 4.5, 0.62, T + wallH);
+      box('stone', sx * 4.85, T + wallH + 0.7, sz * 4.85, 0.8, 0.45, 0.8, 0, 1.0); box('dark', sx * 4.85, T + wallH + 1.15, sz * 4.85, 0.5, 0.4, 0.5, 0, 1.0); }
+    for (const sd of [-1, 1]) { box('dark', 0, T + wallH - 0.95, sd * 4.58, 9.0, 0.3, 0.16, 0, 1.0); box('dark', sd * 4.58, T + wallH - 0.95, 0, 0.16, 0.3, 9.0, 0, 1.0); box('stone', 0, T, sd * 4.62, 8.0, 0.38, 0.3, 0, 1.0); }
+    box('stone', -4.62, T, 0, 0.3, 0.38, 8.0, 0, 1.0);
     col(-4.05, 0, 0.45, 4.5, T + wallH); col(0, 4.05, 4.5, 0.45, T + wallH); col(0, -4.05, 4.5, 0.45, T + wallH); col(4.05, 2.9, 0.45, 1.6, T + wallH); col(4.05, -2.9, 0.45, 1.6, T + wallH);
     for (const sz of [-1, 1]) { box('dark', 4.9, T, sz * 1.65, 0.8, 4.2, 0.8, 0, 1.0); circ(4.9, sz * 1.65, 0.45, T + 4.2); }
     const cap = new THREE.ConeGeometry(7.6, 3.6, 4, 1, false); cap.rotateY(Math.PI / 4); cap.translate(0, T + wallH + 0.7 + 1.8, 0);
