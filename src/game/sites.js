@@ -6,7 +6,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { world, groundH, caveShape, CAVE_LEN } from './world.js';
 import { mulberry32, vnoise, clamp } from './noise.js';
 import { boxG, cylG, Parts, texClone } from './structures.js';
-import { makeTorch } from './fx.js';
+import { makeFlames } from './flames.js';
+const makeTorch = (parent, x, y, z, s = 1) => makeFlames(parent, [{ x, y, z, s: 0.34 * s }], { embers: s >= 2 ? 8 : 5, seed: 5 + Math.abs((x * 7 + z * 3) | 0) % 50 }).group;      // torches and braziers burn with real flames
 
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
 const TAU = Math.PI * 2;

@@ -7,6 +7,7 @@ import * as THREE from 'three';
 import { FX } from './fx.js';
 import { buildPlane } from './plane_model.js';
 import { Settings } from './settings.js';
+import { makeFlames } from './flames.js';
 
 // the one thing said in the whole opening: the call for help, once the aircraft has lost everything (recording: public/audio/vo/mayday.mp3)
 export const MAYDAY = { who: 'Raven-6 · radio', text: 'Mayday, mayday, mayday! Raven Six, total power failure! All engines out, we are going down!' };
@@ -24,7 +25,16 @@ function rippleTex() {
     const w = r < 1 ? Math.pow(r, 2.2) * (0.5 + 0.5 * Math.sin(r * 78 + Math.sin(a * 5) * 1.3)) * (1 - Math.pow(r, 14)) * (0.75 + 0.25 * Math.sin(a * 23 + r * 9)) : 0; d[i] = d[i + 1] = d[i + 2] = Math.min(255, w * 255); d[i + 3] = 255; }
   g.putImageData(id, 0, 0); RIPPLE = new THREE.CanvasTexture(c); RIPPLE.colorSpace = THREE.SRGBColorSpace; return RIPPLE;
 }
-const SEATS = [[-6, 6.5], [4, -7], [9, 5.5], [-13, -5.5], [-1, 11], [13, -3.5]];
+// the leading edge of that ripple: one soft band of light, uneven along its length (never a drawn line)
+let BAND = null;
+function bandTex() {
+  if (BAND) return BAND; const c = document.createElement('canvas'); c.width = c.height = 512; const g = c.getContext('2d'), id = g.createImageData(512, 512), d = id.data;
+  for (let y = 0; y < 512; y++) for (let x = 0; x < 512; x++) { const r = Math.hypot(x - 255.5, y - 255.5) / 256, a = Math.atan2(y - 255.5, x - 255.5), i = (y * 512 + x) * 4;
+    const w = (Math.exp(-(((r - 0.9) / 0.045) ** 2)) + 0.45 * Math.exp(-(((r - 0.74) / 0.05) ** 2))) * (0.4 + 0.6 * (0.5 + 0.5 * Math.sin(a * 5 + Math.sin(a * 3) * 2.2))) * (0.75 + 0.25 * Math.sin(a * 31)); d[i] = d[i + 1] = d[i + 2] = Math.min(255, w * 255); d[i + 3] = 255; }
+  g.putImageData(id, 0, 0); BAND = new THREE.CanvasTexture(c); BAND.colorSpace = THREE.SRGBColorSpace; return BAND;
+}
+export const SEATS = [[-6, 6.5], [4, -7], [9, 5.5], [-13, -5.5], [-1, 11], [13, -3.5]];
+const SEAT_S = [1.7, 1.25, 1.5, 1.15, 1.6, 1.05];      // how big each of those fires is (a fire of 1 stands about two metres tall)
 
 // ------------------------------------------------------------------ particles
 const VS = `attribute float aSize; attribute vec4 aCol; varying vec4 vCol; uniform float uPx;
@@ -83,10 +93,12 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
   let S = null;   // per-run state
 
   function treesAt(x, z) { return game.grid && game.grid.countTrees ? game.grid.countTrees(x, z, 14) : 0; }
+  // the fires the wreck is left with: real flames standing on the burning pieces beside the hull (flames.js)
+  const standing = (C, D, N) => makeFlames(scene, SEATS.map((q, i) => { const x = C.x + D.x * q[0] + N.x * q[1], z = C.z + D.z * q[0] + N.z * q[1]; return { x, y: groundH(x, z) + 0.12, z, s: SEAT_S[i] }; }), { seed: 11, embers: 12 });
 
   out.play = ({ site, startLoc, onDone }) => {
     if (out.active) return;
-    out.active = true; if (linger) { linger.smoke.dispose(scene); linger.fire.dispose(scene); linger = null; out.linger = false; }
+    out.active = true; if (linger) { linger.smoke.dispose(scene); linger.fire.dispose(scene); if (linger.flames) linger.flames.dispose(); linger = null; out.linger = false; }
     const C = new V3(site.x, 0, site.z), yaw = (site.yaw || 0) + yawFix, D = new V3(Math.cos(yaw), 0, Math.sin(yaw)), N = new V3(-D.z, 0, D.x);
     const gC = groundH(C.x, C.z); C.y = gC;
     const gOf = (s) => Math.max(0, groundH(C.x + D.x * s, C.z + D.z * s));
@@ -140,7 +152,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       S.scar = { mesh: m, n, step }; }
     // the barrier, for the two seconds it can be seen: the air itself rippling outwards from the point where the aircraft goes through it
     { const mk = (geo, map, col) => { const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ map, color: col, transparent: true, opacity: 0, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false })); m.frustumCulled = false; m.visible = false; scene.add(m); return m; };
-      S.barrier = { wall: mk(new THREE.PlaneGeometry(1, 1), rippleTex(), new THREE.Color().setRGB(0.8, 1.0, 1.25)), ring: mk(new THREE.RingGeometry(0.972, 1, 128), null, new THREE.Color().setRGB(1.7, 2.2, 2.9)), ring2: mk(new THREE.RingGeometry(0.985, 1, 128), null, new THREE.Color().setRGB(1.2, 1.6, 2.2)), on: false }; }
+      S.barrier = { wall: mk(new THREE.PlaneGeometry(1, 1), rippleTex(), new THREE.Color().setRGB(0.8, 1.0, 1.25)), ring: mk(new THREE.PlaneGeometry(2.2, 2.2), bandTex(), new THREE.Color().setRGB(0.85, 1.05, 1.3)), ring2: mk(new THREE.PlaneGeometry(2.2, 2.2), bandTex(), new THREE.Color().setRGB(0.7, 0.9, 1.2)), on: false }; S.barrier.ring2.geometry.rotateZ(2.1); }
   };
 
   function planeState(t) {
@@ -192,12 +204,12 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
   function smoulder(dt) {
     const L = linger; L.t += dt; const k = Math.max(0, 1 - L.t / 55), { C, D, N } = L;
     const seat = () => { const q = SEATS[(Math.random() * SEATS.length) | 0]; return [C.x + D.x * q[0] + N.x * q[1] + rr(-0.6, 0.6), C.z + D.z * q[0] + N.z * q[1] + rr(-0.6, 0.6)]; };
+    if (L.flames) L.flames.set(k > 0 ? 0.1 + 0.9 * Math.pow(k, 0.8) : 0);            // the flames sink as the fuel goes
     if (k > 0) {
-      for (let i = Math.floor(64 * k * dt + Math.random()); i > 0; i--) { const [fx, fz] = seat(); L.fire.emit(fx, groundH(fx, fz) + rr(0.15, 0.8), fz, rr(-0.5, 0.5), rr(2.4, 5.2), rr(-0.5, 0.5), { life: rr(0.35, 0.8), s0: rr(1.0, 1.9), s1: 0.3, a: 0.5, drag: 0.4, c0: [1, 0.58, 0.18], c1: [0.75, 0.12, 0.0] }); }
-      for (let i = Math.floor(14 * (0.35 + 0.65 * k) * dt + Math.random()); i > 0; i--) { const [fx, fz] = seat(); L.smoke.emit(fx, groundH(fx, fz) + rr(1.5, 3), fz, rr(-0.6, 0.6) + 0.8, rr(4, 8), rr(-0.6, 0.6), { life: rr(7, 11), s0: 2.4, s1: 13, a: 0.55, drag: 0.1, grav: -0.2, c0: [0.05, 0.05, 0.055], c1: [0.26, 0.26, 0.28] }); }
+      for (let i = Math.floor(14 * (0.35 + 0.65 * k) * dt + Math.random()); i > 0; i--) { const [fx, fz] = seat(); L.smoke.emit(fx, groundH(fx, fz) + rr(1.6, 3.4), fz, rr(-0.6, 0.6) + 0.8, rr(4, 8), rr(-0.6, 0.6), { life: rr(7, 11), s0: 2.4, s1: 13, a: 0.55, drag: 0.1, grav: -0.2, c0: [0.05, 0.05, 0.055], c1: [0.26, 0.26, 0.28] }); }
     }
     L.smoke.update(dt); L.fire.update(dt);
-    if (L.t > 68) { L.smoke.dispose(scene); L.fire.dispose(scene); linger = null; out.linger = false; }
+    if (L.t > 68) { L.smoke.dispose(scene); L.fire.dispose(scene); if (L.flames) L.flames.dispose(); linger = null; out.linger = false; }
   }
   out.update = (dt) => {
     dt = Math.min(dt, 0.05); if (dt <= 0) return;
@@ -227,9 +239,9 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     // ---- the barrier: nothing to see until the nose goes through it, then a ripple running out across the sky and blue fire crawling over the airframe
     if (S.barrier && hit) { const B = S.barrier, tb = t - S.TS, u = tb / 2.3, e = 1 - (1 - Math.min(1, u)) ** 3;
       if (!B.on) { B.on = true; const at = plane.root.position.clone().addScaledVector(D, 14); for (const m of [B.wall, B.ring, B.ring2]) { m.position.copy(at); m.lookAt(at.x + D.x, at.y, at.z + D.z); m.visible = true; } }
-      B.wall.scale.setScalar(50 + 620 * e); B.wall.material.opacity = 0.5 * (1 - Math.min(1, u)) ** 2;
-      B.ring.scale.setScalar(10 + 330 * e); B.ring.material.opacity = 0.5 * (1 - Math.min(1, u)) ** 1.5;
-      B.ring2.scale.setScalar(4 + 200 * (1 - (1 - Math.min(1, Math.max(0, u - 0.12))) ** 3)); B.ring2.material.opacity = 0.32 * (1 - Math.min(1, u)) ** 1.5 * (u > 0.12 ? 1 : 0);
+      B.wall.scale.setScalar(50 + 620 * e); B.wall.material.opacity = 0.55 * (1 - Math.min(1, u)) ** 2;
+      B.ring.scale.setScalar(10 + 330 * e); B.ring.material.opacity = 0.3 * (1 - Math.min(1, u)) ** 1.5;
+      B.ring2.scale.setScalar(4 + 200 * (1 - (1 - Math.min(1, Math.max(0, u - 0.12))) ** 3)); B.ring2.material.opacity = 0.2 * (1 - Math.min(1, u)) ** 1.5 * (u > 0.12 ? 1 : 0);
       if (tb < 1.25) { plane.root.updateMatrixWorld(true); const k = 1 - tb / 1.25, nn = Math.floor(260 * k * dt + Math.random());
         for (let i = 0; i < nn; i++) { if (Math.random() < 0.62) wp.set(rr(-19.5, 19.5), 1.25 + rr(-0.3, 0.5), rr(0, 2.4)); else wp.set(rr(-2.1, 2.1), rr(-1.6, 2.2), rr(-17, 15)); wp.applyMatrix4(plane.bank.matrixWorld);
           fire.emit(wp.x, wp.y, wp.z, D.x * v * 0.93 + rr(-5, 5), rr(-4, 5), D.z * v * 0.93 + rr(-5, 5), { life: rr(0.1, 0.3), s0: rr(1.2, 2.4), s1: 0.2, a: 0.75, drag: 1.5, c0: [0.6, 0.82, 1.0], c1: [0.15, 0.32, 1.0] }); } }
@@ -305,16 +317,17 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       spawnDebris(36, ex, ey, ez, 0, 0, 32, 30);
       audio.explosion && audio.explosion(1.5, 0); audio.thud && audio.thud(1.4); S.nextRoar = 1e9;
       if (S.wreck) { S.wreck.userData.hide = false; S.wreck.visible = true; }
+      S.flames = standing(C, D, N); S.flames.set(0.03);
     }
     if (S.exploded) {
       const te = t - S.T_EXP, lvl = Math.max(S.shotC ? 0.42 : 0, 1 - te / 7);
+      if (S.flames) S.flames.set(Math.min(1, 0.03 + te / 1.8));                         // they take hold as the fireball clears
       // the wing tanks go one after the other
       for (const [k, at, off] of [[1, 0.7, 9], [2, 1.5, -8]]) if (te > at && !(S.sec & k)) { S.sec |= k; const sx = C.x + N.x * off + D.x * rr(-4, 4), sz = C.z + N.z * off + D.z * rr(-4, 4); burst(fire, 70, sx, S.gC + 2, sz, 13, { life: 1.3, s0: 4, s1: 13, a: 0.34, drag: 1.2, c0: [1, 0.6, 0.18], c1: [0.7, 0.08, 0.0] }, 5); burst(smoke, 60, sx, S.gC + 3, sz, 8, { life: 7, s0: 6, s1: 26, a: 0.9, drag: 0.4, grav: -3, c0: [0.04, 0.04, 0.045], c1: [0.22, 0.22, 0.23] }, 7); spawnDebris(10, sx, S.gC + 1, sz, 0, 0, 20, 18); S.shake = Math.max(S.shake, 0.7); S.flash = Math.max(S.flash || 0, 0.4); audio.explosion && audio.explosion(0.9, off > 0 ? 0.5 : -0.5); }
       S.lightBoom.intensity = (240 * Math.pow(Math.max(0, 1 - te / 3.5), 1.5) + 60 * lvl) * (0.85 + 0.15 * Math.sin(te * 37));
       const seat = () => { const q = SEATS[(Math.random() * SEATS.length) | 0]; return [C.x + D.x * q[0] + N.x * q[1] + rr(-0.9, 0.9), C.z + D.z * q[0] + N.z * q[1] + rr(-0.9, 0.9)]; };
       const nf = Math.floor(((S.shotC ? 170 : 70) * lvl + 10) * dt + Math.random()), ns2 = Math.floor(40 * dt + Math.random());
-      for (let i = 0; i < nf; i++) { const [fx, fz] = S.shotC ? seat() : [C.x + rr(-9, 9), C.z + rr(-9, 9)]; if (S.shotC) fire.emit(fx, groundH(fx, fz) + rr(0.15, 0.8), fz, rr(-0.5, 0.5), rr(2.4, 5.2), rr(-0.5, 0.5), { life: rr(0.35, 0.8), s0: rr(1.0, 1.9), s1: 0.3, a: 0.5, drag: 0.4, c0: [1, 0.58, 0.18], c1: [0.75, 0.12, 0.0] });      // small, bright tongues of flame, not a glow
-        else fire.emit(fx, S.gC + rr(0.4, 2.5), fz, rr(-1, 1), rr(2, 6), rr(-1, 1), { life: rr(0.5, 1.2), s0: rr(2.4, 4.2), s1: 0.8, a: 0.16, drag: 0.4, c0: [1, 0.45, 0.1], c1: [0.6, 0.07, 0.0] }); }
+      if (!S.shotC) for (let i = 0; i < nf; i++) { const fx = C.x + rr(-9, 9), fz = C.z + rr(-9, 9); fire.emit(fx, S.gC + rr(0.4, 2.5), fz, rr(-1, 1), rr(2, 6), rr(-1, 1), { life: rr(0.5, 1.2), s0: rr(2.4, 4.2), s1: 0.8, a: 0.16, drag: 0.4, c0: [1, 0.45, 0.1], c1: [0.6, 0.07, 0.0] }); }
       for (let i = 0; i < ns2; i++) { const [fx, fz] = S.shotC ? seat() : [C.x + rr(-8, 8), C.z + rr(-8, 8)]; smoke.emit(fx, S.gC + rr(2, 4), fz, rr(-0.6, 0.6) + 0.8, rr(5, 9), rr(-0.6, 0.6), { life: rr(7, 11), s0: S.shotC ? 2.6 : 4, s1: S.shotC ? 13 : 20, a: S.shotC ? 0.6 : 0.85, drag: 0.1, grav: -0.2, c0: [0.05, 0.05, 0.055], c1: [0.26, 0.26, 0.28] }); }
     }
     // ---- debris
@@ -384,7 +397,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     S.hint.remove();
     scene.remove(S.plane.root); if (S.tailOff) scene.remove(S.plane.tail);
     if (S.barrier) { for (const m of [S.barrier.wall, S.barrier.ring, S.barrier.ring2]) { scene.remove(m); m.geometry.dispose(); m.material.dispose(); } S.barrier = null; }
-    linger = { smoke: S.smoke, fire: S.fire, t: 0, C: S.C, D: S.D, N: S.N }; out.linger = true;
+    linger = { smoke: S.smoke, fire: S.fire, flames: S.flames || standing(S.C, S.D, S.N), t: 0, C: S.C, D: S.D, N: S.N }; out.linger = true;
     for (const d of S.debris) { scene.remove(d.m); d.m.geometry.dispose(); }
     S.dbMats.forEach((m) => m.dispose());
     pool.remove(S.lightFire); pool.remove(S.lightBoom);

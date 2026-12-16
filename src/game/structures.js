@@ -4,6 +4,8 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mulberry32, smoothstep, lerp } from './noise.js';
 import { world, groundH } from './world.js';
 import { makeCampfire, makeChimneySmoke } from './fx.js';
+import { makeFlames } from './flames.js';
+import { weather } from './skin.js';
 import { U } from './shaderlib.js';
 
 const V = THREE.Vector3;
@@ -212,6 +214,7 @@ export function buildStructures(scene, ctx) {
     const logs = parts.mesh('log', new THREE.MeshStandardMaterial({ map: texClone(barks.spruce.albedo), color: 0x6a4a35, roughness: 1 })); g.add(logs);
     const coals = new THREE.Mesh(new THREE.CircleGeometry(0.42, 16), new THREE.MeshBasicMaterial({ color: new THREE.Color(1.6, 0.35, 0.06) })); coals.rotation.x = -Math.PI / 2; coals.position.y = 0.06; g.add(coals);
     S.fire = makeCampfire(scene, cf.x, cf.y, cf.z, pool);
+    S.fire.group.children[0].visible = false; makeFlames(S.fire.group, [{ x: 0, y: 0.08, z: 0, s: 0.52 }], { embers: 0, seed: 9 });      // the fire itself: real flames over the logs (its sparks and smoke stay)
     S.colCircles.push({ x: cf.x, z: cf.z, r: 0.75 });
     // log seats
     const seatG = []; for (const a of [0.9, 2.6, 4.4]) { const lg = cylG(0.2, 0.2, 1.3, 10, 1.2); lg.rotateZ(Math.PI / 2); lg.rotateY(-(a + Math.PI / 2)); lg.translate(Math.cos(a) * 2.2, 0.2, Math.sin(a) * 2.2); seatG.push(lg); S.colCircles.push({ x: cf.x + Math.cos(a) * 2.2, z: cf.z + Math.sin(a) * 2.2, r: 0.55 }); }
@@ -248,7 +251,7 @@ export function buildStructures(scene, ctx) {
     const BASE = 1.4, NS = 84, RISE = 0.28, DT = 0.274, T0 = 0.6, yL = BASE + NS * RISE;      // yL: lantern / gallery floor height
     const H = yL - BASE, r0 = 3.5, r1 = 3.15, WT = 0.45, rAt = (y) => lerp(r0, r1, (y - BASE) / H);
     const W0 = (c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.85 });
-    const whiteMat = W0(0xe8e4da), redMat = W0(0x9c2a22);
+    const whiteMat = weather(W0(0xe8e4da), { k: 0.6 }), redMat = weather(W0(0x9c2a22), { k: 0.5 });      // years of salt and rain down the paint
     const inMat = new THREE.MeshStandardMaterial({ map: stoneTex.albedo, normalMap: stoneTex.normal, color: 0xd9d2c0, roughness: 0.95, side: THREE.BackSide });
     const GAP = 0.72, seg = 6, hs = H / seg, doorH = 2.6;      // a wide doorway (2.5 m): easy to walk in at an angle
     const addCyl = (rt, rb, h, y, mat, o = {}) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 28, 1, true, o.t0 ?? 0, o.tl ?? Math.PI * 2), mat); m.position.y = y; m.castShadow = o.shadow !== false; m.receiveShadow = true; g.add(m); return m; };

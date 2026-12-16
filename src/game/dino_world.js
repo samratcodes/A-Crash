@@ -5,7 +5,8 @@ import { world, groundH } from './world.js';
 import { mulberry32 } from './noise.js';
 import { boxG, cylG, Parts } from './structures.js';
 import { makePortal } from './portal.js';
-import { makeTorch } from './fx.js';
+import { makeFlames } from './flames.js';
+const makeTorch = (parent, x, y, z, s = 1) => makeFlames(parent, [{ x, y, z, s: 0.34 * s }], { embers: 5, seed: 7 }).group;
 
 const TAU = Math.PI * 2;
 const stdMat = (color, rough = 0.95, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra });

@@ -592,9 +592,17 @@ export function makeIntro3D() {
   // the opening is drawn with the same film look as the game (postfx.js)
   let ipost = null; const draw = (sc, cam, tm) => { if (!ipost || ipost.r !== renderer) { ipost = makePost(renderer, { on: !/[?&]nopost/.test(location.search) }); ipost.r = renderer; ipost.toward('film', 1); } ipost.render(sc, cam, null, tm || 0); };
   let frozen = null, camOv = null;
+  // the film keeps its frame rate on a slower machine: it watches how long its frames take and draws fewer pixels until they fit
+  // (never under 0.7 of the screen's own resolution), and more again if there is room
+  let prCap = 1, prCur = 1, fT = 0, fN = 0, fStart = 0, lastRaw = 0;
+  const mkRenderer = () => { canvas = document.createElement('canvas'); canvas.style.cssText = 'width:100%;height:100%;display:block'; renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); prCap = prCur = Math.min(window.devicePixelRatio || 1, 1.5); renderer.setPixelRatio(prCur);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.outputColorSpace = THREE.SRGBColorSpace; window.addEventListener('resize', size); };
+  const adapt = (now) => { const raw = now - (lastRaw || now); lastRaw = now; if (now - fStart < 1500 || frozen != null) return; fT += raw; fN++; if (fT < 1000) return; const avg = fT / fN; fT = 0; fN = 0;
+    let want = prCur; if (avg > 25 && prCur > 0.7) want = Math.max(0.7, prCur * 0.82); else if (avg < 14 && prCur < prCap) want = Math.min(prCap, prCur * 1.12);
+    if (Math.abs(want - prCur) > 0.01) { prCur = want; renderer.setPixelRatio(prCur); size(); (window.__marks = window.__marks || []).push(['introPR ' + prCur.toFixed(2), Math.round(now), Math.round(avg)]); } };
   const size = () => { if (!renderer || !host) return; const w = host.clientWidth || 1280, h = host.clientHeight || 560; renderer.setSize(w, h, false); if (cur) { cur.cam.aspect = w / h; cur.cam.updateProjectionMatrix(); } };
   const tick = (now) => {
-    raf = requestAnimationFrame(tick); if (!cur) return; const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    raf = requestAnimationFrame(tick); if (!cur) return; const dt = Math.min(0.05, (now - last) / 1000); last = now; adapt(now);
     const TT = performance.now(); if (!cur._t1) { cur._t1 = 1; setTimeout(() => { (window.__marks = window.__marks || []).push(['firstTick ' + key, Math.round(TT), Math.round(performance.now() - TT)]); }, 0); }
     if (frozen != null) cur.update(frozen, line, frozen, 0.016); else cur.update((now - t0) / 1000, line, (now - l0) / 1000, dt); if (camOv) { cur.cam.position.set(camOv[0], camOv[1], camOv[2]); cur.cam.lookAt(camOv[3], camOv[4], camOv[5]); } draw(cur.scene, cur.cam, now / 1000);
   };
@@ -603,13 +611,12 @@ export function makeIntro3D() {
     /** show scene `k` inside `el`, on spoken line `ln` */
     show(k, ln, el) {
       try {
-        if (!renderer) { canvas = document.createElement('canvas'); canvas.style.cssText = 'width:100%;height:100%;display:block'; renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));        // the screen's own pixels: nothing is stretched
-           renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.outputColorSpace = THREE.SRGBColorSpace; window.addEventListener('resize', size); }
+        if (!renderer) mkRenderer();        // the screen's own pixels: nothing is stretched (down to 0.7 of them on a slow machine)
         const now = performance.now();
         RND = renderer; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
         if (k !== key) { seed = 7 + k.length * 131; cur = cache[k] || (cache[k] = BUILD[k]()); key = k; t0 = now; }
         if (host !== el || canvas.parentNode !== el) { host = el; el.replaceChildren(canvas); }
-        line = ln; l0 = now; size(); if (!raf) { last = now; raf = requestAnimationFrame(tick); }
+        line = ln; l0 = now; size(); if (!raf) { last = now; raf = requestAnimationFrame(tick); } if (now - fStart > 4000) { fStart = now; fT = 0; fN = 0; lastRaw = 0; }
         return true;
       } catch (e) { console.warn('intro3d', e); failed = true; return false; }
     },
@@ -618,8 +625,7 @@ export function makeIntro3D() {
       return new Promise((res) => {
         try {
           if (failed) return res();
-          if (!renderer) { canvas = document.createElement('canvas'); canvas.style.cssText = 'width:100%;height:100%;display:block'; renderer = new THREE.WebGLRenderer({ canvas, antialias: true, powerPreference: 'high-performance' }); renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));        // the screen's own pixels: nothing is stretched
-           renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.12; renderer.outputColorSpace = THREE.SRGBColorSpace; window.addEventListener('resize', size); renderer.setSize(640, 280, false); }
+          if (!renderer) { mkRenderer(); renderer.setSize(640, 280, false); }
           RND = renderer; renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
           const todo = keys.filter((k) => BUILD[k] && !cache[k]); let i = 0;
           const step = () => { if (i >= todo.length) return res(); const k = todo[i++]; try { const T0 = performance.now(); seed = 7 + k.length * 131; const sc = cache[k] = BUILD[k](); const T1 = performance.now(); setTimeout(() => { try { const T2 = performance.now(); renderer.getContext().finish(); (window.__introPrep = window.__introPrep || []).push([k, Math.round(T1 - T0), Math.round(T2 - T1), Math.round(performance.now() - T2)]); } catch (e) { /* timing only */ } }, 0); for (const l of [2, 1, 0]) { sc.update(l === 0 ? 0 : 4, l, l === 0 ? 0 : 4, 0.016); if (!cur) draw(sc.scene, sc.cam, 0); } sc.update(0, 0, 0, 0.016); } catch (e) { console.warn('intro3d prepare', k, e); } setTimeout(step, 80); };

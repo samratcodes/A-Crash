@@ -5,7 +5,8 @@ import { buildWreck } from './plane_model.js';
 import { bakePose, mergeStatic } from './bake.js';
 import * as THREE from 'three';
 import { makeOut, begin, end, pillar } from './ruins_common.js';
-import { boxG, cylG, TAU } from './kit.js';
+import { boxG, cylG, TAU, scorchGeo } from './kit.js';
+import { SEATS } from './crash.js';
 import { buildMainRuins2 } from './ruins_main2.js';
 import { barracks } from './ruins_barracks.js';
 import { wtower, oldlab } from './ruins_army.js';
@@ -37,6 +38,12 @@ function cottage(c, lx, lz, w, d, h, ang, o = {}) {
   });
   H.roof(st, lx, lz, w, d, st.gy(lx, lz) + h, o.rise || 1.7, ang, 'woodDark', o.skip || 0, R);
   const gh = st.gy(lx, lz); st.put('woodDark', boxG(w - 0.5, 0.06, d - 0.5, 1), lx, gh + 0.04, lz, -ang);
+  // what a house keeps after its roof has gone: the door's timber frame, the lintels over the windows, the gable ends, the chimney stack
+  { const seg = (L) => { let n = Math.max(1, Math.round(L / 1.9)); if (n % 2 === 0) n++; return L / n; }, sw = seg(w), sd = seg(d), put = (key, geo, x, y, z, ry = 0) => { const [px, pz] = P(x, z); st.put(key, geo, px, y, pz, ry - ang); }, minH = o.minH || 0.9, rise = o.rise || 1.7;
+    for (const sx of [-1, 1]) put('woodDark', boxG(0.16, 2.1, 0.52, 1), sx * (sw / 2 - 0.08), gh + 1.05, -hd); put('woodDark', boxG(sw + 0.36, 0.18, 0.54, 1), 0, gh + 2.16, -hd);
+    for (const sx of [-1, 1]) { put('woodDark', boxG(sd + 0.34, 0.16, 0.5, 1), sx * hw, gh + 1.98, 0, -Math.PI / 2); put('woodDark', boxG(sd + 0.1, 0.07, 0.56, 1), sx * hw, gh + 0.98, 0, -Math.PI / 2); }
+    if (minH >= 0.75 && (o.skip || 0) < 0.85) for (const sx of [-1, 1]) { const [px, pz] = P(sx * hw, 0); H.gable(st, px, pz, gh + h, d + 0.42, rise, o.mat === 'wood' ? 0.2 : 0.42, ang + Math.PI / 2, o.mat || 'stone'); }
+    if ((o.mat || 'stone') === 'stone' && (o.seed || 1) % 2 === 0) { const ch = h * Math.max(0.75, minH) + rise + 0.5; put('stone', boxG(0.95, ch, 0.95, 1.2), -hw - 0.3, gh + ch / 2 - 0.2, hd * 0.35); put('dark', boxG(1.1, 0.16, 1.1, 1), -hw - 0.3, gh + ch - 0.12, hd * 0.35); const [cx, cz] = P(-hw - 0.3, hd * 0.35); st.colCirc(cx, cz, 0.6, gh + ch); } }
   return gh;
 }
 function hamlet(kit, e, out) {
@@ -75,8 +82,11 @@ function graves(kit, e, out) {
     const a0 = i / N * TAU, a1 = (i + 1) / N * TAU, am = (a0 + a1) / 2; if (Math.abs(Math.atan2(Math.sin(am), Math.cos(am))) < 0.2) continue;
     const [x0, z0] = post(a0), [x1, z1] = post(a1), gh = st.gy(x0, z0);
     st.put('metal', boxG(0.16, 1.9, 0.16, 1), x0, gh + 0.9, z0); st.put('metal', new THREE.ConeGeometry(0.13, 0.35, 4), x0, gh + 2.0, z0);
-    H.wall(st, x0, z0, x1, z1, 1.35, 0.1, { mat: 'rust', minH: 0.6, seg: 1.6 });
+    H.railing(st, x0, z0, x1, z1, 1.45, { R, mat: 'rust', gone: 0.07, sag: R() < 0.22 });
   }
+  // the gate: two stone piers, a leaf of railing hanging open on each
+  for (const sz of [-1, 1]) { const a = sz * TAU / N, [px, pz] = post(a), gp = st.gy(px, pz); st.put('stone', boxG(0.75, 2.7, 0.75, 1.2), px, gp + 1.3, pz, a); st.put('stone', boxG(0.95, 0.22, 0.95, 1), px, gp + 2.76, pz, a); st.put('dark', new THREE.SphereGeometry(0.22, 10, 8), px, gp + 3.05, pz); st.colCirc(px, pz, 0.5, gp + 2.8);
+    H.railing(st, px + 0.2, pz - sz * 0.35, px + 2.3, pz - sz * 1.9, 1.5, { R, mat: 'rust', gone: 0.04 }); }
   for (let i = 0; i < 20; i++) {
     const a = R() * TAU, d = 3 + Math.sqrt(R()) * 9; let lx = Math.cos(a) * d, lz = Math.sin(a) * d; if (lx > -8 && lx < 3 && Math.abs(lz) < 5) { lx += 8; }
     const gh = st.gy(lx, lz), k = R(), tilt = (R() - 0.5) * 0.35, ry = Math.PI / 2 + (R() - 0.5) * 0.3, m = R() < 0.35 ? 'moss' : 'stone';
@@ -142,6 +152,10 @@ function plane(kit, e, out) {
   st.put('black', boxG(0.5, 0.5, 0.5, 1), 8.25, FL + 0.25, 0.7); st.put('black', boxG(0.1, 0.75, 0.5, 1), 8.02, FL + 0.85, 0.7);            // the pilot's seat (he is still in it: see the bodies above)
   H.rubble(st, -22, 0, 12, 7, { mat: 'metal', s: 0.9 }); H.rubble(st, 5, -9, 6, 3, { mat: 'metal', s: 0.8 });
   st.put('ash', new THREE.CircleGeometry(7, 18).rotateX(-Math.PI / 2), -2, gh + 0.04, 0);
+  // what the fires stand on (crash.js lights one at each of these places): a heap of torn, blackened metal on scorched ground
+  SEATS.forEach(([lx, lz], i) => { const gg = st.gy(lx, lz); st.put('scorch', scorchGeo(2.5 + (i % 3) * 0.5, 20 + i), lx, gg + 0.075, lz);
+    for (let k = 0; k < 5; k++) { const a = R() * TAU, d = R() * 0.9, s2 = 0.35 + R() * 0.55; st.put(k % 2 ? 'dark' : 'black', boxG(s2 * 1.5, s2 * 0.45, s2, 1), lx + Math.cos(a) * d, gg + s2 * 0.2, lz + Math.sin(a) * d, R() * 3, (R() - 0.5) * 0.7, (R() - 0.5) * 0.7); }
+    st.put('rustD', boxG(1.1 + R() * 0.6, 0.04, 0.8, 1), lx + 0.3, gg + 0.42, lz - 0.2, R() * 3, 0.5 + R() * 0.5, (R() - 0.5) * 0.6); });
   // the compass is inside: on the first seat by the aisle, a few steps in from the break in the hull
   end(c, out, [-9.1, 0.72, FL + 0.78], [['rifle', -4.5, 0.8, FL + 0.2], ['ammoR', -9.5, 0.9, FL + 0.2], ['med', 5, -1, FL + 0.2], ['armor', 7, 1, FL + 0.2], ['med', -14.5, 2.4], ['ammoP', -13.5, -2.2]]);
 }

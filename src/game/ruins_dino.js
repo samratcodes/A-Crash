@@ -198,6 +198,15 @@ function lab(kit, e, out) {
   // collapsed roof: a slab over the control room, a sagging one over the lab hall, a gaping hole between them
   st.put('concreteD', boxG(8.2, 0.4, 12.6, 3), 6.9, gh + WH + 0.25, 0); st.put('concreteD', boxG(7.6, 0.4, 5.6, 3), -7.2, gh + WH + 0.2, -3.5, 0, 0, 0.04); st.put('concreteD', boxG(6, 0.4, 2.6, 3), -6.0, gh + WH - 0.35, 4.2, 0, 0.0, -0.2);
   for (const bx of [-2.5, 3.2]) st.put('metal', boxG(0.25, 0.3, 12.4, 1), bx, gh + WH - 0.1, 0);                  // exposed girders
+  // what a working building had, and a ruin keeps: steel door frames with a leaf still hanging in each, plant on the roof that stands,
+  // pipes along the front, floodlight masts at two corners
+  { H.frame(st, 'x', 6, -1.0, 1.0, gh, 0, 2.45, 0.5); st.put('concrete', boxG(2.0, WH - 2.45, 0.5, 1.4), 0, gh + 2.45 + (WH - 2.45) / 2, 6); H.doorLeaf(st, -0.97, 6.28, gh + 0.05, 0.96, 2.3, 0, 2.7, 'rust'); st.put('rust', boxG(0.96, 0.05, 2.3, 1), 1.9, gh + 0.06, 8.1, 0.5);
+    H.frame(st, 'z', 11, -1.2, 1.2, gh, 0, 2.45, 0.5); st.put('concrete', boxG(0.5, WH - 2.45, 2.4, 1.4), 11, gh + 2.45 + (WH - 2.45) / 2, 0); H.doorLeaf(st, 11.28, -1.17, gh + 0.05, 1.15, 2.3, Math.PI / 2, -2.6, 'rust');
+    const ry = gh + WH + 0.45; H.kerb(st, 2.9, 10.9, -6.2, 6.2, ry, ['px', 'nz', 'pz']); H.unit(st, 8.6, 2.6, ry, 1.4, 0.8, 0.9, 0.2); H.unit(st, 8.4, -3.4, ry, 1.1, 0.7, 0.8, 1.9); for (const [x, z] of [[5.2, 4.2], [6.2, -1.0], [9.8, -5.0]]) H.vent(st, x, z, ry, 0.7 + R() * 0.4);
+    H.mast(st, 4.6, -4.6, ry, 5.5, { guys: [[2.4, 1.2], [-1.2, 1.8], [0.6, -1.5]] }); st.put('paintD', new THREE.SphereGeometry(0.7, 14, 6, 0, TAU, 0, Math.PI * 0.36), 6.4, ry + 0.95, 3.9, 0.8, -1.1, 0); st.put('metal', cylG(0.05, 0.06, 0.8, 6, 1), 6.4, ry + 0.4, 3.9);
+    for (const y of [2.75, 2.95]) st.put('rust', cylG(0.045, 0.045, 8.6, 6, 1), 6.2, gh + y, 6.32, 0, 0, Math.PI / 2); for (const x of [2.4, 5.2, 8.0, 10.2]) st.put('metal', boxG(0.06, 0.34, 0.12, 1), x, gh + 2.85, 6.3);
+    for (const [x, z, lean] of [[-13.2, 8.4, 0.0], [13.2, -8.2, 0.16]]) { const gg = st.gy(x, z); st.put('metal', cylG(0.07, 0.1, 6.5, 8, 1), x, gg + 3.2, z, 0, lean, 0); st.put('black', boxG(0.7, 0.3, 0.28, 1), x, gg + 6.4, z - lean * 3.2, 0.6, 0.5 + lean, 0); st.put('metal', boxG(0.5, 0.5, 0.5, 1), x, gg + 0.25, z); st.colCirc(x, z, 0.3, gg + 3); }
+    H.dirt(st, 0, 9.6, 3.4, 11); H.dirt(st, 13.6, 0.3, 2.8, 12); }
   // ---- control room (x > 2): consoles with screens, server racks, the portal-control terminal
   const lit = (lx, lz, y, col = 0x7dffb0, base = 4.5) => tick.push(H.lantern(st, g, lx, lz, y, { glow: 'glowGreen', color: col, base, dist: 13, day: 0.7, size: 0.001 }));
   for (const [lx, lz, al] of [[7.2, 3.6, 0], [10.2, 0.5, Math.PI / 2], [10.2, -3.2, Math.PI / 2]]) {

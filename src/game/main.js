@@ -854,7 +854,7 @@ async function boot() {
     water.update(camera, sky);
     const indoors = indoorsNow() || caveAmt > 0.6 || (homestead.indoors && homestead.indoors());
     envV.night = night; envV.day = day; envV.wet = wet;
-    fauna.update(t, sdt, camera, { day, night, weather: wth, indoors, speed: player.speed });
+    fauna.update(t, sdt, camera, { day, night, weather: wth, indoors, speed: player.speed, quiet: game.crash.active });
     {
       const sv = player.seated, tgt = sv ? { x: sv.p.x, z: sv.p.z, y: sv.p.y, speed: sv.speed, crouch: 0, inVehicle: true, vx: sv.v.x, vz: sv.v.z } : { x: pos.x, z: pos.z, y: pos.y, speed: player.speed, crouch: player.crouch, inVehicle: false, vx: player.vel.x, vz: player.vel.z };
       alertCool -= sdt;

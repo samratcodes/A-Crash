@@ -80,6 +80,13 @@ export function wtower(kit, e, out) {
     for (let k = 0; k < 6; k++) st.put('rust', boxG(1.6 + R(), 0.12, 0.08, 1), -P - 3.6 + R() * 2.4, gg + 0.1 + R() * 0.25, (R() - 0.5) * 2.2, R() * 3, 0, (R() - 0.5) * 0.4);
     st.colBox(-P - 2.8, 0, 1.4, 1.0, gg + 0.45);
     H.sign(st, g, 3.4, 2.8, [['DANGER', 64], ['Structure unsafe', 36], ['DO NOT CLIMB', 40]], 0.4, 1.4, 0.75, 1.1, '#6a1d15', '#f4e8d2', '#b04a3a');
+    // what came down with it, on the side away from the roof: the searchlight on its back, its glass gone; the sandbags of its rail, split;
+    // a coil of wire; and the earth trodden bare round the legs
+    { const fx = -ssx * 3.0, fz = -ssz * 3.2, fg = st.gy(fx, fz); st.put('metal', cylG(0.3, 0.24, 0.55, 12, 1), fx, fg + 0.3, fz, 0.7, 0.3, Math.PI / 2 - 0.25); st.put('black', new THREE.CircleGeometry(0.25, 14), fx + 0.25, fg + 0.37, fz - 0.17, 0.7 + Math.PI / 2, 0.25, 0);
+      st.put('dark', boxG(0.5, 0.1, 0.5, 1), fx - 0.55, fg + 0.05, fz + 0.4, 0.4); st.put('glass', boxG(0.2, 0.012, 0.14, 1), fx + 0.7, fg + 0.02, fz - 0.3, 1.1); st.colCirc(fx, fz, 0.35, fg + 0.6);
+      for (let k = 0; k < 4; k++) st.put('canvas2', boxG(0.7, 0.22 - k * 0.02, 0.38, 1), fx - 1.1 + k * 0.72, st.gy(fx - 1.1 + k * 0.72, fz - 1.1) + 0.1, fz - 1.1 + (R() - 0.5) * 0.3, (R() - 0.5) * 0.5, 0, (R() - 0.5) * 0.25);
+      const wx = -ssx * 0.6, wz = -ssz * 3.9, wg = st.gy(wx, wz); for (let k = 0; k < 7; k++) st.put('metal', new THREE.TorusGeometry(0.42, 0.014, 4, 22), wx + k * 0.16 - 0.48, wg + 0.4, wz, Math.PI / 2, (R() - 0.5) * 0.3, 0);
+      H.dirt(st, 0, 0, 3.3, 5 + (R() * 7 | 0)); }
   }
   if (!past) burnable(kit, e, out, c, cols, 'wtower', 6, (sb, fire) => {
     const g2 = sb.gy(0, 0);
@@ -106,10 +113,29 @@ export function oldlab(kit, e, out) {
   wall('x', -7, 7, -4.5, [win(-4), win(0), win(4)]); wall('x', -7, 7, 4.5, [win(-4), win(0.2), win(4)]);
   wall('z', -4.35, 4.35, -7, [win(0)]); wall('z', -4.35, 4.35, 7, [[-0.85, 0.85, 0, 2.3]]);
   st.put('concreteD', boxG(13.7, 0.35, 8.7, 1.6), 0, g0 - 0.12, 0);                                       // floor
+  // every opening framed in steel; two windows boarded up from outside, one barred
+  { const F = (axis, at, [b0, b1, sl, tp], o = {}) => H.frame(st, axis, at, b0, b1, g0, sl, tp, th, { R, ...o });
+    F('x', -4.5, win(-4), { boards: 1, out: -1, glass: 0 }); F('x', -4.5, win(0)); F('x', -4.5, win(4), { bars: 1, out: -1 });
+    F('x', 4.5, win(-4)); F('x', 4.5, win(0.2), { boards: 1, out: 1, glass: 0 }); F('x', 4.5, win(4)); F('z', -7, win(0)); F('z', 7, [-0.85, 0.85, 0, 2.3]); }
+  // the footing it stands on, a hand proud of the walls all round
+  for (const [x, z, w, d] of [[0, -4.5, 14.5, 0.46], [0, 4.5, 14.5, 0.46], [-7, 0, 0.46, 9.2], [7, -2.75, 0.46, 3.7], [7, 2.75, 0.46, 3.7]]) st.put('concreteD', boxG(w, 0.24, d, 1.4), x, g0 + 0.04, z);
+  // the door: a steel leaf hanging open, a worn step, a dead lamp over it, the fuse cabinet beside it
+  H.doorLeaf(st, 7.16, -0.82, g0 + 0.05, 1.6, 2.2, Math.PI / 2, -2.5, 'rust');      // (wide open, back against the wall: nothing stands across the doorway)
+  st.put('concreteD', boxG(1.1, 0.12, 2.2, 1.2), 7.75, g0 + 0.0, 0); H.wallLamp(st, 7.16, 0, g0 + 2.75, 0);
+  st.put('paint', boxG(0.16, 0.7, 0.5, 1), 7.24, g0 + 1.45, 1.7); st.put('metal', boxG(0.02, 0.5, 0.34, 1), 7.33, g0 + 1.45, 1.7); st.put('black', cylG(0.02, 0.02, 1.2, 5, 1), 7.2, g0 + 2.4, 1.7);
+  st.put('black', boxG(0.035, 0.035, 5.9, 1), 7.2, g0 + 3.0, -1.2);                                           // conduit along the wall head, to the generator's corner
+  { const gg = st.gy(8.6, -4.0); for (const [x, z, a2, L] of [[7.6, -4.25, 0.5, 1.1], [8.45, -4.45, 0.05, 1.0], [9.2, -4.3, -0.4, 0.9]]) st.put('black', boxG(L, 0.045, 0.045, 1), x, gg + 0.04, z, a2); }      // and its cable, in the grass
+  // rain pipes at two corners
+  H.downpipe(st, -6.78, 4.72, g0 + 0.1, g0 + hW + 0.2); H.downpipe(st, 6.78, -4.72, g0 + 0.1, g0 + hW + 0.2);
   // the roof: one bay has fallen in
   st.put('concrete', boxG(8.6, 0.25, 9.4, 1.6), -2.7, g0 + hW + 0.12, 0); st.put('concrete', boxG(3.4, 0.25, 9.4, 1.6), 5.6, g0 + hW + 0.12, 0);
   st.put('concreteD', boxG(2.2, 0.22, 3.4, 1.4), 2.8, g0 + 0.7, -1.4, 0.3, 0.5, 0.2); st.colBox(2.8, -1.4, 1.0, 1.5, g0 + 1.2, -0.3);
   st.put('concreteD', boxG(1.6, 0.2, 2.2, 1.4), 2.6, g0 + 0.3, 2.0, -0.5, -0.2, 0.15);
+  // on the roof: a kerb round the edges that still stand, two vents, the condenser, the stump the mast snapped off
+  { const ry = g0 + hW + 0.245; H.kerb(st, -6.98, 1.5, -4.58, 4.58, ry, ['nx', 'nz', 'pz']); H.kerb(st, 4.0, 7.18, -4.58, 4.58, ry, ['px', 'nz', 'pz']);
+    H.vent(st, -5.2, 2.4, ry); H.vent(st, -1.2, -2.8, ry, 0.7); H.unit(st, -3.6, -1.6, ry, 1.3, 0.75, 0.8, 0.3);
+    st.put('rust', cylG(0.07, 0.08, 0.7, 6, 1), 5.6, ry + 0.35, 2.6, 0, 0.12, 0); st.put('metal', boxG(0.5, 0.04, 0.5, 1), 5.6, ry + 0.02, 2.6, 0.3); st.put('metal', new THREE.SphereGeometry(0.5, 14, 6, 0, Math.PI * 2, 0, Math.PI * 0.34), 5.2, ry + 0.2, -2.4, 0.4, 2.4, 0.5);
+    for (let k = 0; k < 5; k++) { const x = -6.2 + R() * 7, z = -3.6 + R() * 7.2, s2 = 0.18 + R() * 0.25; st.put('concreteD', boxG(s2 * 1.5, s2 * 0.5, s2, 1), x, ry + s2 * 0.2, z, R() * 3, (R() - 0.5) * 0.5, 0); } }
   // benches down both long walls, glass everywhere
   const bench = (x, z, w, ry) => { st.put('paint', boxG(w, 0.06, 0.8, 1), x, g0 + 0.92, z, ry); for (const ox of [-w / 2 + 0.1, w / 2 - 0.1]) for (const oz of [-0.32, 0.32]) st.put('metal', boxG(0.06, 0.9, 0.06, 1), x + ox, g0 + 0.45, z + oz, ry); st.colBox(x, z, w / 2, 0.4, g0 + 0.98, ry); return g0 + 0.95; };
   const bY = bench(-3.5, -3.8, 5.0, 0); bench(-3.5, 3.8, 5.0, 0); bench(4.2, -3.8, 3.4, 0);
@@ -130,6 +156,11 @@ export function oldlab(kit, e, out) {
   // outside: a dead generator, the radio mast lying where it fell, the sign by the door
   st.put('rust', boxG(1.8, 1.1, 1.0, 1), 9.5, st.gy(9.5, -4.5) + 0.55, -4.5, 0.3); st.put('metal', cylG(0.3, 0.3, 1.2, 10, 1), 9.5, st.gy(9.5, -4.5) + 1.25, -4.5, 0.3, 0, Math.PI / 2); st.colBox(9.5, -4.5, 0.95, 0.55, st.gy(9.5, -4.5) + 1.6, -0.3);
   { const mx = -12, mz = 6, gh = st.gy(mx, mz), dx = Math.cos(0.7), dz = -Math.sin(0.7); st.put('metal', boxG(11, 0.12, 0.12, 1), mx, gh + 0.12, mz, 0.7); for (let k = 0; k < 6; k++) { const t = -3.5 + k * 1.4; st.put('metal', boxG(0.06, 0.06, 0.9, 1), mx + dx * t, gh + 0.14, mz + dz * t, 0.7); } }
+  // the ground it stands in: earth trodden bare at the door, what has fallen off the walls lying under them, drums and a pallet by the back
+  H.dirt(st, 9.6, 0.4, 3.6, 4); H.dirt(st, -1, -6.4, 2.6, 6);
+  for (let k = 0; k < 14; k++) { const side = k % 2 ? -1 : 1, x = -6.5 + R() * 13, z = side * (4.95 + R() * 0.9), s2 = 0.2 + R() * 0.4; st.put('concreteD', boxG(s2 * 1.4, s2 * 0.6, s2, 1), x, st.gy(x, z) + s2 * 0.25, z, R() * 3, (R() - 0.5) * 0.6, (R() - 0.5) * 0.6); }
+  for (const [x, z] of [[-8.3, -2.2], [-8.9, -1.5]]) H.barrel(st, x, z, 'rust'); st.put('rust', cylG(0.38, 0.38, 0.95, 12, 1), -8.4, st.gy(-8.4, 0.2) + 0.38, 0.2, 0.4, 0, Math.PI / 2);
+  { const gg = st.gy(-8.6, 3); for (let k = 0; k < 5; k++) st.put('woodDark', boxG(1.2, 0.03, 0.12, 1), -8.6, gg + 0.14, 2.5 + k * 0.25); for (const k of [-0.5, 0, 0.5]) st.put('woodDark', boxG(0.1, 0.1, 1.15, 1), -8.6 + k, gg + 0.07, 3); st.put('crate', boxG(0.8, 0.5, 0.7, 1), -8.6, gg + 0.41, 3, 0.2); }
   H.sign(st, g, 8.6, 2.6, [['SITE 7 · FIELD LAB B', 52], ['Temporal Studies Group', 34], ['AUTHORISED ENTRY ONLY', 32]], 0, 2.1, 1.0, 1.3, '#2c3324', '#e7e2c8', '#a3a080');
   for (const [x, z] of [[8.2, -2.6], [8.6, -3.4]]) H.barrel(st, x, z, 'rust');
   burnable(kit, e, out, c, cols, 'oldlab', 11, (sb, fire) => {

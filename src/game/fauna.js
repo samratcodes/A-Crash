@@ -204,7 +204,7 @@ export function makeFauna(scene) {
       fire.visible = fire.material.uniforms.uNight.value > 0.02;
       const dayv = s.day * (1 - clamp(s.weather * 1.4, 0, 1));
       fly.update(t, dt, camera.position, dayv > 0.2 && !s.indoors ? clamp((dayv - 0.2) * 2, 0, 1) : 0, s.speed || 0);
-      const inDino = camera.position.x > 0, fly2 = dayv > 0.1 ? 1 : 0;           // the dinosaur world lies on the +x side of the map
+      const inDino = camera.position.x > 0, fly2 = dayv > 0.1 && !s.quiet ? 1 : 0;      // (quiet: the crash film; no bird may be near that aircraft)           // the dinosaur world lies on the +x side of the map
       birds.update(t, dt, camera.position, inDino ? 0 : fly2); birdsDino.update(t, dt, camera.position, inDino ? fly2 : 0);
     },
   };

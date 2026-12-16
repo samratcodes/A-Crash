@@ -1,8 +1,9 @@
 // The film behind the temple door, shot on the island itself: the game's own camera flies to the real places the voice names
 // (the temple, the cabin, the lighthouse, the caves, the ruins, the jungle), so what the survivor is told to find is what he will
-// actually see when he walks there. The one who speaks stands at the door: a tall hooded shape made of light, with no face.
+// actually see when he walks there. The one who speaks stands at the door: a tall figure of living gold, helmed and masked, with no face.
 import * as THREE from 'three';
 import { loadPeople, person, turn } from './intro3d.js';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 
 const V3 = THREE.Vector3;
 const sm = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
@@ -30,34 +31,135 @@ function bladeTex() {
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
 
-/** The one in the light: a figure with a real human shape, more than three metres tall, floating in the doorway. It is lit from
- *  behind and from within: warm gold skin, every edge of it burning with light, a veil of light falling from its waist. */
+
+// ---- the one in the light has no man's face. What looks out of the helm is a mask: a smooth shell with a keel down its middle and two
+// brows swept back like wings, and where eyes would be, two slits of white light. All sizes are metres at the figure's own scale, in the
+// frame of its head: the origin is the base of the skull, +z the way it faces.
+const tab = (T, v) => { let i = 1; while (i < T.length - 1 && v > T[i][0]) i++; const [v0, a] = T[i - 1], [v1, b] = T[i], t = Math.min(1, Math.max(0, (v - v0) / (v1 - v0))); return a + (b - a) * (t * t * (3 - 2 * t)); };
+const MW = [[0, 0.014], [0.08, 0.06], [0.22, 0.118], [0.4, 0.158], [0.58, 0.182], [0.8, 0.184], [1, 0.165]];      // half-width, chin to crown
+const MF = [[0, 0.185], [0.1, 0.214], [0.25, 0.24], [0.45, 0.262], [0.62, 0.256], [0.8, 0.232], [1, 0.19]];       // how far forward its middle line stands
+const MZC = 0.04, MY0 = -0.14, MH = 0.54;
+const browV = (as) => 0.655 + 0.09 * Math.pow(as, 1.2);
+/** a point of the mask: s across (-1..1 is the face you see; past that it runs back inside the helm), v up from the chin (0..1), lift: metres off the surface */
+function maskAt(s, v, lift = 0) {
+  const ph = s * Math.PI / 2, W = tab(MW, v), F = tab(MF, v), as = Math.abs(s), x0 = W * Math.sin(ph), vb = browV(as);
+  let b = lift;
+  b += 0.013 * Math.exp(-((x0 / 0.013) ** 2)) * sm(0.03, 0.14, v) * (1 - sm(0.9, 1, v));                                   // the keel
+  b += 0.012 * Math.exp(-(((v - vb) / 0.022) ** 2)) * sm(0.05, 0.16, as) * (1 - sm(0.98, 1.2, as));                        // the brows
+  b -= 0.011 * Math.exp(-(((v - (vb - 0.062)) / 0.036) ** 2)) * sm(0.1, 0.24, as) * (1 - sm(0.74, 1.0, as));               // the hollows under them
+  return [x0 + b * Math.sin(ph), MY0 + MH * v, MZC + (F - MZC) * Math.cos(ph) + b * Math.cos(ph)];
+}
+function gridGeo(nu, nv, f) {
+  const pos = [], idx = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...f(i / nu, j / nv));
+  for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; idx.push(a, b, d, a, d, c); }
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); g.computeVertexNormals(); return g;
+}
+/** the head: helm, mask, eyes, and the sunburst behind it. `gold` is the body's own material, `deep` a darker cut of it. */
+function godHead(gold, deep) {
+  const g = new THREE.Group(), V2 = (r, y) => new THREE.Vector2(r, y), SZ = 1.12, HZ = 0.015, OPEN = 1.08;
+  // the helm: a tall cap closed all round, and below the brow a wall round the sides and back that flares onto the shoulders
+  const cap = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.7], [0.04, 0.69], [0.09, 0.655], [0.14, 0.585], [0.175, 0.49], [0.194, 0.39], [0.2, 0.3]].map(([r, y]) => V2(r, y)), 44), gold);
+  const wall = new THREE.Mesh(new THREE.LatheGeometry([[0.2, 0.3], [0.201, 0.16], [0.198, 0.04], [0.204, -0.04], [0.228, -0.12], [0.275, -0.2], [0.335, -0.25]].map(([r, y]) => V2(r, y)), 36, OPEN, Math.PI * 2 - 2 * OPEN), gold);
+  for (const m of [cap, wall]) { m.scale.set(1, 1, SZ); m.position.z = HZ; g.add(m); }
+  // its edges: a band round the brow, a raised rim down each side of the opening, a low crest over the top from front to back
+  const band = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.013, 8, 56).rotateX(Math.PI / 2), gold); band.scale.set(1, 1, SZ); band.position.set(0, 0.3, HZ); g.add(band);
+  for (const sd of [-1, 1]) { const pts = [[0.2, 0.3], [0.201, 0.16], [0.198, 0.04], [0.204, -0.04], [0.228, -0.12]].map(([r, y]) => new V3(Math.sin(OPEN) * r * sd, y, HZ + Math.cos(OPEN) * r * SZ));
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.011, 6), gold)); }
+  for (const y of [0.41, 0.5, 0.585]) { const r = tabR(y), t = new THREE.Mesh(new THREE.TorusGeometry(r + 0.001, 0.0055, 6, 52).rotateX(Math.PI / 2), deep); t.scale.set(1, 1, SZ); t.position.set(0, y, HZ); g.add(t); }
+  { const j = new THREE.Mesh(new THREE.OctahedronGeometry(0.026).scale(0.8, 1.5, 0.5), new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(2.6, 2.0, 0.9) })); j.position.set(0, 0.3, HZ + 0.2 * SZ + 0.012); g.add(j); }
+  { const fin = gridGeo(30, 1, (u, w) => { const a = Math.PI * u, y = 0.3 + 0.4 * Math.sin(a), z = HZ + SZ * tabR(y) * (u < 0.5 ? 1 : -1), h = 0.05 * sm(0, 0.4, Math.sin(a)) * w; return [0, y + Math.sin(a) * h, z + Math.cos(a) * h]; });
+    g.add(new THREE.Mesh(fin, deep)); }
+  // the mask
+  const mask = new THREE.Mesh(gridGeo(52, 52, (u, w) => maskAt((u * 2 - 1) * 1.24, w)), gold); g.add(mask);
+  // the eyes: two long slits of light under the brows, lower at the keel, lifting toward the temples
+  const eyeM = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(3.6, 3.0, 1.7), side: THREE.DoubleSide });
+  for (const sd of [-1, 1]) g.add(new THREE.Mesh(gridGeo(18, 4, (u, w) => { const a = u * 2 - 1, bb = w * 2 - 1, s = sd * (0.43 + a * 0.2), as = Math.abs(s), v = browV(as) - 0.058 + bb * 0.0165 * Math.pow(Math.max(0, 1 - a * a), 0.7); return maskAt(s, v, 0.0035); }), eyeM));
+  // fine lines raised on it: one from the inner end of each eye down beside the keel to the chin, one from the outer end down the cheek
+  const line = (pts, r = 0.0035) => g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([s2, v]) => new V3(...maskAt(s2, v, 0.002)))), 30, r, 5), gold));
+  for (const sd of [-1, 1]) { line([[sd * 0.2, 0.585], [sd * 0.17, 0.5], [sd * 0.2, 0.36], [sd * 0.24, 0.22], [sd * 0.2, 0.1], [sd * 0.1, 0.04]]); line([[sd * 0.66, 0.64], [sd * 0.74, 0.54], [sd * 0.72, 0.4], [sd * 0.6, 0.27], [sd * 0.5, 0.2]]); line([[sd * 0.08, 0.7], [sd * 0.2, 0.76], [sd * 0.42, 0.8], [sd * 0.7, 0.86]], 0.003); }
+  // behind the head, a sun: a ring of gold and long blades standing out of it
+  const sun = new THREE.Group(); sun.position.set(0, 0.26, -0.17); g.add(sun);
+  sun.add(new THREE.Mesh(new THREE.RingGeometry(0.2, 0.3, 56), deep)); sun.add(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.012, 8, 56), gold));
+  for (let i = 0; i < 17; i++) { const a = (i / 16 - 0.5) * 4.3, L = i % 2 ? 0.34 : 0.56, c = new THREE.Mesh(new THREE.ConeGeometry(0.034, L, 4).translate(0, L / 2 + 0.29, 0), i % 2 ? deep : gold); c.scale.z = 0.3; c.rotation.z = -a; sun.add(c); }
+  return g;
+}
+/** everything under `root` becomes one mesh per material: a hundred small pieces, four draw calls */
+function fuse(root) {
+  root.updateMatrixWorld(true); const inv = new THREE.Matrix4().copy(root.matrixWorld).invert(), by = new Map();
+  root.traverse((n) => { if (!n.isMesh) return; let ge = n.geometry.clone(); ge.applyMatrix4(new THREE.Matrix4().multiplyMatrices(inv, n.matrixWorld)); if (ge.index) ge = ge.toNonIndexed();
+    for (const k of Object.keys(ge.attributes)) if (k !== 'position' && k !== 'normal') ge.deleteAttribute(k); if (!ge.attributes.normal) ge.computeVertexNormals(); if (!by.has(n.material)) by.set(n.material, []); by.get(n.material).push(ge); });
+  root.clear(); for (const [m, list] of by) { const mesh = new THREE.Mesh(mergeGeometries(list, false), m); mesh.frustumCulled = false; mesh.castShadow = false; root.add(mesh); }
+}
+const tabR = (y) => tab([[0.3, 0.2], [0.39, 0.194], [0.49, 0.175], [0.585, 0.14], [0.655, 0.09], [0.69, 0.04], [0.7, 0]], y);
+
+/** The one in the light: more than three metres tall, floating in the doorway. Its frame is a human one, but nothing of a man is left
+ *  to see: a tall helm and a mask with two slits of light for eyes, a sun of gold blades behind its head, a broad collar, a banded
+ *  breastplate, a robe in deep folds falling past its feet, a cloak down its back. All of it one substance, lit from behind and within. */
 export function buildGuide() {
   const body = person(GUIDE, { pose: 'stand' }); if (!body) return buildRobeGuide();
   const g = new THREE.Group(), add = THREE.AdditiveBlending, K = 1.8, B = body.userData.B;
   body.scale.setScalar(K); g.add(body);
   // the whole body is one substance: living gold, lit from inside. No cloth, no skin: amber in the hollows, yellow where it faces up,
-  // white-hot along every edge, with slow bands of brighter light climbing through it
-  const rim = (sh) => { sh.uniforms.uGT = GT; sh.fragmentShader = 'uniform float uGT;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+  // white-hot along every edge, slow bands of brighter light climbing through it, and shaded as if a lamp were held up beside the
+  // lens, so every plane of it reads from wherever it is seen
+  const rim = (k) => (sh) => { sh.uniforms.uGT = GT; sh.fragmentShader = 'uniform float uGT;\n' + sh.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
   { vec3 gN = normalize(normal); float fr = pow(1.0 - abs(dot(gN, normalize(vViewPosition))), 2.0);
     float fl = 0.5 + 0.5 * sin(vViewPosition.y * 5.0 + sin(vViewPosition.x * 4.0) * 1.5 - uGT * 1.6);
-    vec3 gold = mix(vec3(0.95, 0.4, 0.04), vec3(1.0, 0.8, 0.22), smoothstep(-0.35, 0.6, gN.y));
-    totalEmissiveRadiance += gold * (0.62 + 0.3 * fl * fl) + vec3(1.0, 0.9, 0.6) * fr * fr * 1.5; }`); };
-  body.traverse((n) => { if (!n.isMesh) return; n.castShadow = false; n.frustumCulled = false; const m = n.material.clone(); m.map = null; m.color.setRGB(0.3, 0.19, 0.04); if (m.emissive) m.emissive.setRGB(0, 0, 0); m.roughness = 0.35; m.metalness = 0.5; m.onBeforeCompile = rim; m.customProgramCacheKey = () => 'godGold'; n.material = m; });
+    float key = clamp(dot(gN, normalize(vec3(0.42, 0.55, 0.72))), 0.0, 1.0), under = clamp(-gN.y, 0.0, 1.0);
+    vec3 gold = mix(vec3(0.9, 0.34, 0.03), vec3(1.0, 0.78, 0.2), smoothstep(-0.35, 0.6, gN.y));
+    totalEmissiveRadiance += (gold * (0.2 + 0.62 * pow(key, 1.3) + 0.16 * fl * fl) * (1.0 - 0.35 * under) + vec3(1.0, 0.9, 0.6) * fr * fr * 1.3) * ${k.toFixed(2)}; }`); };
+  const goldOf = (m, k = 1) => { m.color.setRGB(0.3, 0.19, 0.04); if (m.emissive) m.emissive.setRGB(0, 0, 0); m.roughness = 0.35; m.metalness = 0.5; m.onBeforeCompile = rim(k); m.customProgramCacheKey = () => 'godGold' + k; return m; };
+  body.traverse((n) => { if (!n.isMesh) return; n.castShadow = false; n.frustumCulled = false; const m = n.material.clone(); m.map = null; m.normalMap = null; n.material = goldOf(m); });      // (no seams, no pockets: the relief of the man's clothes goes with his colours)
   // arms a little away from the body, palms open: nothing hidden, nothing held
   body.updateMatrixWorld(true);
   turn(B.LeftArm, 0, 0, 1, ARM[0]); turn(B.RightArm, 0, 0, 1, -ARM[0]); turn(B.LeftForeArm, 0, 0, 1, ARM[1]); turn(B.RightForeArm, 0, 0, 1, -ARM[1]); turn(B.LeftForeArm, 1, 0, 0, -0.25); turn(B.RightForeArm, 1, 0, 0, -0.25);
   for (const sd of ['Left', 'Right']) if (B[sd + 'Foot']) turn(B[sd + 'Foot'], 1, 0, 0, 0.6);        // feet hang: it is not standing on anything
+  if (B.Head) B.Head.scale.setScalar(0.58);                                                           // the man's own head shrinks out of sight inside the helm
   body.updateMatrixWorld(true);
   const hv = new V3(); (B.Head || B.Neck || B.Spine).getWorldPosition(hv); const headY = hv.y + 0.08 * K, hipY = B.Hips.getWorldPosition(new V3()).y;
-  // what it wears is the same gold: a crown of rays, a short mantle over the shoulders, a long cloak down its back
-  { const goldM = new THREE.MeshStandardMaterial({ color: new THREE.Color().setRGB(0.3, 0.19, 0.04), roughness: 0.35, metalness: 0.5, side: THREE.DoubleSide }); goldM.onBeforeCompile = rim; goldM.customProgramCacheKey = () => 'godGold';
-    const hy = hv.y, crown = new THREE.Group(); crown.position.set(hv.x, hy + 0.27, hv.z - 0.02); g.add(crown);
-    crown.add(new THREE.Mesh(new THREE.CylinderGeometry(0.205, 0.195, 0.09, 28, 1, true), goldM));
-    for (let i = 0; i < 9; i++) { const a2 = (i / 9) * Math.PI * 2 + Math.PI / 9, tall = i % 2 ? 0.3 : 0.5, c = new THREE.Mesh(new THREE.ConeGeometry(0.035, tall, 4).translate(0, tall / 2, 0), goldM); c.position.set(Math.sin(a2) * 0.2, 0.04, Math.cos(a2) * 0.2); c.rotation.set(Math.cos(a2) * 0.22, 0, -Math.sin(a2) * 0.22); crown.add(c); }
-    const mantle = new THREE.Mesh(new THREE.LatheGeometry([[0.15, 0], [0.24, -0.06], [0.4, -0.2], [0.52, -0.42], [0.55, -0.5]].map(([r, y2]) => new THREE.Vector2(r, y2)), 30), goldM); mantle.position.set(hv.x, hy - 0.1, hv.z - 0.03); mantle.scale.set(1.08, 1, 0.66); g.add(mantle);
-    const cg = new THREE.PlaneGeometry(1, 1, 8, 14); { const p2 = cg.attributes.position; for (let i = 0; i < p2.count; i++) { const u = 0.5 - p2.getY(i), x = p2.getX(i); p2.setX(i, x * (0.95 + u * 1.0)); p2.setZ(i, -0.05 - u * 0.55 + 0.07 * Math.sin(x * 9 + u * 5) * u); } cg.computeVertexNormals(); }
-    const cloak = new THREE.Mesh(cg, goldM); cloak.scale.set(1, hy + 0.35, 1); cloak.position.set(hv.x, (hy - 0.3) / 2 - 0.25, hv.z - 0.2); g.add(cloak); }
+  // what it wears is the same gold (`deep`: a darker cut of it, so plate reads against plate)
+  const wear = new THREE.Group(); g.add(wear);
+  { const gold = goldOf(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide })), deep = goldOf(new THREE.MeshStandardMaterial({ side: THREE.DoubleSide }), 0.62);
+    const at = (b) => (b ? b.getWorldPosition(new V3()) : hv.clone()), V2 = (r, y) => new THREE.Vector2(r, y);
+    const head = godHead(gold, deep); head.position.copy(hv); wear.add(head);
+    // a broad collar in three tiers over the shoulders and chest, a row of drops hanging from its rim and a sun at its middle
+    const collar = new THREE.Group(); collar.position.set(hv.x, hv.y - 0.1, hv.z - 0.03); collar.scale.set(1.08, 1, 0.7); wear.add(collar);
+    [[[0.13, 0.03], [0.17, 0.0], [0.255, -0.045]], [[0.245, -0.03], [0.3, -0.07], [0.37, -0.135]], [[0.36, -0.118], [0.42, -0.17], [0.485, -0.26]]].forEach((pr, i) => {
+      collar.add(new THREE.Mesh(new THREE.LatheGeometry(pr.map(([r, y]) => V2(r, y)), 56), i === 1 ? deep : gold)); const [r, y] = pr[pr.length - 1];
+      const t = new THREE.Mesh(new THREE.TorusGeometry(r, 0.009, 6, 72).rotateX(Math.PI / 2), gold); t.position.y = y; collar.add(t); });
+    for (let i = 0; i < 13; i++) { const a = (i / 12 - 0.5) * 3.7; if (i === 6) continue; const d = new THREE.Mesh(new THREE.OctahedronGeometry(0.024).scale(0.75, 2.4, 0.75), gold); d.position.set(Math.sin(a) * 0.485, -0.315, Math.cos(a) * 0.485); collar.add(d); }
+    { const sunP = new THREE.Group(); sunP.position.set(0, -0.36, 0.492); collar.add(sunP); sunP.add(new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.058, 0.02, 28).rotateX(Math.PI / 2), gold));
+      for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2, c = new THREE.Mesh(new THREE.ConeGeometry(0.012, 0.05, 4).translate(0, 0.085, 0), deep); c.rotation.z = a; sunP.add(c); } }
+    // plates on the shoulders, cuffs on the forearms
+    for (const sp of [at(B.LeftArm), at(B.RightArm)]) { const sd = Math.sign(sp.x - hv.x) || 1;
+      for (const [k, tilt, out2, dy, rr] of [[0, 0.3, 0.0, 0.06, 0.118], [1, 0.72, 0.05, 0.02, 0.132], [2, 1.1, 0.095, -0.04, 0.146]]) { const cap = new THREE.Mesh(new THREE.SphereGeometry(rr, 26, 8, 0, Math.PI * 2, 0, Math.PI * 0.42), k === 1 ? deep : gold); cap.scale.set(1, 0.5, 0.86); cap.position.set(sp.x + sd * out2, sp.y + dy, sp.z); cap.rotation.z = -sd * tilt; wear.add(cap);
+        const er = rr * Math.sin(Math.PI * 0.42), t = new THREE.Mesh(new THREE.TorusGeometry(er, 0.0075, 6, 44).rotateX(Math.PI / 2), gold); t.position.y = rr * Math.cos(Math.PI * 0.42); cap.add(t); } }
+    for (const [el, ha] of [[at(B.LeftForeArm), at(B.LeftHand)], [at(B.RightForeArm), at(B.RightHand)]]) { const d = ha.clone().sub(el), L = d.length() || 0.4; d.normalize(); const len = L * 0.5;
+      const br = new THREE.Mesh(new THREE.CylinderGeometry(0.078, 0.1, len, 22, 1, true), gold); br.position.copy(el).addScaledVector(d, L * 0.6); br.quaternion.setFromUnitVectors(new V3(0, 1, 0), d); wear.add(br);
+      for (const [e, r] of [[-0.5, 0.1], [0.5, 0.078], [0, 0.09]]) { const t = new THREE.Mesh(new THREE.TorusGeometry(r + 0.004, e ? 0.009 : 0.005, 6, 30).rotateX(Math.PI / 2), e ? gold : deep); t.position.y = e * len; br.add(t); } }
+    // a breastplate in overlapping bands from the collar to the waist, and from the waist a robe in deep folds that falls past its feet:
+    // nothing of the man's clothes or his shoes is left to see
+    const hp = at(B.Hips), CZ = hp.z + 0.07, RZ = 0.82;
+    { const pr = []; const R = [[1.0, 0.33], [0.84, 0.372], [0.66, 0.39], [0.48, 0.398], [0.3, 0.404], [0.14, 0.412]];
+      for (let i = 0; i + 1 < R.length; i++) { const [y0, r0] = R[i], [y1, r1] = R[i + 1]; pr.push(V2(r0 - (i ? 0.01 : 0), hp.y + y0), V2(r1 + 0.006, hp.y + y1 - 0.012)); }
+      const cu = new THREE.Mesh(new THREE.LatheGeometry(pr, 56), gold); cu.scale.set(1, 1, RZ); cu.position.set(hp.x, 0, CZ); wear.add(cu);
+      const ridge = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(R.map(([y, r]) => new V3(hp.x, hp.y + y, CZ + (r + 0.004) * RZ))), 20, 0.012, 6), gold); wear.add(ridge); }
+    { const top = hp.y + 0.16, rg = new THREE.LatheGeometry([[0.405, top], [0.43, hp.y - 0.1], [0.45, hp.y * 0.62], [0.49, hp.y * 0.3], [0.55, 0.05], [0.6, -0.36]].map(([r, y]) => V2(r, y)), 64);
+      const p3 = rg.attributes.position; for (let i = 0; i < p3.count; i++) { const x = p3.getX(i), y = p3.getY(i), z = p3.getZ(i), a = Math.atan2(x, z), k = sm(top, top - 0.5, y) * (0.5 + 0.5 * sm(top, 0, y)), f = 1 + k * (0.055 * Math.sin(a * 16) + 0.03 * Math.sin(a * 37 + 1.3)); p3.setX(i, x * f); p3.setZ(i, z * f); if (y < 0) p3.setY(i, y + 0.05 * Math.sin(a * 5 + 0.6)); } rg.computeVertexNormals();
+      const robe = new THREE.Mesh(rg, deep); robe.scale.set(1, 1, RZ); robe.position.set(hp.x, 0, CZ); wear.add(robe); }
+    // a girdle with a round clasp, and a long tongue of plate hanging from it before and behind
+    { const by = hp.y + 0.14, belt = new THREE.Group(); belt.position.set(hp.x, by, CZ); belt.scale.set(1, 1, RZ); wear.add(belt);
+      belt.add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.425, 0.13, 56, 1, true), deep)); for (const e of [-0.065, 0.065]) { const t = new THREE.Mesh(new THREE.TorusGeometry(0.424, 0.01, 6, 72).rotateX(Math.PI / 2), gold); t.position.y = e; belt.add(t); }
+      const clasp = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.03, 28).rotateX(Math.PI / 2), gold); clasp.position.set(0, 0, 0.432); belt.add(clasp);
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2, c = new THREE.Mesh(new THREE.ConeGeometry(0.014, 0.05, 4).translate(0, 0.11, 0), gold); c.rotation.z = a; clasp.add(c); }
+      const sh2 = new THREE.Shape(); sh2.moveTo(-0.15, 0); sh2.lineTo(0.15, 0); sh2.lineTo(0.09, -0.92); sh2.lineTo(0, -1.08); sh2.lineTo(-0.09, -0.92); sh2.closePath();
+      const tg = new THREE.ExtrudeGeometry(sh2, { depth: 0.016, bevelEnabled: false });
+      for (const fz of [1, -1]) { const t = new THREE.Mesh(tg, gold); t.position.set(hp.x, by - 0.06, CZ + fz * (0.44 * RZ + 0.012) - 0.008); t.rotation.x = -fz * 0.085; wear.add(t);
+        for (let i = 0; i < 5; i++) { const b2 = new THREE.Mesh(new THREE.OctahedronGeometry(0.022).scale(1, 1.6, 0.5), deep); b2.position.set(0, -0.15 - i * 0.17, fz > 0 ? 0.02 : -0.004); t.add(b2); } } }
+    // a cloak down its back: deep folds, open at the front, falling past its feet
+    { const sy = (at(B.LeftArm).y + at(B.RightArm).y) / 2 + 0.02, cg = new THREE.LatheGeometry([[0.42, sy], [0.47, sy - 0.45], [0.55, sy * 0.55], [0.65, sy * 0.28], [0.76, 0.0], [0.86, -0.55]].map(([r, y]) => V2(r, y)), 48, Math.PI - 1.25, 2.5);
+      const p2 = cg.attributes.position; for (let i = 0; i < p2.count; i++) { const x = p2.getX(i), y = p2.getY(i), z = p2.getZ(i), a = Math.atan2(x, -z), k = sm(sy, 0, y), f = 1 + k * (0.07 * Math.sin(a * 13) + 0.035 * Math.sin(a * 29 + 1)); p2.setX(i, x * f); p2.setZ(i, z * f); } cg.computeVertexNormals();
+      const cloak = new THREE.Mesh(cg, deep); cloak.scale.set(1, 1, 0.74); cloak.position.set(hp.x, 0, CZ - 0.02); wear.add(cloak); } }
   // a veil of light from the waist down, long past the feet
   { const c = document.createElement('canvas'); c.width = 64; c.height = 256; const x = c.getContext('2d'), gr = x.createLinearGradient(0, 0, 0, 256); gr.addColorStop(0, 'rgba(255,236,180,0)'); gr.addColorStop(0.2, 'rgba(255,226,150,.5)'); gr.addColorStop(0.75, 'rgba(255,205,110,.28)'); gr.addColorStop(1, 'rgba(255,190,90,0)'); x.fillStyle = gr; x.fillRect(0, 0, 64, 256);
     for (let i = 0; i < 22; i++) { const u = (i * 37 % 64); const g2 = x.createLinearGradient(0, 30, 0, 256); g2.addColorStop(0, 'rgba(255,246,214,.0)'); g2.addColorStop(0.3, 'rgba(255,246,214,.22)'); g2.addColorStop(1, 'rgba(255,246,214,0)'); x.fillStyle = g2; x.fillRect(u, 30, 1 + (i % 3), 226); }
@@ -68,6 +170,7 @@ export function buildGuide() {
   const R = radiance(g, headY - 0.62 + 0.1);
   const fill = new THREE.PointLight(0xffe2b0, 14, 12, 1.6); fill.position.set(0, headY - 0.3, 2.6); g.add(fill);
   g.traverse((n) => { if (n.isMesh) { n.castShadow = false; n.frustumCulled = false; } });
+  g.updateMatrixWorld(true); fuse(wear); body.attach(wear);                                    // what it wears turns with it
   return { root: g, headY, floatY: 0.75,
     update(t, k = 1) {
       g.position.y = g.userData.y0 + 0.75 + Math.sin(t * 0.7) * 0.09; body.rotation.y = Math.sin(t * 0.25) * 0.05;
@@ -231,7 +334,7 @@ export function makeWorldFilm(game) {
         [jun ? { dur: 10, ...see({ x: jun.x, z: jun.z }, 75, 26, 'The guardians', 0.2), fov: 38 } : { dur: 8, cam: (k) => around(ic, 2.4, isl.R, 160), look: () => new V3(ic.x, 20, ic.z), fov: 50 }],
         // 9  "We raised a barrier around the island"  far out, over the sea
         [{ dur: 12, far: 1, cam: (k) => around(ic, 2.6 + 0.25 * k, isl.R * 1.7, 120 + 30 * k), look: () => new V3(ic.x, 25, ic.z), fov: 46, lab: 'The barrier' }],
-        // 10 "The guardians will come for you too."  the hood, and nothing in it
+        // 10 "The guardians will come for you too."  the mask, and no face in it
         [{ dur: 6, cam: (k) => side(5.4 - 0.7 * k, -1.0, fY + hY - 0.3), look: () => head.clone().add(new V3(0, -0.2, 0)), fov: 30 }],
         // 11 "Then help me."
         [{ dur: 5, cam: (k) => side(7.4 - 0.6 * k, 2.4, 1.0), look: () => head.clone().add(new V3(0, -1.1, 0)), fov: 42 }],

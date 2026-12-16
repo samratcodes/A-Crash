@@ -6,6 +6,7 @@ import { groundH } from './world.js';
 import { mulberry32 } from './noise.js';
 import { boxG, cylG, Parts } from './structures.js';
 import { makeTorch } from './fx.js';
+import { makeFlames } from './flames.js';
 
 export const TAU = Math.PI * 2;
 export { boxG, cylG, Parts, mulberry32, makeTorch };
@@ -156,7 +157,8 @@ export function makeKit(scene, ctx) {
     const L = pool.add(o.color || 0xffa45a, o.dist || 18, 1.5, parent, x, y + 0.15, z); L.intensity = 0; const base = o.base || 8, k = o.day == null ? 0.15 : o.day, ph = Math.random() * 9;
     return (t, night) => { L.intensity = base * (k + (1 - k) * night) * (0.9 + 0.1 * Math.sin(t * 8 + ph) * Math.sin(t * 3.1 + ph)); };
   }
-  function flame(parent, st, lx, lz, y, s = 1) { const [x, z] = st.W(lx, lz); return makeTorch(parent, x, y, z, s); }
+  /** a fire standing at a place (flames.js): s is the old torch scale, 1 = a hand torch, 2.4 = a fire in a burnt-out building */
+  function flame(parent, st, lx, lz, y, s = 1) { const [x, z] = st.W(lx, lz); return makeFlames(parent, [{ x, y, z, s: 0.34 * s }], { embers: s >= 2 ? 8 : 5, seed: 3 + Math.abs((x * 7 + z * 3) | 0) % 50 }).group; }
   /** Standing sign board (two posts + painted plane) facing local direction `face`. */
   function sign(st, parent, lx, lz, lines, face = 0, w = 1.9, h = 0.95, y = 1.5, bg, fg, border) {
     const gh = st.gy(lx, lz), tex = signTexture(lines, bg, fg, border), c = Math.cos(face + Math.PI / 2), s = Math.sin(face + Math.PI / 2);
@@ -164,7 +166,76 @@ export function makeKit(scene, ctx) {
     st.colBox(lx, lz, 0.12, w / 2, gh + y + h, face);
     const [x, z] = st.W(lx, lz); return plane(tex, w, h, x, gh + y, z, Math.PI / 2 - st.phi - face, parent);
   }
-  const H = { wall, column, drum, rubble, slab, table, crate, barrel, tent, roof, lantern, flame, sign };
+  // ------------------------------------------------------------------ dressing: the small things that make a built box read as a building
+  // (all visual: nothing here is solid unless it says so)
+  /** An opening finished as a builder would have left it: a steel frame round it; and under a window a concrete sill, a mullion and
+   *  transom, and what is left of the glass. The wall runs along local x at z = `at` (axis 'x') or along z at x = `at` (axis 'z');
+   *  [b0, b1] along it, y0 the floor, `sill`..`top` the opening (sill 0 = a doorway), th the wall's thickness. */
+  function frame(S, axis, at, b0, b1, y0, sill, top, th, o = {}) {
+    const R = o.R || Math.random, m = o.mat || 'rust', L = b1 - b0, hh = top - sill, mid = (b0 + b1) / 2, D = th + 0.09, yb = y0 + sill;
+    const pb = (key, la, lh, lt, a, y, off = 0) => (axis === 'x' ? S.put(key, boxG(la, lh, lt, 1), a, y, at + off) : S.put(key, boxG(lt, lh, la, 1), at + off, y, a));
+    pb(m, 0.07, hh, D, b0 + 0.035, yb + hh / 2); pb(m, 0.07, hh, D, b1 - 0.035, yb + hh / 2); pb(m, L, 0.07, D, mid, y0 + top - 0.035);
+    if (sill > 0) { pb(m, L, 0.06, D, mid, yb + 0.03); if (!o.plain) { pb(m, 0.045, hh, 0.05, mid, yb + hh / 2); pb(m, L, 0.045, 0.05, mid, yb + hh * 0.62); } pb(o.sillMat || 'concreteD', L + 0.26, 0.09, th + 0.28, mid, yb - 0.045);
+      if (o.glass !== 0 && R() < (o.glass || 0.6)) pb('glass', L * 0.44, hh * 0.3, 0.014, b0 + 0.07 + L * 0.22, yb + 0.06 + hh * 0.15); if (o.glass !== 0 && R() < 0.35) pb('glass', L * 0.3, hh * 0.22, 0.014, b1 - 0.07 - L * 0.15, y0 + top - 0.07 - hh * 0.11);
+      if (o.boards) for (let k = 0; k < 3; k++) pb('woodDark', L + 0.3, 0.16, 0.035, mid + (R() - 0.5) * 0.08, yb + hh * (0.2 + k * 0.3), (o.out || 1) * (th / 2 + 0.035));       // boarded from outside
+      if (o.bars) for (let k = 1; k < 6; k++) pb('metal', 0.022, hh, 0.022, b0 + L * k / 6, yb + hh / 2, (o.out || 1) * (th / 2 - 0.03)); }
+  }
+  /** a low kerb along the listed edges of a flat roof: 'nx' 'px' (the edges at x0, x1) 'nz' 'pz' */
+  function kerb(S, x0, x1, z0, z1, y, sides = ['nx', 'px', 'nz', 'pz'], mat = 'concreteD', h = 0.34, w = 0.24) {
+    for (const sd of sides) { const [cx, cz, lw, ld] = sd === 'nz' ? [(x0 + x1) / 2, z0, x1 - x0, w] : sd === 'pz' ? [(x0 + x1) / 2, z1, x1 - x0, w] : sd === 'nx' ? [x0, (z0 + z1) / 2, w, z1 - z0] : [x1, (z0 + z1) / 2, w, z1 - z0]; S.put(mat, boxG(lw, h, ld, 1.4), cx, y + h / 2, cz); }
+  }
+  /** a vent pipe with a cowl, standing on a roof */
+  function vent(S, x, z, y, h = 0.9, mat = 'rust') { S.put(mat, cylG(0.13, 0.13, h, 8, 1), x, y + h / 2, z); S.put(mat, cylG(0.24, 0.2, 0.08, 10, 1), x, y + h + 0.06, z); S.put('dark', cylG(0.16, 0.16, 0.05, 8, 1), x, y + h - 0.02, z); }
+  /** a rain pipe down a wall from y1 to y0, clipped to it, with a shoe at the foot (dx, dz: the way it stands off the wall) */
+  function downpipe(S, x, z, y0, y1, mat = 'rust') {
+    S.put(mat, cylG(0.055, 0.055, y1 - y0 - 0.1, 7, 1), x, (y0 + y1) / 2 + 0.05, z); for (let k = 0; k < 3; k++) S.put('metal', boxG(0.16, 0.035, 0.16, 1), x, y0 + (y1 - y0) * (0.2 + k * 0.3), z);
+    S.put(mat, cylG(0.075, 0.075, 0.16, 7, 1), x, y1 - 0.04, z); S.put(mat, cylG(0.055, 0.055, 0.26, 7, 1), x, y0 + 0.12, z, 0, 0.9, 0);
+  }
+  /** a metal box with a fan grille on its face: a condenser on a roof, a unit on a wall. ry: the way the grille faces */
+  function unit(S, x, z, y, w = 1.1, h = 0.7, d = 0.7, ry = 0, mat = 'paint') {
+    const c = Math.cos(ry), s2 = Math.sin(ry); S.put(mat, boxG(w, h, d, 1), x, y + h / 2 + 0.06, z, -ry); for (const k of [-1, 1]) S.put('dark', boxG(w * 0.9, 0.06, 0.08, 1), x - s2 * k * d * 0.32, y + 0.03, z + c * k * d * 0.32, -ry);
+    const fx = x + s2 * (d / 2 + 0.006), fz = z + c * (d / 2 + 0.006), r = Math.min(w, h) * 0.36; S.put('black', new THREE.CircleGeometry(r, 18), fx, y + h / 2 + 0.06, fz, -ry); S.put('metal', new THREE.TorusGeometry(r, 0.018, 5, 20), fx, y + h / 2 + 0.06, fz, -ry);
+    for (const k of [-1, 0, 1]) S.put('metal', boxG(r * 2, 0.014, 0.014, 1), fx + s2 * 0.01, y + h / 2 + 0.06 + k * r * 0.5, fz + c * 0.01, -ry);
+  }
+  /** a door leaf of steel or planks, hung on the jamb at (x, z) and standing open by `ang` from the wall's line (which runs at `ry`) */
+  function doorLeaf(S, x, z, y, w, h, ry, ang, mat = 'rust') {
+    const a = ry + ang, c = Math.cos(a), s2 = Math.sin(a), mx = x + c * w / 2, mz = z + s2 * w / 2; S.put(mat, boxG(w, h, 0.05, 1), mx, y + h / 2 + 0.02, mz, -a);
+    if (mat === 'wood' || mat === 'woodDark') { for (const k of [0.18, 0.82]) S.put('woodDark', boxG(w * 0.96, 0.12, 0.025, 1), mx - s2 * 0.035, y + h * k, mz + c * 0.035, -a); S.put('woodDark', boxG(Math.hypot(w * 0.9, h * 0.62), 0.1, 0.025, 1), mx - s2 * 0.035, y + h / 2, mz + c * 0.035, -a, 0, Math.atan2(h * 0.62, w * 0.9)); }
+    else { for (const k of [0.3, 0.7]) S.put('metal', boxG(w * 0.8, 0.03, 0.02, 1), mx - s2 * 0.032, y + h * k, mz + c * 0.032, -a); }
+    S.put('metal', boxG(0.12, 0.035, 0.07, 1), x + c * (w - 0.12), y + h * 0.48, z + s2 * (w - 0.12), -a);                                             // the handle
+    for (const k of [0.15, 0.85]) S.put('metal', cylG(0.022, 0.022, 0.14, 6, 1), x, y + h * k, z);                                                       // hinges
+  }
+  /** a lamp on a short arm over a door: shade down, bulb dead (or glowing, if `tick` is given a list to push its light on) */
+  function wallLamp(S, x, z, y, ry = 0, o = {}) {
+    const c = Math.cos(ry), s2 = Math.sin(ry), ox = x + c * 0.32, oz = z + s2 * 0.32; S.put('metal', boxG(0.34, 0.035, 0.035, 1), x + c * 0.16, y + 0.12, z + s2 * 0.16, -ry); S.put('metal', boxG(0.1, 0.16, 0.1, 1), x + c * 0.02, y + 0.1, z + s2 * 0.02, -ry);
+    S.put(o.mat || 'rust', new THREE.ConeGeometry(0.17, 0.14, 12, 1, true), ox, y + 0.05, oz); S.put(o.lit ? 'glowGold' : 'glass', new THREE.SphereGeometry(0.045, 8, 6), ox, y - 0.01, oz);
+  }
+  /** a slender mast with crossbars, standing from y on (x, z): for a roof or a yard */
+  function mast(S, x, z, y, h = 5, o = {}) {
+    S.put(o.mat || 'rust', cylG(0.04, 0.07, h, 6, 1), x, y + h / 2, z); for (const [f, w] of [[0.82, 1.5], [0.93, 1.0]]) S.put('metal', boxG(w, 0.035, 0.035, 1), x, y + h * f, z, o.ry || 0); S.put('metal', boxG(0.035, 0.035, 1.1, 1), x, y + h * 0.875, z, o.ry || 0);
+    for (const [ox, oz] of o.guys || []) { const L = Math.hypot(ox, oz, h * 0.72); S.put('metal', cylG(0.011, 0.011, L, 4, 1), x + ox / 2, y + h * 0.36, z + oz / 2, Math.atan2(ox, oz), Math.atan2(Math.hypot(ox, oz), h * 0.72), 0); }
+  }
+  /** bare, trodden earth laid to the lie of the land: a ragged patch of radius R (rgb: its colour) */
+  function dirt(S, lx, lz, Rr, seed = 3, rgb = [0.17, 0.14, 0.1]) {
+    const R = mulberry32(seed * 977 + 13), ge = scorchGeo(Rr, seed), P = ge.attributes.position, C = ge.attributes.color, y0 = S.gy(lx, lz);
+    for (let i = 0; i < P.count; i++) { P.setY(i, S.gy(lx + P.getX(i), lz + P.getZ(i)) - y0); const k = 0.92 + 0.16 * R(); C.setXYZ(i, rgb[0] * k, rgb[1] * k, rgb[2] * k); C.setW(i, C.getW(i) * 0.92); }
+    S.put('scorch', ge, lx, y0 + 0.07, lz);
+  }
+  /** the triangle of wall under a pitched roof's end: base `w` (lying along the wall's line `ry`), `rise` high, `th` thick, its foot at y */
+  function gable(S, x, z, y, w, rise, th = 0.12, ry = 0, mat = 'wood') {
+    const sh = new THREE.Shape(); sh.moveTo(-w / 2, 0); sh.lineTo(w / 2, 0); sh.lineTo(0, rise); sh.closePath(); const ge = new THREE.ExtrudeGeometry(sh, { depth: th, bevelEnabled: false }); ge.translate(0, 0, -th / 2);
+    const uv = ge.attributes.uv; for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / 1.4, uv.getY(i) / 1.4); S.put(mat, ge, x, y, z, -ry);
+  }
+  /** iron railings from (ax, az) to (bx, bz): two rails, pickets with spear heads, a few bent or gone. Solid as a fence. */
+  function railing(S, ax, az, bx, bz, h = 1.35, o = {}) {
+    const R = o.R || Math.random, L = Math.hypot(bx - ax, bz - az), al = Math.atan2(bz - az, bx - ax), mx = (ax + bx) / 2, mz = (az + bz) / 2, g0 = S.gy(mx, mz), m = o.mat || 'rust', n = Math.max(2, Math.round(L / 0.2));
+    const sag = o.sag ? -0.25 * R() : 0;
+    for (const y of [0.22, h - 0.2]) S.put(m, boxG(L, 0.045, 0.03, 1), mx, g0 + y + sag * (y > 0.5 ? 1 : 0.3), mz, -al, 0, sag * 0.3);
+    for (let i = 1; i < n; i++) { if (R() < (o.gone == null ? 0.06 : o.gone)) continue; const t = i / n, x = ax + (bx - ax) * t, z = az + (bz - az) * t, lean = R() < 0.1 ? (R() - 0.5) * 0.5 : 0, hh = h * (0.96 + 0.08 * R());
+      S.put(m, boxG(0.022, hh, 0.022, 1), x, g0 + hh / 2 + 0.03 + sag * 0.6, z, -al, lean, 0); S.put(m, new THREE.ConeGeometry(0.03, 0.1, 4), x - Math.sin(al) * 0, g0 + hh + 0.07 + sag * 0.6, z, -al, lean, 0); }
+    if (o.solid !== false) S.colBox(mx, mz, L / 2, 0.08, g0 + h, al);
+  }
+  const H = { wall, column, drum, rubble, slab, table, crate, barrel, tent, roof, lantern, flame, sign, frame, kerb, vent, downpipe, unit, doorLeaf, wallLamp, mast, dirt, gable, railing };
   const rng = (seed) => mulberry32(seed);
   return { H, scene, group, mats, Site, plane, rng, pool, S, sites, stdMat, signTexture, runeTexture, makeTorch, boxG, cylG, Parts, groundH, TAU };
 }
