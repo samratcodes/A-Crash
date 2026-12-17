@@ -84,7 +84,7 @@ export function makePickups(scene, ctx) {
     const beam = new THREE.Mesh(beamGeo, beamMat(T.col)); beam.position.y = 0.1; beam.frustumCulled = false; g.add(beam);
     const ring = new THREE.Mesh(new THREE.RingGeometry(0.55, 0.7, 24), new THREE.MeshBasicMaterial({ color: T.col, transparent: true, opacity: 0.7, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide })); ring.rotation.x = -Math.PI / 2; ring.position.y = 0.06; g.add(ring);
     g.visible = false; scene.add(g);
-    const it = { kind, x, y, z, g, mesh, beam, ring, taken: false, ph: rng() * 6, dim: o.dim || 0, lock: !!o.lock, dropped: !!o.dropped }; items.push(it); if (kind === 'relic' && !o.dropped) weapons.S.relicsTotal++; return it;
+    const it = { kind, x, y, z, g, mesh, beam, ring, taken: false, ph: rng() * 6, dim: o.dim || 0, lock: !!o.lock, dropped: !!o.dropped, indoor: !!o.indoor }; items.push(it); if (kind === 'relic' && !o.dropped) weapons.S.relicsTotal++; return it;
   }
   const ground = (x, z, up = 0.1) => groundH(x, z) + up;
   const near = (x, z, kind, dx = 0, dz = 0) => add(kind, x + dx, ground(x + dx, z + dz), z + dz);
@@ -130,7 +130,7 @@ export function makePickups(scene, ctx) {
       const l = dn.lake, la = 0.4; near(l.x + Math.cos(la) * (l.R + 6), l.z + Math.sin(la) * (l.R + 6), 'med'); near(l.x + Math.cos(la + 2.5) * (l.R + 8), l.z + Math.sin(la + 2.5) * (l.R + 8), 'armor');
     }
   }
-  for (const l of (ruins && ruins.loot) || []) add(l.kind, l.x, l.y == null ? ground(l.x, l.z) : l.y, l.z);
+  for (const l of (ruins && ruins.loot) || []) add(l.kind, l.x, l.y == null ? ground(l.x, l.z) : l.y, l.z, { indoor: l.y != null });      // (set on a floor: inside a building)
   // ---- scattered supply drops
   const W = [['ammoP', 3], ['ammoR', 3], ['ammoS', 1.6], ['ammoM', 1.2], ['ammoX', 1], ['ammoG', 0.5], ['med', 3], ['bandage', 3], ['armor', 1], ['pistol', 0.6], ['rifle', 0.5], ['smg', 0.45], ['shotgun', 0.4], ['revolver', 0.4], ['sniper', 0.22], ['launcher', 0.14]], WT = W.reduce((s, w) => s + w[1], 0);
   const pick = () => { let r = rng() * WT; for (const [k, w] of W) { r -= w; if (r <= 0) return k; } return 'med'; };
@@ -168,7 +168,7 @@ export function makePickups(scene, ctx) {
         const dx = it.x - pl.x, dz = it.z - pl.z, d2 = dx * dx + dz * dz, vis = d2 < 320 * 320 && !pl.cine;              // (nothing floats or glows in a film)
         if (it.g.visible !== vis) it.g.visible = vis;
         if (!vis) continue;
-        it.mesh.rotation.y = t * 1.4 + it.ph; it.mesh.position.y = 0.6 + Math.sin(t * 2 + it.ph) * 0.08; it.beam.visible = d2 > 3.5 * 3.5 && d2 < 110 * 110;
+        it.mesh.rotation.y = t * 1.4 + it.ph; it.mesh.position.y = 0.6 + Math.sin(t * 2 + it.ph) * 0.08; it.beam.visible = d2 > (it.indoor ? 14 * 14 : 3.5 * 3.5) && d2 < 110 * 110;      // indoors the pillar of light would stand through the roof: up close, only the ring
         if (it.lock) { if (d2 > 3.4 * 3.4) it.lock = false; continue; }
         const rr = weapons.usesAmmo && weapons.usesAmmo(it.kind) ? 5.2 : 1.7;
         if (d2 < rr * rr && Math.abs(pl.y - it.y) < 3.2 && pl.alive) {

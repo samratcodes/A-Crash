@@ -32,23 +32,56 @@ function bladeTex() {
 }
 
 
-// ---- the one in the light has no man's face. What looks out of the helm is a mask: a smooth shell with a keel down its middle and two
-// brows swept back like wings, and where eyes would be, two slits of white light. All sizes are metres at the figure's own scale, in the
-// frame of its head: the origin is the base of the skull, +z the way it faces.
+// ---- the face in the helm is nobody's: a calm face of gold, the way a temple's statues are nobody's. A brow, deep-set eyes of white
+// light under heavy lids, a straight nose, closed lips with their corners a little lifted, a firm chin; smooth as cast metal, no skin,
+// no beard, no years. All sizes are metres at the figure's own scale, in the frame of its head: the origin is the base of the skull,
+// +z the way it faces.
 const tab = (T, v) => { let i = 1; while (i < T.length - 1 && v > T[i][0]) i++; const [v0, a] = T[i - 1], [v1, b] = T[i], t = Math.min(1, Math.max(0, (v - v0) / (v1 - v0))); return a + (b - a) * (t * t * (3 - 2 * t)); };
-const MW = [[0, 0.014], [0.08, 0.06], [0.22, 0.118], [0.4, 0.158], [0.58, 0.182], [0.8, 0.184], [1, 0.165]];      // half-width, chin to crown
-const MF = [[0, 0.185], [0.1, 0.214], [0.25, 0.24], [0.45, 0.262], [0.62, 0.256], [0.8, 0.232], [1, 0.19]];       // how far forward its middle line stands
-const MZC = 0.04, MY0 = -0.14, MH = 0.54;
-const browV = (as) => 0.655 + 0.09 * Math.pow(as, 1.2);
-/** a point of the mask: s across (-1..1 is the face you see; past that it runs back inside the helm), v up from the chin (0..1), lift: metres off the surface */
-function maskAt(s, v, lift = 0) {
-  const ph = s * Math.PI / 2, W = tab(MW, v), F = tab(MF, v), as = Math.abs(s), x0 = W * Math.sin(ph), vb = browV(as);
-  let b = lift;
-  b += 0.013 * Math.exp(-((x0 / 0.013) ** 2)) * sm(0.03, 0.14, v) * (1 - sm(0.9, 1, v));                                   // the keel
-  b += 0.012 * Math.exp(-(((v - vb) / 0.022) ** 2)) * sm(0.05, 0.16, as) * (1 - sm(0.98, 1.2, as));                        // the brows
-  b -= 0.011 * Math.exp(-(((v - (vb - 0.062)) / 0.036) ** 2)) * sm(0.1, 0.24, as) * (1 - sm(0.74, 1.0, as));               // the hollows under them
-  return [x0 + b * Math.sin(ph), MY0 + MH * v, MZC + (F - MZC) * Math.cos(ph) + b * Math.cos(ph)];
+const FW = [[0, 0.03], [0.03, 0.07], [0.1, 0.1], [0.19, 0.128], [0.32, 0.156], [0.46, 0.176], [0.56, 0.182], [0.7, 0.18], [0.85, 0.176], [1, 0.17]];   // half-width, chin to crown
+const FD = [[0, 0.13], [0.04, 0.17], [0.1, 0.185], [0.25, 0.197], [0.4, 0.2], [0.56, 0.203], [0.66, 0.212], [0.8, 0.214], [1, 0.205]];               // how far its front stands from the head's axis
+const MZC = 0.04, MY0 = -0.14, MH = 0.54, PX = 2.3;      // PX: each cross-section is a superellipse, flatter across the front than a circle
+const G = (x, y, cx, cy, sx, sy) => Math.exp(-(((x - cx) / sx) ** 2) - (((y - cy) / sy) ** 2));
+// the eyes: almonds from the inner corner (u 0) to the outer (u 1), the outer a little higher
+const EYE = (u) => [0.042 + 0.07 * u, 0.158 + 0.007 * u, 0.0115 * Math.pow(Math.sin(Math.PI * Math.min(1, Math.max(0, u))), 0.75)];
+/** the features: metres out from the face's smooth front at (x, y), x across and y up in the head's frame */
+function relief(x, y) {
+  const ax = Math.abs(x); let b = 0;
+  // the brow, a calm arch over each eye, and the soft rise between the brows; the temples fall away beside it
+  const yb = 0.203 + 0.014 * Math.exp(-(((ax - 0.072) / 0.042) ** 2));
+  b += 0.0055 * Math.exp(-(((y - yb) / 0.017) ** 2)) * sm(0.0, 0.035, ax) * (1 - sm(0.12, 0.155, ax)) + 0.0045 * G(x, y, 0, 0.192, 0.026, 0.03);
+  b -= 0.005 * G(ax, y, 0.155, 0.2, 0.025, 0.04);
+  // the sockets, the eyes resting in them, and the lids: a fold over each eye and a softer one under it
+  b -= 0.02 * G(ax, y, 0.075, 0.164, 0.04, 0.021);
+  b += 0.013 * G(ax, y, 0.076, 0.161, 0.03, 0.015);
+  { const u = (ax - 0.042) / 0.07, [, yc, h] = EYE(u), on = sm(-0.15, 0.05, u) * (1 - sm(0.95, 1.15, u));
+    b += on * (0.0042 * Math.exp(-(((y - (yc + h * 0.85 + 0.0045)) / 0.0032) ** 2)) + 0.0018 * Math.exp(-(((y - (yc - h * 0.75 - 0.004)) / 0.003) ** 2))); }
+  // the nose: a straight ridge from between the brows to a rounded tip, small wings either side, the underside running softly back to the lip
+  const nh = 0.004 + 0.038 * sm(0.19, 0.065, y) * (1 - sm(0.06, 0.027, y)), nw = 0.011 + 0.01 * sm(0.17, 0.05, y);
+  b += nh * Math.exp(-((x / nw) ** 2)) + 0.007 * G(x, y, 0, 0.058, 0.014, 0.012);
+  b += 0.008 * G(ax, y, 0.021, 0.047, 0.01, 0.009) - 0.002 * G(ax, y, 0.01, 0.036, 0.005, 0.003);
+  // cheekbones, and the softest of hollows under them
+  b += 0.006 * G(ax, y, 0.112, 0.105, 0.05, 0.045);
+  // the mouth: the muzzle stands out a little; two closed lips, fuller in the middle, the upper with its bow, the corners lifted
+  b += 0.007 * G(x, y, 0, -0.012, 0.075, 0.05);
+  const ym = -0.022 + 0.006 * (ax / 0.04) ** 2, mw = 1 - sm(0.022, 0.04, ax), full = Math.max(0, 1 - (ax / 0.042) ** 2);
+  b += 0.0065 * mw * (0.6 + 0.4 * full) * Math.exp(-(((y - (ym + 0.0075 + 0.0022 * Math.exp(-(((ax - 0.011) / 0.007) ** 2)) - 0.0012 * Math.exp(-((x / 0.004) ** 2)))) / 0.0062) ** 2));
+  b += 0.011 * mw * (0.45 + 0.55 * full) * Math.exp(-(((y - (ym - 0.0105)) / 0.0088) ** 2));
+  b -= 0.0026 * (1 - sm(0.03, 0.044, ax)) * Math.exp(-(((y - ym) / 0.0018) ** 2)) + 0.003 * G(ax, y, 0.04, ym + 0.002, 0.006, 0.006);
+  // the groove from the nose to the lip; the chin, with a soft crease above it
+  b -= 0.002 * Math.exp(-((x / 0.0045) ** 2)) * sm(-0.012, 0.0, y) * (1 - sm(0.026, 0.036, y));
+  b += 0.015 * G(x, y, 0, -0.103, 0.03, 0.022) - 0.0025 * G(x, y, 0, -0.07, 0.03, 0.01);
+  return b;
 }
+/** a point of the face: s across (-1..1 is the face you see; past that it runs back inside the helm), v up from the chin (0..1), lift: metres off the surface */
+function maskAt(s, v, lift = 0) {
+  const ph = s * Math.PI / 2, W = tab(FW, v), D = tab(FD, v) - MZC, y = MY0 + MH * v, sn = Math.sin(ph), cs = Math.cos(ph), e = 2 / PX;
+  const x0 = W * Math.sign(sn) * Math.pow(Math.abs(sn), e), z0 = D * Math.sign(cs) * Math.pow(Math.abs(cs), e);
+  let nx = Math.sign(x0) * Math.pow(Math.abs(x0) / W, PX - 1) / W, nz = Math.sign(z0) * Math.pow(Math.abs(z0) / D, PX - 1) / D; const nl = Math.hypot(nx, nz) || 1; nx /= nl; nz /= nl;
+  const b = lift + (Math.abs(s) < 1 ? relief(x0, y) * (1 - sm(0.75, 0.98, Math.abs(s))) : 0);
+  return [x0 + b * nx, y, MZC + z0 + b * nz];
+}
+/** the same, found from a point (x, y) of the front */
+const faceXY = (x, y, lift = 0) => { const v = (y - MY0) / MH, r = Math.min(0.999, Math.abs(x) / tab(FW, v)); return maskAt(Math.sign(x) * Math.asin(Math.pow(r, PX / 2)) / (Math.PI / 2), v, lift); };
 function gridGeo(nu, nv, f) {
   const pos = [], idx = []; for (let j = 0; j <= nv; j++) for (let i = 0; i <= nu; i++) pos.push(...f(i / nu, j / nv));
   for (let j = 0; j < nv; j++) for (let i = 0; i < nu; i++) { const a = j * (nu + 1) + i, b = a + 1, c = a + nu + 1, d = c + 1; idx.push(a, b, d, a, d, c); }
@@ -56,27 +89,31 @@ function gridGeo(nu, nv, f) {
 }
 /** the head: helm, mask, eyes, and the sunburst behind it. `gold` is the body's own material, `deep` a darker cut of it. */
 function godHead(gold, deep) {
-  const g = new THREE.Group(), V2 = (r, y) => new THREE.Vector2(r, y), SZ = 1.12, HZ = 0.015, OPEN = 1.08;
-  // the helm: a tall cap closed all round, and below the brow a wall round the sides and back that flares onto the shoulders
-  const cap = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.7], [0.04, 0.69], [0.09, 0.655], [0.14, 0.585], [0.175, 0.49], [0.194, 0.39], [0.2, 0.3]].map(([r, y]) => V2(r, y)), 44), gold);
-  const wall = new THREE.Mesh(new THREE.LatheGeometry([[0.2, 0.3], [0.201, 0.16], [0.198, 0.04], [0.204, -0.04], [0.228, -0.12], [0.275, -0.2], [0.335, -0.25]].map(([r, y]) => V2(r, y)), 36, OPEN, Math.PI * 2 - 2 * OPEN), gold);
-  for (const m of [cap, wall]) { m.scale.set(1, 1, SZ); m.position.z = HZ; g.add(m); }
-  // its edges: a band round the brow, a raised rim down each side of the opening, a low crest over the top from front to back
+  const g = new THREE.Group(), V2 = (r, y) => new THREE.Vector2(r, y), SZ = 1.12, HZ = 0.015;
+  // the helm: a smooth cap closed all round, and below the brow a hood round the sides and back that hugs the cheeks and jaw and then
+  // flares onto the shoulders; its opening follows the face
+  const cap = new THREE.Mesh(new THREE.LatheGeometry([[0, 0.585], [0.06, 0.578], [0.11, 0.556], [0.152, 0.515], [0.181, 0.448], [0.197, 0.37], [0.2, 0.3]].map(([r, y]) => V2(r, y)), 48), gold);
+  cap.scale.set(1, 1, SZ); cap.position.z = HZ; g.add(cap);
+  const HR = [[0.3, 0.2], [0.16, 0.201], [0.04, 0.198], [-0.04, 0.204], [-0.12, 0.228], [-0.2, 0.275], [-0.25, 0.335]];      // y, radius: the hood's line down the back
+  const hoodR = (y) => tab(HR.map(([a, b]) => [-a, b]), -y);
+  const EDGE = [[-0.3, 0.2], [-0.2, 0.188], [-0.12, 0.17], [-0.05, 0.152], [0.02, 0.163], [0.1, 0.18], [0.2, 0.19], [0.3, 0.192]];    // y, how far out the opening's edge runs
+  const edgeX = (y) => Math.min(hoodR(y) * 0.985, tab(EDGE, y) + 0.06 * sm(-0.1, -0.25, y));
+  const openA = (y) => Math.asin(edgeX(y) / hoodR(y));
+  g.add(new THREE.Mesh(gridGeo(56, 28, (u, w) => { const y = 0.3 - 0.55 * w, r = hoodR(y), a0 = openA(y), a = a0 + (Math.PI * 2 - 2 * a0) * u; return [r * Math.sin(a), y, HZ + r * SZ * Math.cos(a)]; }), gold));
+  // its edges: a band round the brow, a rolled rim round the opening
   const band = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.013, 8, 56).rotateX(Math.PI / 2), gold); band.scale.set(1, 1, SZ); band.position.set(0, 0.3, HZ); g.add(band);
-  for (const sd of [-1, 1]) { const pts = [[0.2, 0.3], [0.201, 0.16], [0.198, 0.04], [0.204, -0.04], [0.228, -0.12]].map(([r, y]) => new V3(Math.sin(OPEN) * r * sd, y, HZ + Math.cos(OPEN) * r * SZ));
-    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 20, 0.011, 6), gold)); }
-  for (const y of [0.41, 0.5, 0.585]) { const r = tabR(y), t = new THREE.Mesh(new THREE.TorusGeometry(r + 0.001, 0.0055, 6, 52).rotateX(Math.PI / 2), deep); t.scale.set(1, 1, SZ); t.position.set(0, y, HZ); g.add(t); }
+  for (const sd of [-1, 1]) { const pts = []; for (let k = 0; k <= 22; k++) { const y = 0.3 - 0.52 * k / 22, x = edgeX(y), r = hoodR(y); pts.push(new V3(x * sd, y, HZ + SZ * Math.sqrt(Math.max(0, r * r - x * x)))); }
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 44, 0.012, 8), gold)); }
+  // the jewel at the brow, and over the band a diadem of rising blades, tallest at the middle
   { const j = new THREE.Mesh(new THREE.OctahedronGeometry(0.026).scale(0.8, 1.5, 0.5), new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(2.6, 2.0, 0.9) })); j.position.set(0, 0.3, HZ + 0.2 * SZ + 0.012); g.add(j); }
-  { const fin = gridGeo(30, 1, (u, w) => { const a = Math.PI * u, y = 0.3 + 0.4 * Math.sin(a), z = HZ + SZ * tabR(y) * (u < 0.5 ? 1 : -1), h = 0.05 * sm(0, 0.4, Math.sin(a)) * w; return [0, y + Math.sin(a) * h, z + Math.cos(a) * h]; });
-    g.add(new THREE.Mesh(fin, deep)); }
-  // the mask
-  const mask = new THREE.Mesh(gridGeo(52, 52, (u, w) => maskAt((u * 2 - 1) * 1.24, w)), gold); g.add(mask);
-  // the eyes: two long slits of light under the brows, lower at the keel, lifting toward the temples
+  { const blade = (h, w) => { const sh = new THREE.Shape(); sh.moveTo(-w, 0); sh.quadraticCurveTo(-w * 0.9, h * 0.55, 0, h); sh.quadraticCurveTo(w * 0.9, h * 0.55, w, 0); sh.closePath(); return new THREE.ExtrudeGeometry(sh, { depth: 0.008, bevelEnabled: true, bevelThickness: 0.003, bevelSize: 0.003, bevelSegments: 1, curveSegments: 6 }); };
+    for (let i = -4; i <= 4; i++) { const a = i * 0.3, h = 0.21 - 0.024 * Math.abs(i), b = new THREE.Mesh(blade(h, 0.04 - 0.002 * Math.abs(i)), Math.abs(i) % 2 ? deep : gold);
+      b.position.set(Math.sin(a) * 0.2, 0.31, HZ + Math.cos(a) * 0.2 * SZ - 0.004); b.rotation.set(-0.16, a, 0, 'YXZ'); g.add(b); } }
+  // the face
+  g.add(new THREE.Mesh(gridGeo(96, 120, (u, w) => maskAt((u * 2 - 1) * 1.24, w)), gold));
+  // the eyes: almonds of white light resting under the lids, looking a little down
   const eyeM = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(3.6, 3.0, 1.7), side: THREE.DoubleSide });
-  for (const sd of [-1, 1]) g.add(new THREE.Mesh(gridGeo(18, 4, (u, w) => { const a = u * 2 - 1, bb = w * 2 - 1, s = sd * (0.43 + a * 0.2), as = Math.abs(s), v = browV(as) - 0.058 + bb * 0.0165 * Math.pow(Math.max(0, 1 - a * a), 0.7); return maskAt(s, v, 0.0035); }), eyeM));
-  // fine lines raised on it: one from the inner end of each eye down beside the keel to the chin, one from the outer end down the cheek
-  const line = (pts, r = 0.0035) => g.add(new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts.map(([s2, v]) => new V3(...maskAt(s2, v, 0.002)))), 30, r, 5), gold));
-  for (const sd of [-1, 1]) { line([[sd * 0.2, 0.585], [sd * 0.17, 0.5], [sd * 0.2, 0.36], [sd * 0.24, 0.22], [sd * 0.2, 0.1], [sd * 0.1, 0.04]]); line([[sd * 0.66, 0.64], [sd * 0.74, 0.54], [sd * 0.72, 0.4], [sd * 0.6, 0.27], [sd * 0.5, 0.2]]); line([[sd * 0.08, 0.7], [sd * 0.2, 0.76], [sd * 0.42, 0.8], [sd * 0.7, 0.86]], 0.003); }
+  for (const sd of [-1, 1]) g.add(new THREE.Mesh(gridGeo(22, 6, (u, w) => { const [x, yc, h] = EYE(u); return faceXY(sd * x, yc + h * (w * 1.6 - 0.75), 0.0012); }), eyeM));
   // behind the head, a sun: a ring of gold and long blades standing out of it
   const sun = new THREE.Group(); sun.position.set(0, 0.26, -0.17); g.add(sun);
   sun.add(new THREE.Mesh(new THREE.RingGeometry(0.2, 0.3, 56), deep)); sun.add(new THREE.Mesh(new THREE.TorusGeometry(0.3, 0.012, 8, 56), gold));
@@ -90,7 +127,6 @@ function fuse(root) {
     for (const k of Object.keys(ge.attributes)) if (k !== 'position' && k !== 'normal') ge.deleteAttribute(k); if (!ge.attributes.normal) ge.computeVertexNormals(); if (!by.has(n.material)) by.set(n.material, []); by.get(n.material).push(ge); });
   root.clear(); for (const [m, list] of by) { const mesh = new THREE.Mesh(mergeGeometries(list, false), m); mesh.frustumCulled = false; mesh.castShadow = false; root.add(mesh); }
 }
-const tabR = (y) => tab([[0.3, 0.2], [0.39, 0.194], [0.49, 0.175], [0.585, 0.14], [0.655, 0.09], [0.69, 0.04], [0.7, 0]], y);
 
 /** The one in the light: more than three metres tall, floating in the doorway. Its frame is a human one, but nothing of a man is left
  *  to see: a tall helm and a mask with two slits of light for eyes, a sun of gold blades behind its head, a broad collar, a banded

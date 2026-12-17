@@ -96,14 +96,11 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
   // the fires the wreck is left with: real flames standing on the burning pieces beside the hull (flames.js)
   const standing = (C, D, N) => makeFlames(scene, SEATS.map((q, i) => { const x = C.x + D.x * q[0] + N.x * q[1], z = C.z + D.z * q[0] + N.z * q[1]; return { x, y: groundH(x, z) + 0.12, z, s: SEAT_S[i] }; }), { seed: 11, embers: 12 });
 
-  out.play = ({ site, startLoc, onDone }) => {
-    if (out.active) return;
-    out.active = true; if (linger) { linger.smoke.dispose(scene); linger.fire.dispose(scene); if (linger.flames) linger.flames.dispose(); linger = null; out.linger = false; }
-    const C = new V3(site.x, 0, site.z), yaw = (site.yaw || 0) + yawFix, D = new V3(Math.cos(yaw), 0, Math.sin(yaw)), N = new V3(-D.z, 0, D.x);
-    const gC = groundH(C.x, C.z); C.y = gC;
-    const gOf = (s) => Math.max(0, groundH(C.x + D.x * s, C.z + D.z * s));
-    const P = (s) => new V3(C.x + D.x * s, 0, C.z + D.z * s);
-    const V0 = 82, S0 = -900, STD = -130, SL = 130, ACC = V0 * V0 / (2 * SL), T_TD = (STD - S0) / V0, T_SL = V0 / ACC, T_STOP = T_TD + T_SL, T_CUT = 9.0, T_EXP = T_STOP + 0.35, T_C = T_EXP + 3.3, T_FADE = T_C + 5.4, T_END = T_FADE + 1.3, TS = 2.6;
+  // the film's two camera spots for a site: where they can see the whole approach and the touchdown. A few thousand ground lookups, so they
+  // are worked out while the title is still up (prewarm) and only looked up when the film starts.
+  const spotCache = new Map();
+  function spotsFor(site, C, D, N, P) {
+    const key = site.x.toFixed(1) + ',' + site.z.toFixed(1); if (spotCache.has(key)) { const q = spotCache.get(key); return { camA: q.camA.clone(), camB: q.camB.clone(), sideA: q.sideA }; }
     // camera spots: pick the side with fewer trees
     const pickSide = (a, b, hh) => { const p1 = P(a).addScaledVector(N, hh), p2 = P(a).addScaledVector(N, -hh); return treesAt(p1.x, p1.z) <= treesAt(p2.x, p2.z) ? 1 : -1; };
     const sideA = pickSide(-400, 0, 170), sideB = -sideA;
@@ -122,6 +119,17 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
     { const want = [[-700, 150], [-450, 70], [-250, 25], [-140, 8]]; let best = -1, pick = null;
       search2: for (const h of [9, 16, 4.5, 26, 40]) for (const sd of [sideA, -sideA]) for (const dd of [170, 120, 230]) { const c = P(-400).addScaledVector(N, dd * sd), g = groundH(c.x, c.z); c.y = Math.max(g, 0) + h; const n = sees(c, want); if (n > best) { best = n; pick = c; if (n === want.length) break search2; } }
       if (pick) camA.copy(pick); }
+    spotCache.set(key, { camA: camA.clone(), camB: camB.clone(), sideA }); return { camA, camB, sideA };
+  }
+  out.play = ({ site, startLoc, onDone }) => {
+    if (out.active) return;
+    out.active = true; if (linger) { linger.smoke.dispose(scene); linger.fire.dispose(scene); if (linger.flames) linger.flames.dispose(); linger = null; out.linger = false; }
+    const C = new V3(site.x, 0, site.z), yaw = (site.yaw || 0) + yawFix, D = new V3(Math.cos(yaw), 0, Math.sin(yaw)), N = new V3(-D.z, 0, D.x);
+    const gC = groundH(C.x, C.z); C.y = gC;
+    const gOf = (s) => Math.max(0, groundH(C.x + D.x * s, C.z + D.z * s));
+    const P = (s) => new V3(C.x + D.x * s, 0, C.z + D.z * s);
+    const V0 = 82, S0 = -900, STD = -130, SL = 130, ACC = V0 * V0 / (2 * SL), T_TD = (STD - S0) / V0, T_SL = V0 / ACC, T_STOP = T_TD + T_SL, T_CUT = 9.0, T_EXP = T_STOP + 0.35, T_C = T_EXP + 3.3, T_FADE = T_C + 5.4, T_END = T_FADE + 1.3, TS = 2.6;
+    const { camA, camB, sideA } = spotsFor(site, C, D, N, P);      // (found while the title was up: prewarm())
     const plane = out._plane || buildPlane(); out._plane = null; scene.add(plane.root);      // (the one built while the title was up, if there is one: no build at the start of the film)
     const smoke = new Cloud(scene, 1500, false), fire = new Cloud(scene, 900, true);
     const wreck = (site.id && scene.getObjectByName(site.id)) || scene.getObjectByName('plane'); if (wreck) { wreck.visible = false; wreck.userData.hide = true; }
@@ -415,6 +423,8 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
   out.prewarm = (site) => {
     try {
       if (!game.renderer || !site || out._warmed) return; out._warmed = true; const yaw = (site.yaw || 0) + yawFix, D = new V3(Math.cos(yaw), 0, Math.sin(yaw)), C = new V3(site.x, groundH(site.x, site.z), site.z);
+      { const N = new V3(-D.z, 0, D.x), P = (q) => new V3(C.x + D.x * q, 0, C.z + D.z * q); spotsFor(site, new V3(site.x, groundH(site.x, site.z), site.z), D, N, P); }      // the film's camera spots, now rather than at Start
+      { const c1 = new Cloud(scene, 4, false), c2 = new Cloud(scene, 4, true); out._warmClouds = [c1, c2]; }      // their shader is built in the views drawn below
       const p0 = camera.position.clone(), q0 = camera.quaternion.clone(), plane = buildPlane(); plane.root.position.set(C.x, C.y + 6, C.z); scene.add(plane.root);
       const mats = [new THREE.MeshStandardMaterial({ color: 0xc9ced2, roughness: 0.55, metalness: 0.4 }), new THREE.MeshStandardMaterial({ color: 0x1b1d1f, roughness: 0.9 })], boxes = mats.map((m, i) => { const b = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), m); b.position.set(C.x + i * 2, C.y + 3, C.z); scene.add(b); return b; });
       const wreck = (site.id && scene.getObjectByName(site.id)) || scene.getObjectByName('plane'), wv = wreck ? wreck.visible : false; if (wreck) wreck.visible = true;
@@ -422,6 +432,7 @@ export function makeCrash(game, { yawFix = 0 } = {}) {
       for (const [k, h, up] of [[-400, 170, 5], [-120, 60, 4], [-36, 34, 2], [0, 34, 12], [0, 4, 3]]) { camera.position.set(C.x + D.x * k - D.z * h, groundH(C.x + D.x * k - D.z * h, C.z + D.z * k + D.x * h) + up, C.z + D.z * k + D.x * h); camera.lookAt(C.x, C.y + 3, C.z); camera.updateMatrixWorld(); game.renderer.render(scene, camera); }
       for (let i = 0; i < 8; i++) { const an = i / 8 * Math.PI * 2, ex = C.x - D.x * 17, ez = C.z - D.z * 17; camera.position.set(ex, groundH(ex, ez) + 1.7, ez); camera.lookAt(ex + Math.cos(an) * 30, groundH(ex, ez) + 2, ez + Math.sin(an) * 30); camera.updateMatrixWorld(); game.renderer.render(scene, camera); }
       if (_pb) game.post.unbind();
+      if (out._warmClouds) { for (const c of out._warmClouds) { scene.remove(c.points); c.geo.dispose(); } out._warmClouds = null; }
       if (wreck) wreck.visible = wv; scene.remove(plane.root); out._plane = plane; for (const b of boxes) { scene.remove(b); b.geometry.dispose(); } camera.position.copy(p0); camera.quaternion.copy(q0); camera.updateMatrixWorld();
       // make the graphics card actually finish that work now (otherwise it lands on the first frame after the Enter button appears)
       try { const gl = game.renderer.getContext(); gl.finish(); gl.readPixels(0, 0, 1, 1, gl.RGBA, gl.UNSIGNED_BYTE, new Uint8Array(4)); } catch (e2) { /* not essential */ }

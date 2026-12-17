@@ -282,7 +282,7 @@ export function makeStory(game, ctx) {
       sayNow('You gave your word. Six crystals for the altar, and the soldiers\' house burned to the ground.', 5200, 'think');
       say('Several goals will show on the map. Press Y to choose which one the marker follows.', 4600, 'tip');
       advance(ST.SHARDS); save();
-      setTimeout(() => { if (game.ui) game.ui.say('Left at the foot of the altar, wrapped in oilcloth: a 40 mm grenade launcher and a box of shells. A gift, or a warning. Now you can hit them from far away (slot ' + (game.weapons.slotOf ? game.weapons.slotOf('launcher') + 1 : 1) + ').', 5200, 'nar'); }, 7000);
+      setTimeout(() => { if (game.ui) game.ui.say('Left at the foot of the altar, wrapped in oilcloth: a 40 mm grenade launcher and a box of shells. A gift, or a warning. Now you can hit them from far away.', 6200, 'nar'); game.ui.say('Grenade launcher: weapon slot ' + (game.weapons.slotOf ? game.weapons.slotOf('launcher') + 1 : 1) + '.', 2600, 'tip'); }, 7000);
     };
     // he puts his shoulder to it. Stone grinds; the seam of the door splits with light, and the light takes everything
     if (audio.templeDoor) audio.templeDoor(); game.shakeT = Math.max(game.shakeT || 0, 0.7);

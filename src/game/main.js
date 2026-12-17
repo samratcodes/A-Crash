@@ -434,11 +434,11 @@ async function boot() {
     game.dead = false; health.hp = health.max; health.inv = 2; health.hinted = false; $('dead').classList.remove('show');
     shop.revive();       // you come round rested: stamina back to a working level and at least one ration in the bag, so death never leaves you starving with no way to eat
     const rs = story.respawnSpot();
-    if (rs) { game.tele(rs.x, rs.z, rs.dim, 0); wraiths.reset(); animals.calm(); ui.say('You come to, a little way from where you fell.', 3200); weapons.onDeath(); return; }
+    if (rs) { game.tele(rs.x, rs.z, rs.dim, 0); wraiths.reset(); animals.calm(); ui.say('You come to, a little way from where you fell.', 3200, 'nar'); weapons.onDeath(); return; }
     if (dimension.dim) { dimension.setDim(0, true); game.forceTerrain = 1; for (const f of fields) f.update(cab.x, cab.z, true); }
     const x = cab.x + Math.cos(cab.yaw) * 9, z = cab.z + Math.sin(cab.yaw) * 9;
     player.teleport(x, z, Math.atan2(-(cab.x - x), -(cab.z - z))); player.pitch = 0; player.vel.set(0, 0, 0); animals.calm(); wraiths.reset();
-    ui.say('You wake up beside the old cabin. Keep your distance from the wild animals.', 3600); weapons.onDeath();
+    ui.say('You wake up beside the old cabin. Keep your distance from the wild animals.', 3600, 'nar'); weapons.onDeath();
   }
   animals.hurt = hurtPlayer; dinos.hurt = hurtPlayer; game.hurt = hurtPlayer;
   dinos.onAlert = (a) => { if (alertCool > 0) return; const m = a.kind === 'trex' ? 'A Tyrannosaurus has spotted you. RUN!' : a.kind === 'raptor' ? 'Raptors! They hunt in packs. Keep moving!' : ''; if (m) { alertCool = 7; ui.toast(m, 3600); } };
@@ -847,7 +847,7 @@ async function boot() {
     wet += (clamp((wth - 0.5) * 2, 0, 1) - wet) * Math.min(1, sdt * (wth > 0.5 ? 0.15 : 0.03)); U.uWet.value = wet;
     const a = U.uAmbient.value;
     structures.update(t, { night, amb: [a.x, a.y, a.z] });
-    sites.update(t, { night }); dinoWorld.update(t, { night }); ruins.update(t, { night, x: pos.x, z: pos.z });
+    sites.update(t, { night }); dinoWorld.update(t, { night }); ruins.update(t, { night, x: pos.x, z: pos.z, cx: camPos.x, cz: camPos.z });
     { const am = [a.x, a.y, a.z]; volcano.update(t, night, am); }
     pool.update(camPos, sdt || 0.016);
     { const fz = force || game.forceTerrain; game.forceTerrain = 0; terrain.update(pos, fz ? 999 : 4); }

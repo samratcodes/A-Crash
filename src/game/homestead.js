@@ -407,9 +407,18 @@ export function makeHomestead(scene, { world, groundH, player, animals, weapons,
           if (R.rearT > 0) { R.rearT = Math.max(0, R.rearT - dt); R.v *= Math.pow(0.02, dt); m.rearing = R.rearT; } else m.rearing = 0;
           jumpCourse(px, pz, lift, R, dt);
           m.jv = m.lift ? player.vel.y : 0; if (!R.gather) m.jp = (m.jp || 0) + ((m.airborne ? Math.max(-0.3, Math.min(0.5, player.vel.y * 0.075)) : 0) - (m.jp || 0)) * Math.min(1, dt * 4.5);      // nose up as it takes off, level over the top, nose down coming in to land
-          if (lift > 0.35) { R.air = true; R.vy = player.vel.y; } else if (R.air) { R.air = false; const hit = Math.max(0, -(R.vy || 0)), k2 = Math.max(0.25, Math.min(1, hit / 13)); R.sqV = -2.6 * k2; if (audio.thud) audio.thud(0.6 + 0.6 * k2); game.shakeT = Math.max(game.shakeT || 0, 0.04 + 0.05 * k2); if (weapons.impact) weapons.impact(px, groundH(px, pz) + 0.1, pz, 1.6);
+          if (lift > 0.35) { R.air = true; R.vy = player.vel.y; } else if (R.air) { R.air = false;
+            // the landing. The harder it comes down, the deeper horse and rider sink and the slower they come back up, the louder the ground
+            // answers and the wider the dust: off a height the view slams down and nods, the hooves clatter, the horse grunts and loses its stride
+            const hit = Math.max(0, -(R.vy || 0)), k2 = Math.max(0.25, Math.min(1, hit / 13)), w = Math.max(0, Math.min(1, (hit - 4) / 12)), gy = groundH(px, pz);
+            R.sqV = -2.6 * k2 - 4.4 * w; R.sqMax = 0.4 + 0.4 * w; R.sqK = 70 - 34 * w;
+            if (audio.thud) { audio.thud(0.6 + 0.6 * k2 + 0.3 * w); if (w > 0.3) setTimeout(() => audio.thud(0.45 + 0.8 * w), 75); }
+            game.shakeT = Math.max(game.shakeT || 0, 0.04 + 0.05 * k2 + 0.34 * w * w);
+            if (weapons.impact) { weapons.impact(px, gy + 0.1, pz, 1.6 + 1.3 * w); const n = Math.round(2 + 10 * w); for (let i = 0; i < n; i++) { const a = (i / n) * Math.PI * 2 + Math.random() * 0.5, r = 1.0 + 1.6 * w * (0.4 + 0.6 * Math.random()), x = px + Math.cos(a) * r, z = pz + Math.sin(a) * r; weapons.impact(x, groundH(x, z) + 0.1, z, 1.1 + 1.5 * w); } }
+            if (w > 0.2) { if (audio.step) for (let i = 0; i < 4; i++) setTimeout(() => audio.step('dirt', 0.7 + 0.7 * w, false), 55 + i * 60); if (audio.call && hit <= 15) audio.call('snort', 3, 0); R.v *= 1 - 0.34 * w; }
             if (hit > 15) { const hard = hit > 21; R.v *= hard ? 0.3 : 0.62; game.shakeT = Math.max(game.shakeT || 0, hard ? 0.3 : 0.16); if (audio.call) audio.call('whinny', hard ? 5 : 3, 0); if (hard && game.hurt) game.hurt(Math.min(30, (hit - 21) * 2.5 + 6), px, pz, 'fall'); say(hard ? 'A hard landing. Your horse stumbles.' : 'A heavy landing.', 1800); } }
-          R.sqV = (R.sqV || 0) + (-(R.sq || 0) * 70 - (R.sqV || 0) * 13) * dt; R.sq = Math.max(-0.4, Math.min(0.1, (R.sq || 0) + R.sqV * dt)); m.squat = -R.sq; player.rideDip = -R.sq;
+          R.sqK = Math.min(70, (R.sqK || 70) + dt * 40);
+          R.sqV = (R.sqV || 0) + (-(R.sq || 0) * R.sqK - (R.sqV || 0) * 13) * dt; R.sq = Math.max(-(R.sqMax || 0.4), Math.min(0.1, (R.sq || 0) + R.sqV * dt)); m.squat = -R.sq; player.rideDip = -R.sq;
           // hoofbeats in time with the pace, and dust kicked up at a gallop
           // hoofbeats in time with the stride: a two-beat trot, and at a gallop the rolling three-beat drum of a racehorse
           R.hoof -= dt * (0.9 + real * (real > 9 ? 0.2 : 0.42)); if (R.hoof <= 0 && real > 0.8 && !R.air) { R.hoof = 1; if (audio.step) { const k2 = 0.6 + pace * 0.8; audio.step('grass', k2, false); if (real > 9) { setTimeout(() => audio.step('grass', k2 * 0.85, false), 75); setTimeout(() => audio.step('grass', k2 * 1.1, false), 150); } } }

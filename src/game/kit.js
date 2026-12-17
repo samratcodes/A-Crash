@@ -11,6 +11,19 @@ import { makeFlames } from './flames.js';
 export const TAU = Math.PI * 2;
 export { boxG, cylG, Parts, mulberry32, makeTorch };
 // (solid, opaque kit materials wear a grain: skin.js relief)
+/** troop-seat webbing: red nylon straps woven on a frame, the wall showing through between them (drawn once, at the kit's first build) */
+function webTex() {
+  if (typeof document === 'undefined') return null;
+  const c = document.createElement('canvas'); c.width = 256; c.height = 128; const x = c.getContext('2d');
+  x.clearRect(0, 0, 256, 128);
+  const strap = (px, py, w, h, horiz) => { const gr = horiz ? x.createLinearGradient(0, py, 0, py + h) : x.createLinearGradient(px, 0, px + w, 0);
+    gr.addColorStop(0, '#5e1a12'); gr.addColorStop(0.5, '#9c3020'); gr.addColorStop(1, '#5a1810'); x.fillStyle = gr; x.fillRect(px, py, w, h);
+    x.fillStyle = 'rgba(0,0,0,.18)'; for (let k = horiz ? px : py; k < (horiz ? px + w : py + h); k += 3) { if (horiz) x.fillRect(k, py, 1, h); else x.fillRect(px, k, w, 1); } };
+  for (let k = 0; k < 32; k++) strap(k * 8 + 1, 0, 6, 128, false);                   // the uprights, close together
+  for (const py of [2, 30, 58, 86, 114]) strap(0, py, 256, 7, true);               // and the bands woven across them
+  x.fillStyle = 'rgba(20,12,8,.25)'; for (let k = 0; k < 40; k++) { x.beginPath(); x.arc(Math.random() * 256, Math.random() * 128, 4 + Math.random() * 12, 0, Math.PI * 2); x.fill(); }   // soot
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4; return t;
+}
 export const stdMat = (color, rough = 0.95, extra = {}) => { const m = new THREE.MeshStandardMaterial({ color, roughness: rough, ...extra }); return extra.transparent ? m : relief(m, { k: (extra.metalness || 0) > 0.3 ? 0.3 : 0.22 }); };
 /** A flat burn mark of radius R (lying in the xz plane): rings of soot, darkest at the heart, fading to nothing at a ragged edge.
  *  The colour carries the alpha (rgba vertex colours), for the 'scorch' material. */
@@ -66,7 +79,7 @@ export function makeKit(scene, ctx) {
     glowViolet: new THREE.MeshBasicMaterial({ color: 0xb48cff }),
     paintD: stdMat(0xb9c4c9, 0.5, { metalness: 0.45, side: THREE.DoubleSide }), rustD: stdMat(0x7b4a2e, 0.85, { metalness: 0.4, side: THREE.DoubleSide }),
     tar: stdMat(0x07080a, 0.12, { metalness: 0.3 }), boneD: stdMat(0xd8cdb0, 0.85, { side: THREE.DoubleSide }), gold: stdMat(0xd8a73a, 0.35, { metalness: 0.85 }),
-    skin: stdMat(0x7a5a45, 0.9), webbing: stdMat(0x5a231c, 1, { side: THREE.DoubleSide }),
+    skin: stdMat(0x7a5a45, 0.9), webbing: stdMat(0xffffff, 1, { side: THREE.DoubleSide, map: webTex(), alphaTest: 0.5 }),
     // a burn mark on the ground: soot at the heart fading out into the grass (its see-through edge is in the geometry: scorchGeo)
     scorch: new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 1, transparent: true, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 }),
     concrete: cc ? weather(new THREE.MeshStandardMaterial({ map: cc.albedo, normalMap: cc.normal, color: 0xc4c4bc, roughness: 0.97 })) : stdMat(0x9b9d95, 0.97), concreteD: cc ? weather(new THREE.MeshStandardMaterial({ map: cc.albedo, normalMap: cc.normal, color: 0x8a8a84, roughness: 0.98 })) : stdMat(0x6a6c66, 0.97), hazard: stdMat(0xd2ac1c, 0.7), glowRed: new THREE.MeshBasicMaterial({ color: 0xff3b30 }), tank: stdMat(0xa8d4c8, 0.05, { metalness: 0.1, transparent: true, opacity: 0.28, side: THREE.DoubleSide }), leaf: stdMat(0x2f4a24, 1, { side: THREE.DoubleSide }),
@@ -85,7 +98,7 @@ export function makeKit(scene, ctx) {
     const ramp = (lx0, lx1, lz, hz, ya, yb) => { const [x, z] = W((lx0 + lx1) / 2, lz); const o = { x, z, hx: Math.abs(lx1 - lx0) / 2, hz, c: lx1 >= lx0 ? c : -c, s: lx1 >= lx0 ? s : -s, y0: ya, y1: yb, br: Math.hypot(Math.abs(lx1 - lx0) / 2, hz) }; S.ramps.push(o); return o; };
     const done = (parent, keys) => { for (const [k, m, cast] of keys) { const mesh = P.mesh(k, mats[m] || m, cast !== false); if (mesh) parent.add(mesh); } };
     /** Finishes every material key that was used (key -> mats[key]); keys listed in `noCast` don't cast shadows. */
-    const finish = (parent = group, noCast = ['moss', 'ash', 'scorch', 'dirt', 'tar', 'glowCyan', 'glowGold', 'glowGreen', 'glowOrange', 'glowViolet']) => { for (const k of Object.keys(P.m)) { const mesh = P.mesh(k, mats[k], !noCast.includes(k)); if (mesh) parent.add(mesh); } };
+    const finish = (parent = group, noCast = ['moss', 'ash', 'scorch', 'dirt', 'tar', 'glowCyan', 'glowGold', 'glowGreen', 'glowOrange', 'glowViolet']) => { for (const k of Object.keys(P.m)) { const mesh = P.mesh(k, mats[k], !noCast.includes(k)); if (mesh) { mesh.userData.kit = 1; parent.add(mesh); } } };
     return { c, s, P, y0, W, gy, put, box, colBox, colCirc, floor, ramp, done, finish, phi, ox, oz };
   }
   /** Billboard-free sign / plaque mesh on a post-less plane. */

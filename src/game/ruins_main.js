@@ -139,13 +139,20 @@ function plane(kit, e, out) {
       for (let lx = -9.4; lx <= 6.6; lx += 1.25) st.put('metal', boxG(0.035, 0.46, 0.035, 1), lx, FL + 0.23, lz - sd * 0.22);
       for (let lx = -9.2; lx <= 6.2; lx += 0.78) { if (R() < 0.55) continue; W2.push({ x: lx, z: lz - sd * 0.05, ry: sd > 0 ? Math.PI : 0 }); }
     }
-    for (const [lx, lz, ry] of [[-6.2, 0.3, 0.6], [-5.1, -0.2, 1.9], [2.4, 0.4, 0.3]]) { st.put('crate2', boxG(0.9, 0.55, 0.6, 0.8), lx, FL + 0.28, lz, ry, 0, (R() - 0.5) * 0.3); }      // ammunition boxes thrown loose
+    // ammunition boxes thrown loose: olive steel with a darker lid, latches and a carrying handle at each end
+    for (const [lx, lz, ry] of [[-6.2, 0.3, 0.6], [-5.1, -0.2, 1.9], [2.4, 0.4, 0.3]]) { const c2 = Math.cos(ry), s2 = Math.sin(ry), P = (ox, oz) => [lx + ox * c2 + oz * s2, lz - ox * s2 + oz * c2];
+      st.put('crate2', boxG(0.9, 0.5, 0.6, 0.8), lx, FL + 0.25, lz, ry); st.put('black', boxG(0.93, 0.07, 0.63, 0.8), lx, FL + 0.535, lz, ry);
+      for (const e of [-1, 1]) { const [hx, hz] = P(e * 0.47, 0); st.put('metal', boxG(0.03, 0.05, 0.26, 1), hx, FL + 0.4, hz, ry); const [kx, kz] = P(e * 0.24, 0.31); st.put('metal', boxG(0.07, 0.1, 0.025, 1), kx, FL + 0.47, kz, ry); } }
     const hg = new THREE.Group(), [wx, wz] = st.W(0, 0); hg.position.set(wx, 0, wz); hg.rotation.y = -st.phi; g.add(hg);
     const WHO = ['male_adult_05', 'business_male_02', 'pilot_male_01'], sat = W2.slice(0, 12); sat.push({ x: 8.35, z: 0.7, ry: Math.PI / 2 });      // twelve of the platoon, and the pilot at the controls
     loadPeople(WHO).then(() => { sat.forEach((q, i) => { const b = person(WHO[i % 3], { burnt: true, soldier: 'a', helmet: i % 3 !== 1, pose: 'sleep', nod: 0.4 + (i % 4) * 0.12, loll: (i % 2 ? -1 : 1) * (0.3 + (i % 3) * 0.2) }); if (!b) return; b.position.set(q.x, FL, q.z); b.rotation.y = q.ry; b.traverse((n) => { n.castShadow = false; }); hg.add(b); bakePose(b); }); fuseLike(hg); if (globalThis.__warmObj) globalThis.__warmObj(hg); });      // thirteen figures, a dozen draws
   }
   st.colBox(-1.5, 1.5, 8.6, 0.36, FL + 1.0); st.colBox(-1.5, -1.5, 8.6, 0.36, FL + 1.0);                 // the seats along the walls; the middle of the hold stays clear
-  st.put('crate', boxG(1.1, 0.7, 0.8, 1), -3.2, FL + 0.35, 0.2, 0.4, 0, 0.2);                               // a pallet crate broken loose, across the deck
+  // a pallet crate broken loose, across the deck: planks on battens, on its pallet
+  { const lx = -3.2, lz = 0.2, ry = 0.4, c2 = Math.cos(ry), s2 = Math.sin(ry), P = (ox, oz) => [lx + ox * c2 + oz * s2, lz - ox * s2 + oz * c2];
+    st.put('crate', boxG(1.1, 0.62, 0.8, 1), lx, FL + 0.43, lz, ry); st.put('woodDark', boxG(1.2, 0.12, 0.9, 1), lx, FL + 0.06, lz, ry);
+    for (const e of [-1, 1]) for (const yy of [0.2, 0.62]) { const [bx, bz] = P(0, e * 0.415); st.put('woodDark', boxG(1.14, 0.07, 0.03, 1), bx, FL + yy, bz, ry); }
+    for (const e of [-1, 1]) { const [bx, bz] = P(e * 0.565, 0); st.put('woodDark', boxG(0.03, 0.62, 0.1, 1), bx, FL + 0.43, bz, ry); } }
   const ny = FL + 1.05; st.put('black', boxG(0.7, 0.95, 1.6, 1), 10.4, FL + 0.5, 0); st.colBox(10.4, 0, 0.4, 0.9, FL + 1.0);
   st.put('glowGreen', boxG(0.06, 0.3, 0.7, 1), 10.02, FL + 0.8, 0);
   tick.push(H.lantern(st, g, 9.4, 0, FL + 1.5, { glow: 'glowGreen', color: 0x78ff9a, base: 5, dist: 12, day: 0.6, size: 0.06 }));

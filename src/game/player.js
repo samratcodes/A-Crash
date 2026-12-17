@@ -354,6 +354,8 @@ export class Player {
     cam.position.set(pos.x + rx * bobX, pos.y + bobY + (this.thirdK > 0.5 ? 0 : this.dip), pos.z + rz * bobX);
     if (this.mount && this.ride && (this.thirdK || 0) < 0.99) { const f = 1 - (this.thirdK || 0); cam.position.x += this.ride.dx * 0.3 * f; cam.position.z += this.ride.dz * 0.3 * f; cam.position.y += 0.5 * f; }   // first person in the saddle: sit tall enough to see over the horse's neck
     let kp = 0, kr = 0;
+    // in the saddle a landing is felt in first person too: the view sinks with the horse and nods forward, then comes back up
+    if (this.mount && this.rideDip && (this.thirdK || 0) < 0.99) { const f = 1 - (this.thirdK || 0); cam.position.y -= this.rideDip * 0.75 * f; kp -= this.rideDip * 0.22 * f; }
     if (this.knockT > 0) { this.knockT -= dt; const T = this.knockD || 1, u = 1 - Math.max(0, this.knockT) / T, k = u < 0.12 ? u / 0.12 : u > 0.5 ? Math.max(0, (1 - u) / 0.5) : 1, e = k * k * (3 - 2 * k); cam.position.y -= 0.72 * e; kp = 0.26 * e; kr = (this.knockS || 1) * 0.38 * e; }      // knocked down: the view drops, tips over and looks up at what did it, then you get back up
     cam.rotation.set(this.pitch + kp, this.yaw, this.roll + kr, 'YXZ');
     // third person: the camera pulls back over the right shoulder (and never goes under the ground)

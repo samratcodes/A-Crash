@@ -31,7 +31,7 @@ function person(name, o = {}) {
     if (n.isMesh) { n.frustumCulled = false; if (n.material.normalScale) n.material.normalScale.set(0.6, 0.6);
       if (o.soldier && /_body$/i.test(n.material.name)) { n.material = n.material.clone(); n.material.map = soldierMap((/^f\d/i.test(n.material.name) ? 'f' : '') + o.soldier); n.material.needsUpdate = true; }      // in uniform
       if (o.helmet && /opacity/i.test(n.material.name)) n.visible = false;                                                                                            // hair under the helmet
-      if (o.burnt) { n.material = n.material.clone(); n.material.color.setHex(/opacity/i.test(n.material.name) ? 0x0c0a09 : 0x231a14); n.material.roughness = 1; n.material.emissive = new THREE.Color(0x000000); } }
+      if (o.burnt) { n.material = n.material.clone(); n.material.color.setHex(/opacity/i.test(n.material.name) ? 0x16120f : 0x3a3029); n.material.roughness = 1; n.material.emissive = new THREE.Color(0x000000); } }
   });
   const g = new THREE.Group(); g.add(root); g.updateMatrixWorld(true);
   const box = new THREE.Box3().setFromObject(root), k = (o.height || (/female/.test(name) ? 1.68 : 1.8)) / Math.max(0.01, box.max.y - box.min.y); root.scale.multiplyScalar(k); root.position.y = -box.min.y * k; root.position.x = -(box.min.x + box.max.x) / 2 * k; root.position.z = -(box.min.z + box.max.z) / 2 * k; g.updateMatrixWorld(true);
@@ -61,7 +61,7 @@ function kitGeo() {
   KITG = { helmet: mergeGeo([dome, rim]), strap, pack: mergeGeo([pack, roll, pouch]), rifle: mergeGeo(rf) };
   return KITG;
 }
-const KITM = { burnt: new THREE.MeshStandardMaterial({ color: 0x1c1a17, roughness: 1 }), helmet: new THREE.MeshStandardMaterial({ color: 0x4b5236, roughness: 0.85, metalness: 0.05 }), strap: new THREE.MeshStandardMaterial({ color: 0x2a2a22, roughness: 0.9 }), pack: new THREE.MeshStandardMaterial({ color: 0x565a3e, roughness: 0.95 }), rifle: new THREE.MeshStandardMaterial({ color: 0x1c1d1e, roughness: 0.5, metalness: 0.6 }) };
+const KITM = { burnt: new THREE.MeshStandardMaterial({ color: 0x2e2a25, roughness: 1 }), helmet: new THREE.MeshStandardMaterial({ color: 0x4b5236, roughness: 0.85, metalness: 0.05 }), strap: new THREE.MeshStandardMaterial({ color: 0x2a2a22, roughness: 0.9 }), pack: new THREE.MeshStandardMaterial({ color: 0x565a3e, roughness: 0.95 }), rifle: new THREE.MeshStandardMaterial({ color: 0x1c1d1e, roughness: 0.5, metalness: 0.6 }) };
 /** hang `obj` on `bone` so that, in the pose the figure has now, it sits at the bone's world position + `off` (metres, the figure's own frame) */
 function hang(g, bone, obj, off, rx = 0, rz = 0) {
   if (!bone) return; g.updateMatrixWorld(true);

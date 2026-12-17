@@ -219,6 +219,96 @@ function tailParts(tail, { paint, paintD, stripe }, add) {
 /** The same aircraft after the crash, for the wreck on the island: belly on the ground (y = -2 is ground level), the hull intact from the nose
  *  back to an open break 11 m behind the wing (the way in), a gash torn in one shoulder, one wing snapped off and lying beside it, the outer
  *  engine burnt out, and the tail section thrown clear with its fin still standing. Same frame as buildPlane: nose +z, up +y. */
+// ---- the hold of the wreck, dressed as a transport's hold is: a rib every 55 cm, quilted insulation between them, pipes and cable runs and
+// the static lines along the roof, caged lights (most dead, one red emergency lamp still burning), a treadplate deck with two roller
+// tracks and its tie-down rings. Where the roof tore open on the starboard shoulder the ribs end in torn stubs, the insulation and the
+// cables hang down into the hold, and daylight falls in. Wreck frame: nose +z, port +x, up +y; the deck is at y = -1.1.
+const canvasTex = (w, h, draw, rep = [1, 1]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rep[0], rep[1]); t.anisotropy = 4; return t; };
+const rnd = (() => { let s = 7; return () => { s = (s * 16807) % 2147483647; return s / 2147483647; }; })();
+function quiltTex() {
+  return canvasTex(256, 256, (x, w, h) => {
+    // a padded blanket in squares, each square stitched corner to corner: pale grey-green cloth, a soft shadow down every seam, and the
+    // smoke of the fire darkening it from above
+    x.fillStyle = '#a9ad9d'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4; i++) for (let j = 0; j < 4; j++) { const x0 = i * 64, y0 = j * 64, gr = x.createLinearGradient(x0, y0, x0 + 64, y0 + 64);
+      gr.addColorStop(0, '#b8bcad'); gr.addColorStop(0.5, '#a3a797'); gr.addColorStop(1, '#8b8f80'); x.fillStyle = gr; x.fillRect(x0, y0, 64, 64);
+      x.strokeStyle = 'rgba(70,72,62,.5)'; x.lineWidth = 1.5; x.setLineDash([3, 3]); x.beginPath(); x.moveTo(x0 + 4, y0 + 4); x.lineTo(x0 + 60, y0 + 60); x.moveTo(x0 + 60, y0 + 4); x.lineTo(x0 + 4, y0 + 60); x.stroke(); x.setLineDash([]);
+      x.fillStyle = 'rgba(255,255,255,.07)'; x.fillRect(x0 + 3, y0 + 3, 58, 3); }
+    x.strokeStyle = 'rgba(48,50,43,.8)'; x.lineWidth = 3; for (let v = 0; v <= 256; v += 64) { x.beginPath(); x.moveTo(v, 0); x.lineTo(v, h); x.stroke(); x.beginPath(); x.moveTo(0, v); x.lineTo(w, v); x.stroke(); }
+    const sm = x.createLinearGradient(0, 0, w, 0); sm.addColorStop(0, 'rgba(30,26,22,.18)'); sm.addColorStop(0.5, 'rgba(30,26,22,.04)'); sm.addColorStop(1, 'rgba(30,26,22,.2)'); x.fillStyle = sm; x.fillRect(0, 0, w, h);
+  });
+}
+function treadTex() {
+  return canvasTex(128, 128, (x, w, h) => {
+    x.fillStyle = '#5d6163'; x.fillRect(0, 0, w, h);
+    for (let i = 0; i < 8; i++) for (let j = 0; j < 8; j++) { const cx = i * 16 + 8, cy = j * 16 + 8, a = (i + j) % 2 ? 0.6 : -0.6;
+      x.save(); x.translate(cx, cy); x.rotate(a); x.fillStyle = '#82878a'; x.fillRect(-6, -1.6, 12, 3.2); x.fillStyle = '#3e4143'; x.fillRect(-6, 1.6, 12, 1.2); x.restore(); }
+    for (let k = 0; k < 40; k++) { x.fillStyle = `rgba(20,18,15,${0.05 + rnd() * 0.12})`; x.beginPath(); x.arc(rnd() * w, rnd() * h, 3 + rnd() * 14, 0, Math.PI * 2); x.fill(); }
+  });
+}
+/** a loft with texture coordinates: u along the arc and v along the hull, both in tiles of `tile` metres */
+function loftUV(table, z0, z1, o = {}, tile = 0.55) {
+  const g = loft(table, z0, z1, o), p = g.attributes.position, uv = new Float32Array(p.count * 2), { a0 = 0, a1 = 360, seg = 32 } = o, closed = a1 - a0 >= 359.9, n = closed ? seg : seg + 1;
+  for (let i = 0; i < p.count; i++) { const j = i % n; uv[i * 2] = ((a0 + (a1 - a0) * (j / seg)) * DEG * 2.1) / tile; uv[i * 2 + 1] = p.getZ(i) / tile; }
+  g.setAttribute('uv', new THREE.BufferAttribute(uv, 2)); return g;
+}
+function dressHold(g) {
+  const M = (c, r, m, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, ...o });
+  const quilt = M(0xa4a69b, 1, 0, { map: quiltTex(), side: THREE.DoubleSide }), frameM = M(0x5d6459, 0.65, 0.35), pipeM = M(0x8e9290, 0.45, 0.6), cableM = M(0x1c1e1f, 0.8, 0.1);
+  const tread = M(0xa9abab, 0.7, 0.5, { map: treadTex() }), dark = M(0x2a2d2e, 0.7, 0.4), lensOn = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(1.5, 1.38, 1.15) }), lensOff = M(0x3a3c3a, 0.4, 0.1), redLamp = new THREE.MeshBasicMaterial({ color: new THREE.Color().setRGB(2.6, 0.18, 0.08) });
+  tread.map.repeat.set(3.4 / 0.5, 19.4 / 0.5);
+  const put = (geo, mat, x = 0, y = 0, z = 0, rx = 0, ry = 0, rz = 0) => { const m = new THREE.Mesh(geo, mat); m.position.set(x, y, z); m.rotation.set(rx, ry, rz); m.receiveShadow = true; g.add(m); return m; };
+  const R0 = 2.15, FLAT = 0.94, at = (a, r) => { const sn = Math.sin(a * DEG); return [r * Math.cos(a * DEG), r * sn * (sn < 0 ? FLAT : 1)]; };
+  const Z0 = 8.2, Z1 = -10.85, TEAR = [4, -9], torn = (z) => z < TEAR[0] && z > TEAR[1];
+  const WH = [[14, R0, R0, 0], [-11, R0, R0, 0]];
+  // insulation between the ribs: walls and roof, above the deck; none where the roof is gone
+  put(loftUV(WH, Z0, TEAR[0], { a0: -33, a1: 213, seg: 40, grow: -0.075 }), quilt); put(loftUV(WH, TEAR[1], Z1, { a0: -33, a1: 213, seg: 40, grow: -0.075 }), quilt);
+  put(loftUV(WH, TEAR[0], TEAR[1], { a0: -33, a1: 93, seg: 22, grow: -0.075 }), quilt); put(loftUV(WH, TEAR[0], TEAR[1], { a0: 168, a1: 213, seg: 8, grow: -0.075 }), quilt);
+  // the ribs: square-section hoops standing in from the skin; across the tear they end in torn stubs bent out to the sky
+  const ribs = [];
+  const arc = (z, a0, a1, r = R0 - 0.13) => { const pts = []; for (let k = 0; k <= 18; k++) { const [x, y] = at(a0 + (a1 - a0) * k / 18, r); pts.push(new THREE.Vector3(x, y, z)); } return pts; };
+  for (let z = Z0; z > Z1; z -= 0.55) {
+    if (!torn(z)) ribs.push(arc(z, -33, 213));
+    else { const e0 = 95 - 6 * rnd(), e1 = 165 + 6 * rnd(); ribs.push(arc(z, -33, e0)); ribs.push(arc(z, e1, 213));
+      for (const [ae, sd] of [[e0, 1], [e1, -1]]) { const [x, y] = at(ae, R0 - 0.13), [x2, y2] = at(ae + sd * 9, R0 + 0.25); ribs.push([new THREE.Vector3(x, y, z), new THREE.Vector3(x2, y2, z + (rnd() - 0.5) * 0.2)]); } }
+  }
+  const ribGeo = ribs.map((pts) => new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), pts.length > 2 ? 28 : 2, 0.045, 4, false).rotateZ(0));
+  put(mergeGeometries(ribGeo, false), frameM);
+  // stringers: thin strips along the hull between the ribs
+  for (const a of [-20, 20, 50, 130, 160, 200]) for (const [za, zb] of (a > 92 && a < 168 ? [[Z0, TEAR[0]], [TEAR[1], Z1]] : [[Z0, Z1]])) { const [x, y] = at(a, R0 - 0.09), L = za - zb;
+    put(new THREE.BoxGeometry(0.03, 0.05, L), frameM, x, y, (za + zb) / 2, 0, 0, a * DEG); }
+  // along the roof on the port side: a cable tray, three pipes and a bundle of cables; on the starboard side the same pipes, torn off at the tear
+  { const [tx, ty] = at(78, R0 - 0.2); put(new THREE.BoxGeometry(0.32, 0.06, Z0 - Z1), dark, tx, ty, (Z0 + Z1) / 2, 0, 0, -12 * DEG); }
+  for (const [a, r0] of [[62, 0.03], [67, 0.022], [72, 0.018]]) { const [x, y] = at(a, R0 - 0.16); put(new THREE.CylinderGeometry(r0, r0, Z0 - Z1, 8, 1).rotateX(Math.PI / 2), pipeM, x, y, (Z0 + Z1) / 2); }
+  for (const [a, r0] of [[118, 0.03], [124, 0.022]]) for (const [za, zb, end] of [[Z0, TEAR[0] - 0.3, TEAR[0] - 0.3], [TEAR[1] + 0.4, Z1, TEAR[1] + 0.4]]) { const [x, y] = at(a, R0 - 0.16);
+    put(new THREE.CylinderGeometry(r0, r0, za - zb, 8, 1).rotateX(Math.PI / 2), pipeM, x, y, (za + zb) / 2);
+    const sd = end > 0 ? -1 : 1, bend = new THREE.CatmullRomCurve3([new THREE.Vector3(x, y, end), new THREE.Vector3(x * 0.9, y - 0.25, end + sd * 0.35), new THREE.Vector3(x * 0.75, y - 0.75 - rnd() * 0.3, end + sd * 0.55)]);
+    put(new THREE.TubeGeometry(bend, 10, r0, 8, false), pipeM); }
+  { const pts = (z0, z1, sag = 0) => { const a = []; for (let k = 0; k <= 12; k++) { const u = k / 12, [x, y] = at(70 + Math.sin(u * 9) * 0.8, R0 - 0.24); a.push(new THREE.Vector3(x, y - sag * Math.sin(u * Math.PI), z0 + (z1 - z0) * u)); } return a; };
+    for (const [z0, z1, s0] of [[Z0, 2.5, 0.05], [2.5, -3, 0.12], [-3, Z1, 0.07]]) put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts(z0, z1, s0)), 30, 0.04, 6, false), cableM); }
+  // the static lines the paratroopers clip onto: the port one still taut, the starboard one snapped and hanging into the hold
+  put(new THREE.CylinderGeometry(0.009, 0.009, Z0 - Z1, 5, 1).rotateX(Math.PI / 2), pipeM, 0.7, 1.62, (Z0 + Z1) / 2);
+  for (const [za, zb] of [[Z0, 1.2], [Z1, -2.4]]) { const c = new THREE.CatmullRomCurve3([new THREE.Vector3(-0.7, 1.62, za), new THREE.Vector3(-0.7, 1.55, (za * 2 + zb) / 3), new THREE.Vector3(-0.66, 0.9, zb + (za > 0 ? 0.6 : -0.6)), new THREE.Vector3(-0.6, 0.15, zb)]);
+    put(new THREE.TubeGeometry(c, 24, 0.009, 5, false), pipeM); }
+  // cables and insulation hanging down from the edges of the tear
+  for (let k = 0; k < 7; k++) { const z = TEAR[0] - 0.8 - k * 1.7 - rnd() * 0.4, a = k % 2 ? 97 : 163, [x, y] = at(a, R0 - 0.1), L = 0.6 + rnd() * 1.0, sw = (rnd() - 0.5) * 0.4;
+    put(new THREE.TubeGeometry(new THREE.CatmullRomCurve3([new THREE.Vector3(x, y, z), new THREE.Vector3(x * 0.92 + sw * 0.3, y - L * 0.5, z + sw * 0.2), new THREE.Vector3(x * 0.85 + sw, y - L, z + sw * 0.5)]), 10, 0.012 + rnd() * 0.01, 5, false), cableM); }
+  for (const [z, a] of [[2.6, 97], [-0.9, 163], [-4.6, 98], [-7.6, 164]]) { const [x, y] = at(a, R0 - 0.09), w = 0.5, hgt = 0.7 + rnd() * 0.5, pg = new THREE.PlaneGeometry(w, hgt, 3, 6), pp = pg.attributes.position;
+    for (let i = 0; i < pp.count; i++) { const v = (pp.getY(i) + hgt / 2) / hgt; pp.setZ(i, Math.sin((1 - v) * 2.4) * 0.12 * (a > 130 ? -1 : 1)); }
+    pg.translate(0, -hgt / 2, 0); pg.computeVertexNormals(); const m = put(pg, quilt, x * 0.97, y - 0.02, z, 0, Math.PI / 2, (a > 130 ? -1 : 1) * 0.25); m.material.side = THREE.DoubleSide; }
+  // caged lights down the middle of the roof (only two still lit) and a red emergency lamp at each end
+  for (const [z, on] of [[6.9, true], [4.1, false], [1.3, false], [-1.5, true], [-4.3, false], [-7.1, false], [-9.9, true]]) { const y = R0 - 0.16;
+    put(new THREE.CylinderGeometry(0.13, 0.15, 0.07, 14), dark, 0, y, z); put(new THREE.CircleGeometry(0.11, 14), on ? lensOn : lensOff, 0, y - 0.037, z, Math.PI / 2);
+    for (const r of [-1, 1]) put(new THREE.TorusGeometry(0.12, 0.008, 4, 14, Math.PI), dark, 0, y - 0.035, z + r * 0.04, 0, Math.PI / 2, 0); }
+  for (const z of [7.6, -10.4]) { const [x, y] = at(28, R0 - 0.16); put(new THREE.SphereGeometry(0.06, 10, 8, 0, Math.PI * 2, 0, Math.PI / 2), redLamp, x, y, z, 0, 0, Math.PI / 2 + 28 * DEG); }
+  // the deck: treadplate, two roller tracks and a row of tie-down rings either side and down the middle
+  put(new THREE.PlaneGeometry(3.4, 19.4).rotateX(-Math.PI / 2), tread, 0, -1.094, -1.3);
+  const rollers = [], rings = [];
+  for (const x of [-0.58, 0.58]) { put(new THREE.BoxGeometry(0.15, 0.025, 19.2), dark, x, -1.085, -1.3); for (let z = 8.1; z > -10.8; z -= 0.3) rollers.push(new THREE.CylinderGeometry(0.03, 0.03, 0.11, 8).rotateZ(Math.PI / 2).translate(x, -1.07, z)); }
+  for (const x of [-1.28, 0, 1.28]) for (let z = 7.9; z > -10.6; z -= 0.55) rings.push(new THREE.TorusGeometry(0.035, 0.008, 4, 10).rotateX(Math.PI / 2).translate(x, -1.09, z));
+  put(mergeGeometries(rollers, false), pipeM); put(mergeGeometries(rings, false), pipeM);
+}
+
 export function buildWreck() {
   const g = new THREE.Group();
   const M = (c, r, m, o = {}) => new THREE.MeshStandardMaterial({ color: c, roughness: r, metalness: m, side: THREE.DoubleSide, ...o });
@@ -230,7 +320,9 @@ export function buildWreck() {
 
   // hull: whole at the nose and the rear frame, torn open along one shoulder between them
   add(g, loft(WH, 14.0, 4), paint); add(g, loft(WH, 4, -9, { a0: 165, a1: 455, seg: 28 }), paint); add(g, loft(WH, -9, END), paint);
-  add(g, loft(WH, 13.9, END, { grow: -0.05 }), inner).material.side = THREE.BackSide;                                       // darker lining seen from inside
+  inner.side = THREE.BackSide;                                                                                                // darker lining seen from inside; open where the hull is torn, so daylight falls in
+  add(g, loft(WH, 13.9, 4, { grow: -0.05 }), inner); add(g, loft(WH, 4, -9, { a0: 165, a1: 455, seg: 28, grow: -0.05 }), inner); add(g, loft(WH, -9, END, { grow: -0.05 }), inner);
+  dressHold(g);
   add(g, loft(WH, 14.0, 13.15, { grow: 0.012 }), black);
   add(g, loft(WH, 11.5, END, { a0: 205, a1: 335, seg: 14, grow: 0.012 }), paintD);
   for (const [a0, a1] of [[-7, 5], [175, 187]]) add(g, loft(WH, 10.2, END, { a0, a1, seg: 3, grow: 0.02 }), stripe);

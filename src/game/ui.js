@@ -178,16 +178,25 @@ export class UI {
   }
   // ---- GTA-style subtitles: spoken lines are queued; the current objective sits on the same line whenever nobody is speaking.
   // `who` styles a line: 'think' (inner voice), 'nar' (narrator), 'sys' (terminal), 'warn', 'track', or any speaker name for a recorded voice.
-  say(text, ms, who) { if (!text) return; this.subQ.push({ text, who, ms: ms || Math.max(2600, 1400 + text.length * 62) }); }
+  say(text, ms, who) { if (!text) return; this.subQ.push({ text, who, ms: ms || Math.max(2600, 1400 + text.length * 62) }); this.voFetch(text, who); }
   sayNow(text, ms, who) { this.subQ.length = 0; this.subCur = null; this.voStop(); this.say(text, ms, who); }
-  /** the recorded voice of a line, when there is one (vo.js); the line then stays up for as long as it is spoken */
+  /** a queued line's recording starts loading as soon as it is queued, so it plays on time and whole when its turn comes */
+  voFetch(text, who) {
+    if (!text || !VOICED(who) || typeof Audio === 'undefined') return null; const id = voKey(text); if (!voList().has(id)) return null;
+    const C = this.voCache || (this.voCache = new Map()); if (C.has(id)) return C.get(id);
+    try { const a = new Audio(); a.preload = 'auto'; a.src = '/audio/vo/' + id + '.mp3'; C.set(id, a); if (C.size > 12) C.delete(C.keys().next().value); return a; } catch (e) { return null; }
+  }
+  /** the recorded voice of a line, when there is one (vo.js); the line then stays up until it has been spoken to the end */
   voPlay(line) {
     this.voStop(); if (!line || !line.text || !VOICED(line.who)) return;
     const id = voKey(line.text); if (!voList().has(id)) return;
     const vol = clamp(Number(Settings.get('vol', 0.55)) / 0.55, 0, 1); if (vol <= 0) return;
-    try { const a = new Audio('/audio/vo/' + id + '.mp3'); a.volume = Math.min(1, vol); this.voEl = a;
-      a.onloadedmetadata = () => { if (this.subCur === line && isFinite(a.duration)) this.subT = Math.max(this.subT, a.duration + 0.4); };
-      const p = a.play(); if (p && p.catch) p.catch(() => {}); } catch (e) { /* no audio */ }
+    try { const a = (this.voCache && this.voCache.get(id)) || this.voFetch(line.text, line.who) || new Audio('/audio/vo/' + id + '.mp3'); if (this.voCache) this.voCache.delete(id);
+      a.volume = Math.min(1, vol); a.currentTime = 0; this.voEl = a; a.__bad = false; line.vo = a;
+      const fit = () => { if (this.subCur === line && isFinite(a.duration)) this.subT = Math.max(this.subT, a.duration + 0.4); };
+      if (a.readyState >= 1) fit(); else a.onloadedmetadata = fit;
+      a.onerror = () => { a.__bad = true; };
+      const p = a.play(); if (p && p.catch) p.catch(() => { a.__bad = true; }); } catch (e) { /* no audio */ }
   }
   voStop() { if (this.voEl) { try { this.voEl.pause(); } catch (e) { /* ignore */ } this.voEl = null; } }
   /** the pause menu holds the voice where it is, and lets it go on afterwards */
@@ -216,7 +225,8 @@ export class UI {
     const hush = !!(this.g.cine || (this.g.getState && this.g.getState() === 'paused'));
     if (hush !== !!this.hushed) { this.hushed = hush; this.voHold(hush); }
     if (!hush) {
-      if (this.subCur) { this.subT -= dt; if (this.subT <= 0) { this.subCur = null; this.subGap = 0.35; } }
+      if (this.subCur) { this.subT -= dt; const a = this.subCur.vo, talking = a && a === this.voEl && !a.ended && !a.__bad && this.subT > -12;
+        if (this.subT <= 0 && !talking) { this.subCur = null; this.subGap = 0.35; } }
       if (!this.subCur && this.hold > 0) this.hold -= dt;
       else if (!this.subCur && this.subQ.length) { if ((this.subGap = (this.subGap || 0) - dt) <= 0) { this.subCur = this.subQ.shift(); this.subT = this.subCur.ms / 1000; this.voPlay(this.subCur); } }
     }
