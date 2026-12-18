@@ -13,6 +13,9 @@ import { makePortal } from './portal.js';
 import { mergeStatic } from './bake.js';
 import { rollCredits } from './credits.js';
 import { buildGuide } from './worldfilm.js';
+// a tip names a key on a keyboard and a button on a phone
+const TOUCH = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches && typeof window !== 'undefined' && 'ontouchstart' in window;
+const TT = (pc, phone) => (TOUCH ? phone : pc);
 
 const $ = (id) => document.getElementById(id);
 const KEY = 'verdant.story.v4', TAU = Math.PI * 2;
@@ -281,7 +284,7 @@ export function makeStory(game, ctx) {
       templeBusy = false; st.templeSeen = true; if (sites.temple && sites.temple.door) sites.temple.door.set(true); giveJournal('temple'); audio.page(); save && save();
       if (!game.weapons.S.have.launcher) { game.weapons.give('launcher', true); game.weapons.give('ammoG', true); game.weapons.give('ammoG', true); }
       sayNow('You gave your word. Six crystals for the altar, and the soldiers\' house burned to the ground.', 5200, 'think');
-      say('Several goals will show on the map. Press Y to choose which one the marker follows.', 4600, 'tip');
+      say(TT('Several goals will show on the map. Press Y to choose which one the marker follows.', 'Several goals will show on the map. Tap the little map to choose which one the marker follows.'), 4600, 'tip');
       advance(ST.SHARDS); save();
       setTimeout(() => { if (game.ui) game.ui.say('Left at the foot of the altar, wrapped in oilcloth: a 40 mm grenade launcher and a box of shells. A gift, or a warning. Now you can hit them from far away.', 6200, 'nar'); game.ui.say('Grenade launcher: weapon slot ' + (game.weapons.slotOf ? game.weapons.slotOf('launcher') + 1 : 1) + '.', 2600, 'tip'); }, 7000);
     };
@@ -413,7 +416,7 @@ export function makeStory(game, ctx) {
     q(39600, () => whenQuiet(() => timeSkip('Hours later', () => { game.sky.setHours(17.1); game.sky.setWeather(0.1); }, () => {
       if (st.stage > ST.BARRACKS) return;
       say('The sun is going down. I need walls and a roof before dark. There was a compound on the hill as we came in.', 5200, me); advance(ST.BARRACKS); S.dirty = true;
-      say('A golden marker shows where to go.', 4200, 'tip'); say('Health does not come back by itself: press B for a bandage or M for a medkit.', 4600, 'tip'); say('If an animal gets close, time slows as it strikes: press Q to push it back, then shoot.', 4800, 'tip');
+      say('A golden marker shows where to go.', 4200, 'tip'); say(TT('Health does not come back by itself: press B for a bandage or M for a medkit.', 'Health does not come back by itself: tap B for a bandage or M for a medkit, beside your health bar.'), 4600, 'tip'); say(TT('If an animal gets close, time slows as it strikes: press Q to push it back, then shoot.', 'If an animal gets close, time slows as it strikes: tap PUSH to shove it back, then shoot.'), 4800, 'tip');
     })));
     for (const [ms, f] of C) setTimeout(() => { if (st.stage <= ST.BARRACKS) f(); }, ms);
   }
@@ -421,7 +424,7 @@ export function makeStory(game, ctx) {
   function bkTake(k) {
     audio.page(); S.manual = null; S.dirty = true;
     if (k === 'candle') { st.candle = 1; const p = BK('candle'); if (p) { const L = pool.add(0xffb060, 9, 1.5, root, p.x, p.y + 0.5, p.z); L.intensity = 2.6; bkT.candleL = L; } sayNow('A stub of candle and a box of matches. The flame is small, but the room comes alive: bunks, posters, photographs.', 4800, 'nar'); say('Dinosaurs and time machines on the walls of an army barracks. Family pictures. They left in a hurry.', 4600, 'think'); }
-    else if (k === 'letters') { giveJournal('letters'); sayNow('Letters, folded small and pushed under a mattress. Pages so old they come apart in your fingers.', 4400, 'nar'); say('Press J to read them in your journal.', 3000, 'tip'); }
+    else if (k === 'letters') { giveJournal('letters'); sayNow('Letters, folded small and pushed under a mattress. Pages so old they come apart in your fingers.', 4400, 'nar'); say(TT('Press J to read them in your journal.', 'Tap your goal at the top of the screen to read them in your journal.'), 3000, 'tip'); }
     else if (k === 'key') { st.key = 1; ui.card('Jeep key', 'Site 7 motor pool', st.can ? 'The jeep in the garage will run' : 'The jeep needs fuel', 'event'); sayNow('A key on a leather tag: MOTOR POOL — JEEP 2.', 3600, 'nar'); if (!st.can) say('There were jerrycans in the garage. Maybe one still has something in it.', 4200, 'think'); }
     else if (k === 'can') { st.can = 1; sayNow('A jerrycan, half full. It sloshes. Enough to get an old jeep moving.', 3800, 'nar'); if (!st.key) say('Now I just need the key.', 3000, 'think'); }
     else if (k === 'book') {
@@ -429,7 +432,7 @@ export function makeStory(game, ctx) {
       ui.card('Research record book', 'Site 7 · Chronos programme', 'A map of the island and a compass', 'event');
       sayNow('A research record book, a survey map of the island and a brass compass, all on the same desk.', 4600, 'nar');
       say('A machine that travels through time. A portal. Dinosaurs brought from the past. This was not an ordinary research station.', 5200, 'think');
-      say('The map marks an ancient temple at the centre of the island. Everything they wrote leads back to it.', 4800, 'think'); say('You have a map and a compass now: press N for the map.', 4200, 'tip');
+      say('The map marks an ancient temple at the centre of the island. Everything they wrote leads back to it.', 4800, 'think'); say(TT('You have a map and a compass now: press N for the map.', 'You have a map and a compass now: the map is in the pause menu.'), 4200, 'tip');
       setTimeout(() => { if (st.stage === ST.BARRACKS) advance(ST.TEMPLE); }, 6000);
     }
     if (st.key && st.can && !st.jeep) { st.jeep = 1; setTimeout(() => say('Key and fuel. The jeep in the garage will run now: Enter to get in.', 4200, 'tip'), 2500); }
@@ -522,7 +525,7 @@ export function makeStory(game, ctx) {
     save(); S.dirty = true; if (all && (game.dimension || 0) === 1) advance(ST.REPAIR);
   }
   function collectPage(p) {
-    p.taken = true; p.g.visible = false; giveJournal(p.id); audio.page(); const ex1 = excerpt(p.text); say(ex1, Math.max(3800, 1500 + ex1.length * 58), p.by); once('jhint', () => say('Pages are kept in your journal. Press J to read them.', 3200, 'tip')); save();
+    p.taken = true; p.g.visible = false; giveJournal(p.id); audio.page(); const ex1 = excerpt(p.text); say(ex1, Math.max(3800, 1500 + ex1.length * 58), p.by); once('jhint', () => say(TT('Pages are kept in your journal. Press J to read them.', 'Pages are kept in your journal. Tap your goal at the top of the screen to read them.'), 3200, 'tip')); save();
   }
   // The crystals go in one by one, in their order: water, land, soul, fire, dark, and last the one that binds them.
   let putT = 0;
@@ -760,7 +763,7 @@ export function makeStory(game, ctx) {
       const sk = game.sky, e = sk && sk.state ? sk.state.e || 0 : 1;
       if (dim === 0 && e < -0.02 && sk.hours > 12) once('dusk', () => say('Night is coming. The forest is worse in the dark. Stay near the light.', 4400, 'think'));
       else if (dim === 0 && sk && sk.weather > 0.75) once('rain', () => say('Rain drums on the canopy. It almost drowns out the silence.', 3800, 'nar'));
-      else if (game.health && game.health.hp < game.health.max * 0.3) once('hurt', () => say('You are badly hurt and you will not recover on your own. Stand still and press M for a medkit or B for a bandage.', 4200, 'warn'));
+      else if (game.health && game.health.hp < game.health.max * 0.3) once('hurt', () => say(TT('You are badly hurt and you will not recover on your own. Stand still and press M for a medkit or B for a bandage.', 'You are badly hurt and you will not recover on your own. Stand still and tap M for a medkit or B for a bandage.'), 4200, 'warn'));
     }
     if (dim === 1 && st.stage >= ST.DINO && pl.alive) { dinoT += dt; if (dinoT > 40 && quiet) once('dinoSteps', () => say('The ground trembles. Something very large is moving nearby.', 4200, 'nar')); }
   }
@@ -931,7 +934,7 @@ export function makeStory(game, ctx) {
       if (slots.colossus && !st.frag[1] && !has(3) && near(slots.colossus, 55)) once('bears', () => say('Bears have made a den under the fallen giant.', 3600, 'think'));
       if (slots.colonnade && !st.frag[2] && !has(3) && near(slots.colonnade, 55)) once('colonnade', () => say('Nothing moves in the colonnade. That is worse.', 3400, 'nar'));
       if (cv && !has(4) && near(P.cave, 60)) once('tigers', () => say('Three tigers prowl in the caves. Go in loaded.', 3800, 'warn'));
-      if (!has(5) && near(jungle, 85)) once('jungle', () => { say('The trees close in. The light fades. Everything on this island seems to be waiting in here.', 4200, 'nar'); say('Press F to switch on your torch.', 3400, 'tip'); });
+      if (!has(5) && near(jungle, 85)) once('jungle', () => { say('The trees close in. The light fades. Everything on this island seems to be waiting in here.', 4200, 'nar'); say(TT('Press F to switch on your torch.', 'Tap LIGHT to switch on your torch.'), 3400, 'tip'); });
       if (st.stage === ST.SHARDS && !st.razed && nShards() >= 1 && bkE && near(bkE, 40)) once('bkBurn', () => say('The barracks. The spirit wants it gone. There were fuel drums in the garage.', 4200, 'think'));
     }
     razeTick(dt); armyTick(dt);

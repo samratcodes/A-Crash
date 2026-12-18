@@ -118,6 +118,16 @@ button{font:inherit;color:inherit;cursor:pointer}
 #tbtns{position:absolute;right:calc(var(--sr) + 6px);bottom:calc(30px + var(--sb));display:grid;gap:12px;pointer-events:auto}
 #tbtns button{width:66px;height:66px;border-radius:50%;border:1px solid #ffffff40;background:#ffffff1c;font-size:12px;letter-spacing:.04em;touch-action:none}
 #tbtns button.on{background:var(--acc);color:#141000}
+/* phones: a pause button in the top-left corner (the clock that opens the menu on bigger screens is hidden there), a torch button
+   that shows when it gets dark, and the use prompt / food line can be tapped */
+#tMenu{position:absolute;left:calc(var(--sl) + 8px);top:calc(var(--st) + 10px);width:44px;height:44px;border-radius:12px;border:1px solid #ffffff40;background:#0007;pointer-events:auto;touch-action:none;display:flex;align-items:center;justify-content:center;gap:6px;padding:0}
+#tMenu i{display:block;width:5px;height:16px;border-radius:2px;background:#fff}
+#tTorch{position:absolute;right:calc(var(--sr) + 92px);bottom:calc(36px + var(--sb));width:60px;height:60px;border-radius:50%;border:1px solid #ffffff40;background:#ffffff1c;color:#fff;font-size:11px;letter-spacing:.04em;pointer-events:auto;touch-action:none}
+#tTorch.on{background:var(--acc);color:#141000}
+#tPush{position:absolute;right:calc(var(--sr) + 196px);bottom:calc(158px + var(--sb));width:64px;height:64px;border-radius:50%;border:1px solid #ffb4a8aa;background:#ff6a4a33;color:#fff;font-size:11px;letter-spacing:.04em;pointer-events:auto;touch-action:none}
+body.touchUI #quest{left:calc(var(--sl) + 60px)}
+body.touchUI #prompt{cursor:pointer;touch-action:none}
+body.touchUI #mpAct{order:-1}body.touchUI #mpKeys{display:none}   /* phones: the pause menu opens on its actions; the keyboard list is no use there */
 
 /* ---------- story mode ---------- */
 #quest{position:absolute;left:var(--sl);top:calc(14px + var(--st));width:min(290px,60vw);padding:10px 14px 11px;border-radius:14px;background:var(--glass);border:1px solid var(--line);border-left:3px solid #ffd24a;pointer-events:auto;cursor:pointer;line-height:1.25;transition:opacity .4s}
@@ -467,6 +477,7 @@ body.driving #tips{opacity:0!important}
 @media (max-width:700px),(max-height:480px){
   :root{--mh:118px}
   #mini .info,#tips,#place,#clock{display:none}
+  #prompt{top:51%}
   #pillK{top:calc(12px + var(--st));right:calc(var(--sr) + var(--mh) + 10px)}
   #quest{top:calc(52px + var(--st))}
   #compass{top:calc(6px + var(--st));width:min(420px,60vw);right:auto}

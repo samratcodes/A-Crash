@@ -79,6 +79,7 @@ try { const m = params.get('mode'); if (m === 'open' || m === 'story') selMode =
 let titleScene = null; try { titleScene = makeTitle($('titleCv'), { touch: isTouch }); window.__title = titleScene; } catch (e) { console.warn('title scene', e); }
 const stopTitle = () => { if (titleScene) { titleScene.dispose(); titleScene = null; } };
 if (isTouch) document.querySelectorAll('.pc-only').forEach((n) => n.classList.add('hidden')); else document.querySelectorAll('.touch-only').forEach((n) => n.classList.add('hidden'));
+document.body.classList.toggle('touchUI', isTouch);
 const PANELS = ['pMode', 'pSettings', 'pControls', 'pCredits'];
 function showPanel(id) {
   $('tsub').classList.toggle('hidden', !id); $('tmenu').classList.toggle('hidden', !!id); $('intro').classList.toggle('full', id === 'pSettings' || id === 'pControls' || id === 'pCredits'); if (id) document.querySelector('.tmain').scrollTop = 0; PANELS.forEach((p) => $(p).classList.toggle('hidden', p !== id));
@@ -360,6 +361,7 @@ async function boot() {
     if (nk > 0.6 && safe && !NH.shel && !peace) { NH.shel = true; ui.toast('Under a roof. They cannot reach you in here: wait for morning, or sleep.', 4200); } else if (!safe) NH.shel = false;
   }
   const LOOT = { wolf: [1, 1], tiger: [2, 1], bear: [3, 1], elephant: [4, 1], cow: [3, 1], horse: [2, 1], raptor: [2, 1], trike: [4, 1], steg: [4, 1], trex: [6, 2] };
+  game.combat = combat;
   const bag = makeInventory(game, { weapons, pickups, ui, audio, $ }); game.bag = bag; weapons.icon = (k) => bag.icon(k);
   __T('bag');
   const dimension = makeDimension(game); game.dim = dimension;
@@ -655,6 +657,7 @@ async function boot() {
   $('bMode').addEventListener('click', () => { saver.save(); const u = new URL(location.href); u.search = ''; location.href = u.toString(); });
   segOn('segHorror', (v) => { Settings.set('horror', v); haunt.setLevel(v); ui.toast(v ? 'Horror events: ' + (v < 1 ? 'mild' : 'full') : 'Horror events off'); });
   $('bJournal').addEventListener('click', () => { resume(); setTimeout(openJournal, 30); });
+  $('bMap').addEventListener('click', () => { resume(); setTimeout(openMap, 30); });
   { let armed = 0; $('bStory').addEventListener('click', (e) => { if (!armed) { armed = 1; e.target.textContent = 'Click again to confirm'; setTimeout(() => { armed = 0; e.target.textContent = 'Restart story'; }, 3500); } else { armed = 0; e.target.textContent = 'Restart story'; story.reset(); resume(); ui.toast('Story restarted'); } }); }
   $('quest').addEventListener('click', () => { if (state === 'playing' && game.mode === 'story') openJournal(); });
   $('eKeep').addEventListener('click', () => resume());
@@ -668,6 +671,20 @@ async function boot() {
   if (isTouch) { $('mini').style.pointerEvents = 'auto'; $('mini').addEventListener('click', () => { if (state === 'playing') story.cycle(); }); }   // touch: tap the minimap to switch the tracked goal
   if (isTouch) { // touch: tap the clock for the menu
     $('clock').style.pointerEvents = 'auto'; $('clock').addEventListener('click', pause);
+    // on a phone the clock is hidden to make room: a pause button in the corner does the same
+    $('tMenu').addEventListener('pointerdown', (e) => { e.preventDefault(); if (state === 'playing') pause(); });
+    // the torch (T / F on a keyboard)
+    $('tTorch').addEventListener('pointerdown', (e) => { e.preventDefault(); if (state !== 'playing' || game.dead || player.seated) return; dispatchEvent(new KeyboardEvent('keydown', { code: 'KeyF', key: 'f' })); dispatchEvent(new KeyboardEvent('keyup', { code: 'KeyF', key: 'f' })); });
+    // the use prompt (push the door, board the helicopter, ride, chop ...): tapping it presses the key it names; held for as long as the finger stays
+    { const pr = $('prompt'); pr.style.pointerEvents = 'auto'; let held = null;
+      const release = () => { if (held) { dispatchEvent(new KeyboardEvent('keyup', { code: held, key: held === 'Enter' ? 'Enter' : held.slice(3).toLowerCase() })); held = null; } };
+      pr.addEventListener('pointerdown', (e) => { e.preventDefault(); if (state !== 'playing' || pr.classList.contains('hidden')) return; release(); const k = pr.dataset.key || 'E'; held = k === 'Q' ? 'KeyQ' : /enter/i.test(k) ? 'Enter' : 'KeyE';
+        dispatchEvent(new KeyboardEvent('keydown', { code: held, key: held === 'Enter' ? 'Enter' : held.slice(3).toLowerCase() })); });
+      for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) pr.addEventListener(ev, release); }
+    // push back an animal that is on you (Q on a keyboard)
+    $('tPush').addEventListener('pointerdown', (e) => { e.preventDefault(); if (state === 'playing') shove(); });
+    // the food line under the stamina bar: tap it to eat
+    { const fh = $('foodHint'); if (fh) { fh.style.pointerEvents = 'auto'; fh.addEventListener('click', () => { if (state === 'playing' && !game.dead && game.shop && game.shop.eat) game.shop.eat(); }); } }
   }
 
   addEventListener('resize', () => { applyPR(); camera.aspect = innerWidth / innerHeight; camera.updateProjectionMatrix(); });
@@ -885,7 +902,7 @@ async function boot() {
       health.flash = Math.max(0, health.flash - sdt * 1.8);
       $('hurt').style.opacity = clamp(health.flash * 0.9 + (health.hp < 35 ? (35 - health.hp) / 35 * 0.45 : 0), 0, 1);
       { const f = health.hp / health.max, hpEl = $('hp'); hpEl.classList.toggle('low', f < 0.3); hpEl.classList.toggle('hurt', health.flash > 0.3); $('hpBar').style.width = (f * 100).toFixed(1) + '%'; const n = Math.ceil(health.hp); if (n !== health.shown) { health.shown = n; $('hpNum').textContent = n; }
-        if (game.mode === 'story' && !health.hinted && f < 0.6 && !game.dead) { health.hinted = true; ui.toast('Health does not come back by itself. Stand still and press B for a bandage or M for a medkit.', 5200, true); } }
+        if (game.mode === 'story' && !health.hinted && f < 0.6 && !game.dead) { health.hinted = true; ui.toast(isTouch ? 'Health does not come back by itself. Stand still and tap B for a bandage or M for a medkit.' : 'Health does not come back by itself. Stand still and press B for a bandage or M for a medkit.', 5200, true); } }
       if (game.dead) { health.deadT += dt; if (health.deadT > 3.6) respawn(); }
     }
     $('rainfx').style.opacity = indoors ? 0 : clamp((wth - 0.5) * 1.4, 0, 0.6);
@@ -897,7 +914,7 @@ async function boot() {
     roads.update(player.pos.x, player.pos.z);
     rainFx.update(dt, camera, indoors || dimension.dim || game.cine ? 0 : clamp((wth - 0.3) / 0.5, 0, 1), envV.night || 0); player.night = dimension.dim ? 0 : (envV.night || 0);
     // story: the torch is in his hand, not automatic. When it gets dark and it is off, say so (T), and say it again now and then until he lights it
-    if (game.mode === 'story') { player.manualTorch = true; const darkNow = player.night > 0.45 && !indoors; if (darkNow && !player.flash && !game.cine && !game.dead && !player.seated) { game.torchT = (game.torchT || 0) - dt; if (game.torchT <= 0) { game.torchT = 25; ui.toast('It is dark  ·  press T to switch your torch on', 5200, true); } } else if (!darkNow) game.torchT = 0; }
+    if (game.mode === 'story') { player.manualTorch = true; const darkNow = player.night > 0.45 && !indoors; if (darkNow && !player.flash && !game.cine && !game.dead && !player.seated) { game.torchT = (game.torchT || 0) - dt; if (game.torchT <= 0) { game.torchT = 25; ui.toast(isTouch ? 'It is dark  ·  tap LIGHT to switch your torch on' : 'It is dark  ·  press T to switch your torch on', 5200, true); } } else if (!darkNow) game.torchT = 0; }
     if (state === 'playing') {
       const i = Math.round((pos.x + HALF) / CELL), j = Math.round((pos.z + HALF) / CELL);
       const forest = world.ctrl[(clamp(j, 0, W - 1) * W + clamp(i, 0, W - 1)) * 4] / 255;
@@ -909,6 +926,13 @@ async function boot() {
     weapons.update(dt, t, { active: state === 'playing' && !player.seated && !game.dead, speed: player.speed, moving: state === 'playing' && player.moveInput(), game, vehicleHud: !!player.seated });
     saver.tick(dt);
     if (isTouch) $('tFire').classList.toggle('hidden', !(state === 'playing' && !player.seated && weapons.has()));
+    if (isTouch) {
+      const pr = $('prompt'); if (!pr.classList.contains('hidden')) { const b = pr.querySelector('b'); if (b && b.textContent !== 'TAP') { pr.dataset.key = b.textContent.trim(); b.textContent = 'TAP'; } }
+      const lit = player.manualTorch ? player.flash : ((player.night || 0) > 0.45 ? !player.flashOff : player.flash), tt = $('tTorch');
+      tt.classList.toggle('hidden', !(state === 'playing' && !player.seated && !game.dead && (Math.max(player.night || 0, game.darkAmt || 0, caveAmt || 0) > 0.3 || lit))); tt.classList.toggle('on', !!lit);
+      const ct = combat.target, close = ct && !ct.dead && Math.hypot(ct.x - player.pos.x, ct.z - player.pos.z) < 7;
+      $('tPush').classList.toggle('hidden', !(state === 'playing' && !game.dead && !player.seated && !player.mount && (combat.slowT > 0 || close)));
+    }
     if (game.skipRender) return;
     { const sh = sky.sun.shadow, fast = player.seated || player.speed > 7 || force; shadowTick++; renderer.shadowMap.needsUpdate = !sh.map || fast || DBG.has('noshthr') || (shadowTick & 1) === 0; }
     { const nm = noMap(); if (nm !== game._nm) { game._nm = nm; document.body.classList.toggle('nomap', nm); } }

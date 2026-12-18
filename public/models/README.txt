@@ -56,5 +56,5 @@ elephant.glb — "Elephant" by Rukh3D (https://sketchfab.com/rukh3d). CC BY 4.0 
 bird.glb — "bird" by victory_mirosya (https://sketchfab.com/victory_mirosya). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/bird-81fb335478a746c5bc987efebba2bb7b
 obj_nat_rock_01.glb — "Obj_Nat_Rock_01" by SaschaHenrichs (https://sketchfab.com/SaschaHenrichs). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/obj-nat-rock-01-62d63fd7d1dd416aac1496eb19c43cc0
 rock_d.glb — "Rock" by zixisun02 (https://sketchfab.com/zixisun51). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/rock-5db596ad02834c45a7cb3fe3a7e1cd49
-sk92_triceratops.glb — the triceratops. Converted from Telltale's "Jurassic Park: The Game" (its source file is sk92_triceratops.d3dmesh, a Telltale format); no licence to use it was recorded, so it is not in the credits. To use the game's own built-in triceratops instead, delete the model { ... } block's file name in src/game/creatures/trike.js (file: null).
+The triceratops is the game's own built-in body (src/game/creatures/trike.js); it uses no model file.
 The licence notes for wolf_grey.glb, zombie.glb and people/*.glb are above.

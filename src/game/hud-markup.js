@@ -132,10 +132,10 @@ export default `<canvas id="view" tabindex="0"></canvas>
       <div class="row sg"><label>Shadows</label><div class="seg" id="segShadow"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
       <div class="row sg"><label>Film look</label><div class="seg" id="segFx"><button data-v="0">Off</button><button data-v="1">On</button></div></div>
     </section>
-    <section class="mp wide"><h4>Actions</h4>
-      <div class="actions"><button id="bJournal" class="story-only">Journal (J)</button><button id="bBag">Bag (Tab)</button><button id="bStory" class="story-only">Restart story</button><button id="bTele" class="open-only">Teleport to cabin</button><button id="bPhoto">Take photo</button><button id="bFull" type="button"><i></i> Full screen</button><button id="bMode">Main menu</button><button class="primary" id="bResume">Resume</button></div>
+    <section class="mp wide" id="mpAct"><h4>Actions</h4>
+      <div class="actions"><button id="bJournal" class="story-only">Journal (J)</button><button id="bMap">Map (N)</button><button id="bBag">Bag (Tab)</button><button id="bStory" class="story-only">Restart story</button><button id="bTele" class="open-only">Teleport to cabin</button><button id="bPhoto">Take photo</button><button id="bFull" type="button"><i></i> Full screen</button><button id="bMode">Main menu</button><button class="primary" id="bResume">Resume</button></div>
     </section>
-    <section class="mp wide"><h4>Keys</h4>
+    <section class="mp wide" id="mpKeys"><h4>Keys</h4>
       <div class="help"><div><b>WASD</b>move</div><div><b>Arrows</b>look if no mouse lock</div><div><b>Shift</b>sprint</div><div><b>Space</b>jump</div><div><b>C</b>crouch</div><div><b>T</b>torch</div><div class="open-only"><b>G</b>fly</div><div><b>Tab</b>bag</div><div><b>N</b>map</div><div><b>H</b>hide HUD</div><div class="story-only"><b>J</b>journal</div><div class="story-only"><b>Y</b>switch goal</div><div><b>1 2 3</b>weapons</div><div><b>RMB</b>aim</div><div><b>R</b>reload</div><div><b>M</b>medkit</div><div><b>B</b>bandage</div><div><b>P</b>photo</div><div><b>E</b>drive / exit</div><div><b>V</b>view</div><div><b>Space</b>handbrake</div><div><b>Shift</b>boost</div><div><b>R</b>flip upright</div></div>
     </section>
   </div>
@@ -145,4 +145,4 @@ export default `<canvas id="view" tabindex="0"></canvas>
 
 <div id="shot" class="hidden"><img id="shotImg" alt="Screenshot of the island"><div class="cap">Right-click or long-press the picture to save it &middot; click anywhere to close</div></div>
 
-<div id="touch" class="hidden"><div id="stick"><i></i></div><div id="tbtns"><button id="tEnter" class="hidden">DRIVE</button><button id="tJump">JUMP</button><button id="tRun">RUN</button><button id="tFire" class="hidden">FIRE</button><button id="tBag">BAG</button></div></div>`;
+<div id="touch" class="hidden"><button id="tMenu" aria-label="Menu"><i></i><i></i></button><button id="tTorch" class="hidden">LIGHT</button><button id="tPush" class="hidden">PUSH</button><div id="stick"><i></i></div><div id="tbtns"><button id="tEnter" class="hidden">DRIVE</button><button id="tJump">JUMP</button><button id="tRun">RUN</button><button id="tFire" class="hidden">FIRE</button><button id="tBag">BAG</button></div></div>`;

@@ -2,6 +2,7 @@
 // Coins come from kills (more for bigger animals, a bonus for headshots), bike stunts and animals brought to the cattle shed. They are
 // spent at the stations in the homestead (homestead.js): each station opens this panel with only its own goods.
 import { AMMO, WEAPONS, GOODS_WT } from './weapons.js';
+const TOUCH = typeof matchMedia !== 'undefined' && matchMedia('(pointer:coarse)').matches && typeof window !== 'undefined' && 'ontouchstart' in window;
 
 export const KILL_COINS = { wolf: 12, tiger: 35, bear: 40, elephant: 30, wraith: 10, raptor: 25, trex: 150, trike: 40, steg: 40, cow: 0, horse: 0 };
 
@@ -78,7 +79,8 @@ export function makeShop(game, { weapons, ui, audio, $ }) {
       if (stT <= 0) { stT = 1; const b = $('stBar'), w = $('stam'); if (b) { b.style.width = H.stam.toFixed(0) + '%'; w.classList.toggle('low', tr === 0); w.classList.toggle('full', tr === 2); }
         const n = $('stNum'), fh = $('foodHint'); if (n) n.textContent = H.stam.toFixed(0);
         if (fh) { const key = H.food + '|' + H.meat + '|' + tr; if (fh.dataset.k !== key) { fh.dataset.k = key; fh.classList.toggle('warn', tr === 0);
-          fh.innerHTML = H.food > 0 ? '<kbd>X</kbd> eat a ration <b>' + H.food + '</b> &nbsp;·&nbsp; <kbd>Tab</kbd> open bag' : H.meat > 0 ? '<kbd>X</kbd> eat raw meat <b>' + H.meat + '</b> &nbsp;·&nbsp; <kbd>Tab</kbd> open bag' : 'No food: hunt for meat, cook it at the homestead fire &nbsp;·&nbsp; <kbd>Tab</kbd> bag'; } } }
+          fh.innerHTML = TOUCH ? (H.food > 0 ? 'Tap here to eat a ration <b>' + H.food + '</b>' : H.meat > 0 ? 'Tap here to eat raw meat <b>' + H.meat + '</b>' : 'No food: hunt for meat, cook it at the homestead fire')
+            : H.food > 0 ? '<kbd>X</kbd> eat a ration <b>' + H.food + '</b> &nbsp;·&nbsp; <kbd>Tab</kbd> open bag' : H.meat > 0 ? '<kbd>X</kbd> eat raw meat <b>' + H.meat + '</b> &nbsp;·&nbsp; <kbd>Tab</kbd> open bag' : 'No food: hunt for meat, cook it at the homestead fire &nbsp;·&nbsp; <kbd>Tab</kbd> bag'; } } }
     },
     revive() { H.stam = Math.max(H.stam, 65); if (H.food < 1) H.food = 1; stT = 0; stTier = out.stamTier(); weapons.markDirty && weapons.markDirty(); const fh = $('foodHint'); if (fh) fh.dataset.k = ''; },
     get coins() { return S.coins; }, home: H, station: () => station,
