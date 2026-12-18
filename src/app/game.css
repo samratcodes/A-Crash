@@ -230,13 +230,33 @@ body.cine #flash{top:9vh;bottom:9vh}
 #ending h1{font:400 clamp(30px,6.4vw,66px)/1.05 Georgia,serif;letter-spacing:.1em;margin:10px 0 16px;text-transform:uppercase;text-shadow:0 2px 30px #fff8}
 #ending p{font:clamp(14px,2.1vw,17px)/1.6 Georgia,serif;margin:0 0 12px}
 #ending .rad{font-style:italic;opacity:.9}
-#endStats{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin:18px 0 20px}
+#endStats{display:flex;flex-wrap:wrap;justify-content:center;gap:10px;margin:18px 0 20px}
+#endStats div{flex:0 0 calc((100% - 20px) / 3);box-sizing:border-box}
 #endStats div{padding:10px 6px;border-radius:12px;background:#ffffff55}
 #endStats b{display:block;font:600 21px Georgia,serif}
 #endStats small{letter-spacing:.16em;font-size:10px;margin-top:3px}
 #ending .acts{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
 #ending button{padding:13px 22px;border-radius:999px;border:1px solid #2a170488;background:#2a1704;color:#ffe9b8;font-weight:700;letter-spacing:.1em;text-transform:uppercase;font-size:12px}
 #ending button.alt{background:transparent;color:#2a1704}
+/* the credits: rolled over the story's last frame, and as a page on the title screen */
+#credRoll{position:fixed;inset:0;z-index:43;overflow:hidden;background:linear-gradient(#000000d9,#000000b8 30%,#000000b8 70%,#000000e6);opacity:0;transition:opacity .9s;cursor:pointer}
+#credRoll.show{opacity:1}
+body.credits #hud,body.credits #touch{visibility:hidden}
+#credRoll .cr-inner{position:absolute;top:0;left:0;right:0;margin:0 auto;width:min(720px,90vw);text-align:center;color:#efe6d2;will-change:transform}
+#credRoll .cr-skip{position:absolute;right:22px;bottom:16px;font:600 11px system-ui,sans-serif;letter-spacing:.22em;text-transform:uppercase;color:#efe6d280}
+.cr-h{margin:0 0 6px;font:400 clamp(44px,7vw,84px)/1 "Bebas Neue",Impact,"Arial Narrow",system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#fff3d6}
+.cr-s{margin:44px 0 14px;font:700 12px system-ui,sans-serif;letter-spacing:.42em;text-transform:uppercase;color:#f2b150}
+.cr-t{margin:0 0 14px;font:clamp(16px,2.2vw,21px)/1.35 Georgia,serif}
+.cr-t small{display:block;margin-top:3px;font:13px/1.4 system-ui,sans-serif;letter-spacing:.04em;color:#efe6d2a8}
+.cr-n{margin:48px auto 0;max-width:560px;font:12px/1.5 system-ui,sans-serif;color:#efe6d280}
+.cr-e{margin:90px 0 30px;font:italic clamp(20px,3vw,28px) Georgia,serif;color:#fff3d6}
+#credRoll .cr-h{margin-top:20px}
+#intro #tsub .credits{max-width:600px;max-height:min(62vh,640px);overflow:auto;padding:4px 18px 10px 2px;margin:0 0 16px;text-align:left;color:#eceef2;text-shadow:0 1px 3px #000}
+#intro #tsub .credits .cr-h{display:none}
+#intro #tsub .credits .cr-s{margin:22px 0 10px;color:#f2a900}
+#intro #tsub .credits .cr-t{font-size:17px;margin:0 0 11px}
+#intro #tsub .credits .cr-e{margin:26px 0 6px;font-size:18px}
+#intro #tsub .credits .cr-n{margin:18px 0 0}
 
 /* ---------- mode select ---------- */
 /* ---- title panels: the mode chooser sits in the left column; Settings and Controls take the whole page */
@@ -256,7 +276,7 @@ body.cine #flash{top:9vh;bottom:9vh}
 #intro #tsub .back kbd{padding:2px 6px;border:1px solid #ffffff55;border-radius:4px;background:#ffffff14;font:700 10px system-ui;letter-spacing:.04em;color:#ffffffc0}
 #intro #tsub .back:hover,#intro #tsub .back:focus-visible{color:#f2a900;border-color:#f2a900;background:#0a0c11e6;outline:0}
 #intro #tsub .back:hover i{transform:translateX(-4px)}
-#intro.full .ttl,#intro.full .tfoot{display:none}
+#intro.full .ttl,#intro.full .tfoot,#intro.full #tmood{display:none}
 #intro.full .tmain{left:0;right:0;width:auto;padding:0;justify-content:flex-start;background:linear-gradient(180deg,#06080cf5,#06080ce0);backdrop-filter:blur(16px) saturate(1.1);-webkit-backdrop-filter:blur(16px) saturate(1.1)}
 #intro.full #tsub{box-sizing:border-box;max-width:none;min-height:100%;padding:clamp(18px,4vh,40px) max(5.5vw,var(--sl)) clamp(22px,5vh,44px);animation:tfull .26s cubic-bezier(.2,.8,.2,1)}
 @keyframes tfull{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
@@ -319,9 +339,9 @@ body[data-mode=story] .open-only,body[data-mode=open] .story-only{display:none!i
 #tmenu button.sel:active::before{background:#ffd062}
 #tmenu button:focus-visible{outline:0}
 #tmenu button[data-go=settings]{margin-top:clamp(10px,2vh,20px)}
-#tmenu button[data-go=settings],#tmenu button[data-go=controls]{padding:5px 44px 2px 16px}
-#tmenu button[data-go=settings] b,#tmenu button[data-go=controls] b{font-size:clamp(22px,2.5vw,34px);letter-spacing:.06em;color:#ffffffa8}
-#tmenu button[data-go=settings].sel b,#tmenu button[data-go=controls].sel b{color:#161000}
+#tmenu button[data-go=settings],#tmenu button[data-go=controls],#tmenu button[data-go=credits]{padding:5px 44px 2px 16px}
+#tmenu button[data-go=settings] b,#tmenu button[data-go=controls] b,#tmenu button[data-go=credits] b{font-size:clamp(22px,2.5vw,34px);letter-spacing:.06em;color:#ffffffa8}
+#tmenu button[data-go=settings].sel b,#tmenu button[data-go=controls].sel b,#tmenu button[data-go=credits].sel b{color:#161000}
 @media (prefers-reduced-motion:reduce){#tmenu button,#tmenu button::before,#tmenu button small{transition:none}}
 #tsub{margin-top:clamp(14px,3vh,28px);max-width:540px;padding:16px 18px 14px;border-radius:0;background:#1a1d21ec;border:1px solid #ffffff22;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);max-height:68vh;overflow:auto;box-shadow:0 20px 60px #000a}
 #tsub h2{margin:0 0 8px;padding-bottom:8px;border-bottom:1px solid #ffffff22;font:700 13px system-ui;letter-spacing:.26em;text-transform:uppercase;color:#fff}

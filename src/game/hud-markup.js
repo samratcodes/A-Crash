@@ -12,6 +12,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
         <button data-go="story"><b>Story Mode</b><small>Survive the crash and find a way home.</small></button>
         <button data-go="settings"><b>Settings</b></button>
         <button data-go="controls"><b>Controls</b></button>
+        <button data-go="credits"><b>Credits</b></button>
       </nav>
       <div id="tmood"><small>Mode</small><div class="seg" id="segMoodT"><button data-v="0" title="Peace: calm music, clear skies. Animals keep their distance and hit softly. Nothing walks at night.">Peace</button><button data-v="1" title="Normal: music and real danger. Predators press their attacks. The dead walk after dark.">Normal</button><button data-v="2" title="Horror: no music. Storms and thick dark. The dead come earlier and faster. Everything hits harder.">Horror</button></div><p id="tmoodD"></p></div>
       <section id="tsub" class="hidden">
@@ -31,6 +32,7 @@ export default `<canvas id="view" tabindex="0"></canvas>
           </div>
           <div class="ctl touch-only"><h4>Touch</h4><div style="grid-column:1/3">Left stick to walk, drag the right side to look. FIRE shoots, tap a weapon card to switch, tap the cross or the bandage to heal (stand still). BAG opens the inventory, tap the minimap to switch goal.</div></div>
           <button class="back"><i>&larr;</i> Back <kbd class="pc-only">Esc</kbd></button></div>
+        <div id="pCredits" class="hidden"><h2>Credits</h2><div id="tcRows" class="credits"></div><button class="back"><i>&larr;</i> Back <kbd class="pc-only">Esc</kbd></button></div>
       </section>
     </div>
     <div id="tload" class="hidden"><div class="lt" id="tLoadT"></div><div class="bar"><i id="bar"></i></div><p class="st" id="status"></p><button id="go" class="hidden">Enter the island</button></div>
@@ -98,7 +100,8 @@ export default `<canvas id="view" tabindex="0"></canvas>
 <div id="ending" class="hidden"><div class="box"><small id="enS">The Crash</small><h1 id="enH">You Escaped</h1>
   <p id="enP1"></p>
   <p class="rad" id="enP2"></p>
-  <div id="endStats"></div><div class="acts"><button id="eKeep">Keep exploring</button><button id="eAgain" class="alt">Play the story again</button></div></div></div>
+  <div id="endStats"></div><div class="acts"><button id="eKeep">Keep exploring</button><button id="eAgain" class="alt">Play the story again</button><button id="eCred" class="alt">Credits</button></div></div></div>
+<div id="credRoll" class="hidden"><div class="cr-inner"></div><div class="cr-skip"><span class="pc-only">Space to skip</span><span class="touch-only">Tap to skip</span></div></div>
 <div id="menu" class="hidden">
   <div class="mTop">
     <div class="mTab"><b>ESC</b> PAUSED</div>

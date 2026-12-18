@@ -11,6 +11,7 @@ import { clamp } from './noise.js';
 import { pillar } from './ruins_common.js';
 import { makePortal } from './portal.js';
 import { mergeStatic } from './bake.js';
+import { rollCredits } from './credits.js';
 import { buildGuide } from './worldfilm.js';
 
 const $ = (id) => document.getElementById(id);
@@ -594,7 +595,8 @@ export function makeStory(game, ctx) {
     $('enP1').textContent = 'Past the barrier the radio crackles back to life. "Headquarters, this is Captain Rana, Raven-six. I am alive." A long silence. Then: "…Raven-six? My God. We read you." Behind you the island shrinks to a green speck in a silver sea, as it was before anyone came: the barracks ash, the portal asleep, the guardians at peace.';
     $('enP2').textContent = 'Seven missions were sent to that island. One man came back.';
     $('endStats').innerHTML = [['Time', fmtT(st.t)], ['Journal pages', `${st.pages.filter((id) => PG.some((q) => q.id === id)).length}/${PG.length}`], ['Golden relics', `${rel.relics}/${rel.relicsTotal}`], ['Defeats', st.deaths], ['Rank', rank]].map(([k, v]) => `<div><b>${v}</b><small>${k}</small></div>`).join('');
-    $('ending').classList.remove('hidden'); requestAnimationFrame(() => $('ending').classList.add('show'));
+    // the credits roll over the last frame first, then the screen with the numbers
+    rollCredits(() => { $('ending').classList.remove('hidden'); requestAnimationFrame(() => $('ending').classList.add('show')); });
   }
   S.showEnding = showEnding;
   S.hideEnding = () => { $('ending').classList.remove('show'); $('ending').classList.add('hidden'); };

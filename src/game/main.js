@@ -56,6 +56,7 @@ import { Settings, ROWS } from './settings.js';
 import { makePost } from './postfx.js';
 import { makeReveal } from './reveal.js';
 import { Saves, makeSaver } from './save.js';
+import { creditsHTML, rollCredits } from './credits.js';
 import { makeTitle } from './title.js';
 import { bindUiSounds, hoverSound } from './uisfx.js';
 
@@ -78,10 +79,10 @@ try { const m = params.get('mode'); if (m === 'open' || m === 'story') selMode =
 let titleScene = null; try { titleScene = makeTitle($('titleCv'), { touch: isTouch }); window.__title = titleScene; } catch (e) { console.warn('title scene', e); }
 const stopTitle = () => { if (titleScene) { titleScene.dispose(); titleScene = null; } };
 if (isTouch) document.querySelectorAll('.pc-only').forEach((n) => n.classList.add('hidden')); else document.querySelectorAll('.touch-only').forEach((n) => n.classList.add('hidden'));
-const PANELS = ['pMode', 'pSettings', 'pControls'];
+const PANELS = ['pMode', 'pSettings', 'pControls', 'pCredits'];
 function showPanel(id) {
-  $('tsub').classList.toggle('hidden', !id); $('tmenu').classList.toggle('hidden', !!id); $('intro').classList.toggle('full', id === 'pSettings' || id === 'pControls'); if (id) document.querySelector('.tmain').scrollTop = 0; PANELS.forEach((p) => $(p).classList.toggle('hidden', p !== id));
-  document.querySelectorAll('#tmenu button').forEach((b) => b.classList.toggle('on', (b.dataset.go === 'settings' && id === 'pSettings') || (b.dataset.go === 'controls' && id === 'pControls') || (b.dataset.go === selMode && id === 'pMode')));
+  $('tsub').classList.toggle('hidden', !id); $('tmenu').classList.toggle('hidden', !!id); $('intro').classList.toggle('full', id === 'pSettings' || id === 'pControls' || id === 'pCredits'); if (id) document.querySelector('.tmain').scrollTop = 0; PANELS.forEach((p) => $(p).classList.toggle('hidden', p !== id));
+  document.querySelectorAll('#tmenu button').forEach((b) => b.classList.toggle('on', (b.dataset.go === 'settings' && id === 'pSettings') || (b.dataset.go === 'controls' && id === 'pControls') || (b.dataset.go === 'credits' && id === 'pCredits') || (b.dataset.go === selMode && id === 'pMode')));
 }
 function openMode(m) {
   selMode = m; document.body.dataset.mode = m; armedNew = 0;
@@ -120,10 +121,11 @@ addEventListener('keydown', (e) => {
   const dir = e.key === 'ArrowDown' || e.key === 's' || e.key === 'S' ? 1 : e.key === 'ArrowUp' || e.key === 'w' || e.key === 'W' ? -1 : 0; if (!dir) return;
   e.preventDefault();
   if (onMenu) { const i = menuBtns.findIndex((x) => x.classList.contains('sel')); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); select(menuBtns[(i + dir + menuBtns.length) % menuBtns.length], true); return; }
+  if (!$('pCredits').classList.contains('hidden')) { $('tcRows').scrollBy({ top: dir * 90, behavior: 'smooth' }); return; }
   const list = [...$('tsub').querySelectorAll('button')].filter((b) => !b.disabled && b.offsetParent !== null); if (!list.length) return;
   const i = list.indexOf(document.activeElement); list[(i < 0 ? (dir > 0 ? 0 : list.length - 1) : (i + dir + list.length) % list.length)].focus();
 });
-document.querySelectorAll('#tmenu button').forEach((b) => b.addEventListener('click', () => { if (phase !== 'idle') return; const g = b.dataset.go; if (g === 'open' || g === 'story') openMode(g); else showPanel(g === 'settings' ? 'pSettings' : 'pControls'); }));
+document.querySelectorAll('#tmenu button').forEach((b) => b.addEventListener('click', () => { if (phase !== 'idle') return; const g = b.dataset.go; if (g === 'open' || g === 'story') openMode(g); else if (g === 'credits') { const r = $('tcRows'); if (r && !r.firstChild) r.innerHTML = creditsHTML(); showPanel('pCredits'); } else showPanel(g === 'settings' ? 'pSettings' : 'pControls'); }));
 document.querySelectorAll('#tsub .back').forEach((b) => b.addEventListener('click', () => showPanel(null)));
 $('bCont').addEventListener('click', () => { if (!$('bCont').disabled) startLoad('continue'); });
 $('bNew').addEventListener('click', () => {
@@ -657,6 +659,7 @@ async function boot() {
   $('quest').addEventListener('click', () => { if (state === 'playing' && game.mode === 'story') openJournal(); });
   $('eKeep').addEventListener('click', () => resume());
   $('eAgain').addEventListener('click', () => { story.reset(); resume(); });
+  $('eCred').addEventListener('click', () => rollCredits());
   $('bPhoto').addEventListener('click', showShot);
   $('bTele').addEventListener('click', () => {
     const x = cab.x + Math.cos(cab.yaw) * 9, z = cab.z + Math.sin(cab.yaw) * 9;

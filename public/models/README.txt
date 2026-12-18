@@ -38,3 +38,23 @@ wolf_grey.glb — "Grey Wolf Rebuilt" by kenchoo (https://sketchfab.com/3d-model
 people/*.glb — pilots, cabin crew and passengers of the opening scenes
   Microsoft Rocketbox Avatar Library (https://github.com/microsoft/Microsoft-Rocketbox), MIT License, (c) 2020 Microsoft.
   Converted from FBX to glTF, textures reduced to 1024 px.
+
+----------------------------------------------------------------------------------------------------
+Credits for the models the game uses (also shown in the game: title screen > Credits, and at the end of the story)
+----------------------------------------------------------------------------------------------------
+horse.glb — "Paint Horse" by vinish.dev. CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://vinish.dev/free-3d-models/
+cow.glb — "Dairy Cow" by vinish.dev. CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://vinish.dev/free-3d-models/
+bear.glb — "Kodiak Bear" by vinish.dev. CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://vinish.dev/free-3d-models/
+velociraptor.glb — "Velociraptor" by vinish.dev. CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://vinish.dev/free-3d-models/
+brachiosaurus.glb — "Brachiosaurus" by vinish.dev. CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://vinish.dev/free-3d-models/
+stegosaurus.glb — "Stegosaurus" by vinish.dev. CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://vinish.dev/free-3d-models/
+parasaurolophus.glb — "Parasaurolophus" by vinish.dev. CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://vinish.dev/free-3d-models/
+pteranodon.glb — "Pteranodon" by vinish.dev. CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://vinish.dev/free-3d-models/
+trex.glb — "TYRANNO" by seth the yutyrannus (https://sketchfab.com/slang107123456789). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/tyranno-a54f6868a63e4c729556d387aa090a43
+tiger.glb — "Tiger" by Blender Artist (https://sketchfab.com/moizmuhammad373). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/tiger-67bbedd727a047869ef7c7b608445484
+elephant.glb — "Elephant" by Rukh3D (https://sketchfab.com/rukh3d). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/elephant-4ae161372d6a4219a87340339d1ffe03
+bird.glb — "bird" by victory_mirosya (https://sketchfab.com/victory_mirosya). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/bird-81fb335478a746c5bc987efebba2bb7b
+obj_nat_rock_01.glb — "Obj_Nat_Rock_01" by SaschaHenrichs (https://sketchfab.com/SaschaHenrichs). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/obj-nat-rock-01-62d63fd7d1dd416aac1496eb19c43cc0
+rock_d.glb — "Rock" by zixisun02 (https://sketchfab.com/zixisun51). CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/). Source: https://sketchfab.com/3d-models/rock-5db596ad02834c45a7cb3fe3a7e1cd49
+sk92_triceratops.glb — the triceratops. Converted from Telltale's "Jurassic Park: The Game" (its source file is sk92_triceratops.d3dmesh, a Telltale format); no licence to use it was recorded, so it is not in the credits. To use the game's own built-in triceratops instead, delete the model { ... } block's file name in src/game/creatures/trike.js (file: null).
+The licence notes for wolf_grey.glb, zombie.glb and people/*.glb are above.
