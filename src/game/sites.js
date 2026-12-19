@@ -8,7 +8,7 @@ import { mulberry32, vnoise, clamp } from './noise.js';
 import { boxG, cylG, Parts, texClone } from './structures.js';
 import { makeFlames } from './flames.js';
 import { mergeStatic } from './bake.js';
-import { brickTexture, roofTexture, hipRoof, strut, gajur, pataka, pendant, lion, lionPaint, nandi, lattice } from './temple_pagoda.js';
+import { brickTexture, roofTexture, pavingTexture, pagodaParts, plinthParts, trishul, bellFrame, lion, lionPaint, nandi } from './temple_pagoda.js';
 const makeTorch = (parent, x, y, z, s = 1) => makeFlames(parent, [{ x, y, z, s: 0.34 * s }], { embers: s >= 2 ? 8 : 5, seed: 5 + Math.abs((x * 7 + z * 3) | 0) % 50 }).group;      // torches and braziers burn with real flames
 
 const sm = (a, b, x) => { const t = clamp((x - a) / (b - a), 0, 1); return t * t * (3 - 2 * t); };
@@ -128,7 +128,7 @@ export function buildSites(scene, ctx) {
   const { bt, pool, S } = ctx;
   const out = { items: [], portals: [], update() { }, caveAmount: () => 0 };
   const blocks = bakeStone('blocks', 11), rockT = bakeStone('rock', 23);
-  const TPB = brickTexture(), TPR = roofTexture();
+  const TPB = brickTexture(), TPR = roofTexture(), TPP = pavingTexture();
   const stoneBase = blocks.albedo, stoneN = blocks.normal;
   const mats = {
     stone: weather(new THREE.MeshStandardMaterial({ map: blocks.albedo, normalMap: blocks.normal, roughness: 0.95 }), { k: 0.85 }),      // old stone: stained and green with damp (skin.js)
@@ -137,6 +137,12 @@ export function buildSites(scene, ctx) {
     gold: new THREE.MeshStandardMaterial({ color: 0xc89a30, emissive: 0xd8a030, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.8 }),
     // the Nepali temple (temple_pagoda.js): thin red brick, dark carved timber, gilded copper roofs, silver doors, a golden bull
     brick: weather(new THREE.MeshStandardMaterial({ map: TPB.albedo, normalMap: TPB.normal, roughness: 0.9 }), { k: 0.55 }),
+    // its plinth: older brick, stained by the rain; warm grey stone for the copings, the stair and the tablets; stone flags on the
+    // terraces, and inside the shrine a darker floor worn smooth by bare feet
+    pbrick: weather(new THREE.MeshStandardMaterial({ map: TPB.albedo, normalMap: TPB.normal, color: 0xe2d2c6, roughness: 0.93 }), { k: 0.9 }),
+    coping: weather(new THREE.MeshStandardMaterial({ map: blocks.albedo, normalMap: blocks.normal, color: 0xdcd0bc, roughness: 0.9 }), { k: 0.7 }),
+    pave: weather(new THREE.MeshStandardMaterial({ map: TPP.albedo, normalMap: TPP.normal, roughness: 0.86 }), { k: 0.4 }),
+    paveIn: new THREE.MeshStandardMaterial({ map: TPP.albedo, normalMap: TPP.normal, color: 0x958a80, roughness: 0.55 }),
     carved: new THREE.MeshStandardMaterial({ map: bt.planks.albedo, normalMap: bt.planks.normal, color: 0x86644a, roughness: 0.8, emissive: 0x1a120c, emissiveIntensity: 0.5 }),
     soffit: new THREE.MeshStandardMaterial({ map: bt.planks.albedo, color: 0x9a7656, roughness: 0.95, emissive: 0x24180e, emissiveIntensity: 0.6 }),
     roof: new THREE.MeshStandardMaterial({ map: TPR.albedo, normalMap: TPR.normal, color: 0xffffff, metalness: 0.25, roughness: 0.4, emissiveMap: TPR.albedo, emissive: 0x8a6a3a, emissiveIntensity: 0.4 }),
@@ -145,6 +151,8 @@ export function buildSites(scene, ctx) {
     brass: new THREE.MeshStandardMaterial({ color: 0xc89c42, roughness: 0.34, metalness: 0.42, emissive: 0x3a280a, emissiveIntensity: 0.35 }),
     lion: weather(new THREE.MeshStandardMaterial({ map: blocks.albedo, normalMap: blocks.normal, color: 0xa8a294, roughness: 0.92 }), { k: 0.9 }),
     paint: new THREE.MeshStandardMaterial({ color: 0x6a1a12, roughness: 0.6 }),
+    figs: new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.65, emissive: 0x2a2018, emissiveIntensity: 0.6 }),      // painted figures on the struts
+    flame: new THREE.MeshBasicMaterial({ color: 0xffc35a }),                                                                       // butter lamps
     wood: new THREE.MeshStandardMaterial({ map: bt.planks.albedo, normalMap: bt.planks.normal, color: 0xffffff, roughness: 0.95, side: THREE.DoubleSide }),
     woodDark: new THREE.MeshStandardMaterial({ map: bt.planks.albedo, normalMap: bt.planks.normal, color: 0xb8a690, roughness: 1, side: THREE.DoubleSide }),
     rock: new THREE.MeshStandardMaterial({ map: rockT.albedo, normalMap: rockT.normal, roughness: 1, vertexColors: true, side: THREE.DoubleSide }),
@@ -169,85 +177,30 @@ export function buildSites(scene, ctx) {
     const col = (lx, lz, hx, hz, top) => { const [x, z] = Wd(lx, lz); S.colBoxes.push({ x, z, hx, hz, c, s, br: Math.hypot(hx, hz), top: h0 + top }); };
     const circ = (lx, lz, r, top) => { const [x, z] = Wd(lx, lz); S.colCircles.push({ x, z, r, top: h0 + top }); };
     const floor = (lx, lz, hx, hz, y) => { const [x, z] = Wd(lx, lz); S.floors.push({ x, z, hx, hz, c, s, y: h0 + y, br: Math.hypot(hx, hz) }); };
-    // pyramid tiers
+    // the stepped plinth (temple_pagoda.js): three tiers of brick with stone copings, the terraces paved with stone flags, the stair
     const tiers = [[30, 1.6], [22, 5.2], [14, 8.8]];
-    tiers.forEach(([w, top], i) => {
-      box('stone', 0, -0.9, 0, w, top + 0.9, w, 0, 1.8);
-      box('dark', 0, top - 0.42, 0, w + 0.9, 0.42, w + 0.9, 0, 1.2);   // cornice
-      col(0, 0, w / 2, w / 2, top); floor(0, 0, w / 2, w / 2, top);
-      // moss on the tops
-      for (let k = 0; k < 7; k++) { const mw = 1 + R() * 2.4, mx = (R() - 0.5) * (w - 2), mz = (R() - 0.5) * (w - 2); box('moss', mx, top + 0.01, mz, mw, 0.05, mw * (0.5 + R() * 0.8), R() * 3); }
-    });
-    // what a mason would have left on it: a moulding round each tier between its courses (kept clear of the glyph panels), quoins
-    // laid long and short up every corner, and blocks fallen from the upper tiers lying round the foot
-    tiers.forEach(([w, top], i) => {
-      const y0 = i ? tiers[i - 1][1] : -0.9, h = top - y0, o = w / 2 + 0.07;
-      if (i) { const yb = y0 + h * 0.3; for (const sd of [-1, 1]) { box('dark', 0, yb, sd * o, w + 0.26, 0.22, 0.14, 0, 1.0); box('dark', sd * o, yb, 0, 0.14, 0.22, w + 0.26, 0, 1.0); } }
-      for (const sx of [-1, 1]) for (const sz of [-1, 1]) for (let k = 0, y = y0; y < top - 0.5; k++, y += 0.6) { const long = (k + (sx * sz > 0 ? 0 : 1)) % 2 === 0;
-        box(k % 3 === 1 ? 'dark' : 'stone', sx * (w / 2 - (long ? 0.42 : 0.22)), y, sz * (w / 2 - (long ? 0.22 : 0.42)), long ? 0.98 : 0.58, 0.56, long ? 0.58 : 0.98, 0, 1.0); }
-    });
+    const N = 40, runTot = 17, riseTot = 8.8, run = runTot / N, rise = riseTot / N;
+    // the inscriptions, each on a stone tablet set in the brick of a tier's face beside the stair
+    const PANELS = []; for (const sz of [-1, 1]) PANELS.push({ x: 15, y: 0.67, z: sz * 9, w: 5, h: 0.5 }, { x: 11, y: 3.9, z: sz * 6.7, w: 4.4, h: 1.0 }, { x: 7, y: 7.5, z: sz * 5.15, w: 2.3, h: 0.8 });
+    for (const [k, q] of plinthParts({ tiers, stair: { n: N, x0: 24, x1: 24 - runTot, rise, width: 6.2, wallZ: 3.55, wallW: 0.55 }, shrine: { half: 4.5, wall: 0.9, door: 1.3 }, tablets: PANELS })) P.add(k, q);
+    tiers.forEach(([w, top]) => { col(0, 0, w / 2, w / 2, top); floor(0, 0, w / 2, w / 2, top); });
+    for (let k = 0; k < 105; k++) R();      // the draws the old moss patches took: the fallen blocks and the plaza keep the places they had
+    // blocks fallen from the upper tiers lying round the foot
     for (let k = 0; k < 16; k++) { const a = R() * Math.PI * 2, d = 15.6 + R() * 3.2, x = Math.cos(a) * d, z = Math.sin(a) * d; if (x > 12 && Math.abs(z) < 7) continue;      // never on the approach to the stair
       const sw = 0.45 + R() * 0.75; box(R() < 0.4 ? 'dark' : 'stone', x, -0.25, z, sw * 1.3, sw * 0.8, sw, R() * 3, 1.0); if (sw > 0.75) circ(x, z, sw * 0.6, sw * 0.6); }
-    // main stairway (a wedge of steps climbing all three tiers)
-    // main stairway (a wedge of steps climbing all three tiers)
-    const N = 40, runTot = 17, riseTot = 8.8, run = runTot / N, rise = riseTot / N;
-    for (let i = 0; i < N; i++) {
-      const x = 24 - (i + 0.5) * run, top = (i + 1) * rise - 0.02;
-      box('stone', x, -0.9, 0, run + 0.002, top + 0.9, 6.2 + (i % 2) * 0.004, 0, 1.6);
-      box('dark', x, 0, 3.55, run + 0.002, top + 0.75, 0.55 + (i % 2) * 0.004, 0, 1.2); box('dark', x, 0, -3.55, run + 0.002, top + 0.75, 0.55 + (i % 2) * 0.004, 0, 1.2);
-    }
     { const [x, z] = Wd(15.5, 0); S.ramps.push({ x, z, hx: 8.5, hz: 3.0, c: Math.cos(phi + Math.PI), s: Math.sin(phi + Math.PI), y0: h0 + 0.11, y1: h0 + 8.8, br: Math.hypot(8.5, 3.0) }); }
-    // the temple on the summit, in the style of Pashupatinath (temple_pagoda.js): a square shrine of thin red brick with carved timber,
-    // its real door on the stair side and blind silver doors on the other three, a two-tiered roof of gilded copper on carved struts,
-    // the golden finial and its banner. The walls, the door opening and every collider are where the old shrine had them.
+    // the temple on the summit, in the style of Pashupatinath (temple_pagoda.js builds every piece of it): a square shrine of thin red
+    // brick and carved timber with its real door on the stair side and blind silver doors on the other three, a two-tiered roof of
+    // gilded copper on carved struts with painted figures, bells along both eaves, the golden finial and its banner. The walls, the
+    // door opening and every collider are where the old shrine had them.
     const T = 8.8, wallH = 4.4;
-    box('brick', -4.05, T, 0, 0.9, wallH, 9, 0, 1.2); box('brick', 0, T, 4.05, 9, wallH, 0.9, 0, 1.2); box('brick', 0, T, -4.05, 9, wallH, 0.9, 0, 1.2);
-    box('brick', 4.05, T, 2.9, 0.9, wallH, 3.2, 0, 1.2); box('brick', 4.05, T, -2.9, 0.9, wallH, 3.2, 0, 1.2); box('brick', 4.05, T + 3.3, 0, 0.9, 1.1, 3.0, 0, 1.2);
-    box('carved', 0, T + wallH, 0, 9.8, 0.5, 9.8, 0, 1.2);                                   // timber band crowning the walls (the shrine's ceiling)
-    for (const sx of [-1, 1]) for (const sz of [-1, 1]) { box('carved', sx * 4.5, T, sz * 4.5, 0.7, wallH, 0.7, 0, 1.0); circ(sx * 4.5, sz * 4.5, 0.62, T + wallH); }   // corner posts
-    for (const sd of [-1, 1]) { box('carved', 0, T + wallH - 0.95, sd * 4.56, 9.0, 0.26, 0.14, 0, 1.0); box('carved', sd * 4.56, T + wallH - 0.95, 0, 0.14, 0.26, 9.0, 0, 1.0); box('stone', 0, T, sd * 4.62, 8.0, 0.38, 0.3, 0, 1.0); }
-    box('stone', -4.62, T, 0, 0.3, 0.38, 8.0, 0, 1.0);
+    for (const [k, q] of pagodaParts(T)) P.add(k, q);
     col(-4.05, 0, 0.45, 4.5, T + wallH); col(0, 4.05, 4.5, 0.45, T + wallH); col(0, -4.05, 4.5, 0.45, T + wallH); col(4.05, 2.9, 0.45, 1.6, T + wallH); col(4.05, -2.9, 0.45, 1.6, T + wallH);
-    // the real door's frame: carved posts, a long lintel, a gilt torana above; slim carved pillars either side (the old posts' places)
-    { for (const sz of [-1, 1]) { P.add('carved', boxG(0.24, 3.55, 0.28, 1.0), 4.6, T + 1.775, sz * 1.44); box('carved', 4.9, T, sz * 1.65, 0.36, 4.1, 0.36, 0, 1.0); box('carved', 4.9, T + 4.0, sz * 1.65, 0.56, 0.24, 0.56, 0, 1.0); circ(4.9, sz * 1.65, 0.3, T + 4.2); }
-      P.add('carved', boxG(0.3, 0.26, 4.4, 1.0), 4.62, T + 3.43, 0);
-      const tor = new THREE.CylinderGeometry(0.78, 0.78, 0.08, 20, 1, false, 0, Math.PI); tor.rotateZ(Math.PI / 2); P.add('trim', tor, 4.66, T + 3.56, 0);
-      const rim = new THREE.TorusGeometry(0.8, 0.05, 6, 20, Math.PI); rim.rotateY(Math.PI / 2); P.add('trim', rim, 4.7, T + 3.56, 0); }
-    // three blind doors, silver behind carved frames, each under its own torana (Pashupatinath has a door on every side)
-    for (const [nx, nz] of [[-1, 0], [0, 1], [0, -1]]) {
-      const ry = Math.atan2(-nz, nx), at = (d, y, t) => [nx * d - nz * t, y, nz * d + nx * t];   // d = out from the wall centre line, t = along the wall
-      const add = (key, g, d, y, t) => { g.rotateY(ry); const [x, yy, z] = at(d, y, t); P.add(key, g, x, yy, z); };
-      add('silver', boxG(0.08, 3.0, 2.3, 1.0), 4.55, T + 1.55, 0);
-      for (const yb of [0.5, 1.55, 2.6]) add('trim', boxG(0.1, 0.1, 2.2, 1.0), 4.6, T + yb, 0);
-      for (const t of [-1.3, 1.3]) add('carved', boxG(0.24, 3.3, 0.26, 1.0), 4.62, T + 1.65, t);
-      add('carved', boxG(0.28, 0.24, 3.8, 1.0), 4.64, T + 3.36, 0);
-      const tor = new THREE.CylinderGeometry(0.66, 0.66, 0.08, 18, 1, false, 0, Math.PI); tor.rotateZ(Math.PI / 2); add('trim', tor, 4.68, T + 3.48, 0);
-    }
-    // upper storey: smaller, its latticed windows looking out between the second roof's struts
-    const U = 3.2, uy0 = T + wallH + 0.5, uy1 = T + 8.0;
-    for (const sd of [-1, 1]) { box('brick', sd * (U - 0.2), uy0, 0, 0.4, uy1 - uy0, U * 2, 0, 1.2); box('brick', 0, uy0, sd * (U - 0.2), U * 2 - 0.8, uy1 - uy0, 0.4, 0, 1.2); }
-    box('carved', 0, uy1 - 0.3, 0, U * 2 + 0.3, 0.3, U * 2 + 0.3, 0, 1.0);
-    for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const g2 of lattice(nx * (U + 0.02), T + 7.15, nz * (U + 0.02), 1.4, 0.9, Math.atan2(-nz, nx))) P.add('carved', g2);
-    // the two gilded roofs, timber undersides, fascia boards, gilt hips; the carved struts under them; bells along the eaves
-    const R1 = hipRoof(6.6, T + 4.75, 3.15, T + 6.45), R2 = hipRoof(4.9, T + 8.3, 0.9, T + 10.3, { lift: 0.18 });
-    for (const Rf of [R1, R2]) { Rf.top.forEach((q) => P.add('roof', q)); Rf.under.forEach((q) => P.add('soffit', q)); Rf.fascia.forEach((q) => P.add('carved', q)); Rf.hips.forEach((q) => P.add('trim', q)); }
-    const strutsOn = (wallHalf, yLow, eaveHalf, Rf, us, skipDoor) => {
-      for (const [nx, nz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) for (const u of us) {
-        if (skipDoor && nx === 1 && Math.abs(u) < 1.9) continue;
-        const tx = -nz, tz = nx, e = eaveHalf - 0.3, top = Rf.yAt(e) - 0.2, a = [nx * (wallHalf + 0.1) + tx * u, yLow, nz * (wallHalf + 0.1) + tz * u], b = [nx * e + tx * u * e / wallHalf, top, nz * e + tz * u * e / wallHalf];
-        strut(a, b).forEach((q) => P.add('carved', q));
-      }
-      for (const [sx, sz] of [[1, 1], [1, -1], [-1, 1], [-1, -1]]) { const e = eaveHalf - 0.45; strut([sx * (wallHalf + 0.05), yLow + 0.15, sz * (wallHalf + 0.05)], [sx * e, Rf.yAt(e) - 0.22, sz * e]).forEach((q) => P.add('carved', q)); }   // the corner struts
-    };
-    strutsOn(4.5, T + 2.75, 6.6, R1, [-3.5, -2.2, -0.9, 0.9, 2.2, 3.5], true);
-    strutsOn(U, T + 6.75, 4.9, R2, [-2.3, -1.0, 1.0, 2.3], false);
-    for (const [E, y] of [[6.6, T + 4.75 - 0.16 - 0.3], [4.9, T + 8.3 - 0.16 - 0.3]]) for (let k = 0; k < 4; k++) {
-      const nx = Math.round(Math.cos(k * Math.PI / 2)), nz = Math.round(Math.sin(k * Math.PI / 2)), n = Math.round(E * 2 / 0.6);
-      for (let i = 0; i <= n; i++) { const u = -E + i * (2 * E / n), x = nx * (E - 0.04) - nz * u, z = nz * (E - 0.04) + nx * u, lift = (E === 6.6 ? 0.22 : 0.18) * Math.pow(Math.abs(u / E), 3); pendant(x, y + lift, z).forEach((q) => P.add('trim', q)); }
-    }
-    // the finial on its gilt cap, and the banner of gilt plates down the front of both roofs
-    P.add('trim', boxG(2.0, 0.26, 2.0, 1.0), 0, T + 10.38, 0); P.add('trim', gajur(T + 10.5));
-    pataka([[1.0, T + 10.62, 0], [1.05, R2.yAt(1.05) + 0.05, 0], [4.95, T + 8.3 + 0.05, 0], [4.97, R1.yAt(4.97) + 0.05, 0], [6.65, T + 4.75 + 0.05, 0], [6.7, T + 3.7, 0]]).forEach((q) => P.add('trim', q));
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) circ(sx * 4.5, sz * 4.5, 0.62, T + wallH);       // carved corner posts
+    for (const sz of [-1, 1]) circ(4.9, sz * 1.65, 0.3, T + 4.2);                                       // the slim pillars beside the door
+    // on the middle tier: Pashupatinath's great trident on its pillar, and a big bell in its frame
+    for (const [k, q] of trishul(9, 5.2, -9, 1.25)) P.add(k, q); circ(9, -9, 0.7, 5.2 + 6.6);
+    for (const [k, q] of bellFrame(9, 5.2, 9)) P.add(k, q); for (const sd of [-1, 1]) circ(9, 9 + sd * 0.85, 0.26, 5.2 + 3.25);
     box('dark', -2.6, T, -3.0, 1.0, 1.0, 1.0, 0, 1.0); circ(-2.6, -3.0, 0.7, T + 1.0);   // small plinth (an item rests on it)
     box('dark', -3.0, T, 0, 3.6, 0.2, 4.2, 0, 1.2);                                         // dais under the portal
     col(-3.3, 1.95, 0.35, 0.3, T + 4.2); col(-3.3, -1.95, 0.35, 0.3, T + 4.2);             // portal ring posts
@@ -256,7 +209,7 @@ export function buildSites(scene, ctx) {
     const glyphs = new THREE.Group(); g.add(glyphs);
     const gp = (x, y, z, ry, w = 4.4, h = 1.1) => { const m = new THREE.Mesh(glyphGeo(w, h), glyphMat); m.position.set(x, y, z); m.rotation.y = ry; glyphs.add(m); return m; };
     gp(-3.52, T + 2.2, 0, Math.PI / 2, 6.4, 1.6);
-    for (const sz of [-1, 1]) { gp(11.06, 4.0, sz * 6.7, Math.PI / 2); gp(7.06, 7.5, sz * 4.4, Math.PI / 2, 3.0, 0.8); gp(15.06, 0.9, sz * 9, Math.PI / 2, 5, 0.9); }
+    for (const q of PANELS) gp(q.x + 0.112, q.y, q.z, Math.PI / 2, q.w, q.h);
     // guardian statues beside the stair foot, braziers
     for (const sz of [-1, 1]) {
       const x = 21.5, z = sz * 8;
@@ -264,7 +217,7 @@ export function buildSites(scene, ctx) {
       box('dark', x, -0.5, z, 2.6, 1.9, 2.6, 0, 1.2); box('stone', x, 1.25, z, 2.3, 0.15, 2.3, 0, 1.0);
       lion(1.25, x, 1.4, z, 0).forEach((q) => P.add('lion', q)); lionPaint(1.25, x, 1.4, z, 0).forEach((q) => P.add('paint', q));
       circ(x, z, 1.5, 5.2);
-      for (const sx of [19, 13.5, 9]) { const i = Math.floor((24 - sx) / run), wy = (i + 1) * rise - 0.02 + 0.75; lion(0.42, sx, wy, sz * 3.55, 0).forEach((q) => P.add('lion', q)); lionPaint(0.42, sx, wy, sz * 3.55, 0).forEach((q) => P.add('paint', q)); }
+      for (const sx of [19, 13.5, 9]) { const i = Math.floor((24 - sx) / run), wy = (i + 1) * rise - 0.02 + 0.77; lion(0.42, sx, wy, sz * 3.55, 0).forEach((q) => P.add('lion', q)); lionPaint(0.42, sx, wy, sz * 3.55, 0).forEach((q) => P.add('paint', q)); }
       // brazier
       const bz = sz * 3.9, bx = 26.4;
       box('dark', bx, -0.3, bz, 0.9, 1.3, 0.9, 0, 1.0); const bowl = new THREE.CylinderGeometry(0.7, 0.4, 0.4, 10); P.add('black', bowl, bx, 1.2, bz); circ(bx, bz, 0.6, 1.6);
@@ -297,7 +250,7 @@ export function buildSites(scene, ctx) {
     }
     for (let k = 0; k < 16; k++) { const a = R() * TAU, r = 18 + R() * 20, lx = Math.cos(a) * r, lz = Math.sin(a) * r, [wx, wz] = Wd(lx, lz), gy = groundH(wx, wz) - h0, sz = 0.6 + R() * 1.3; box(R() < 0.5 ? 'stone' : 'dark', lx, gy - 0.2, lz, sz * 1.4, sz * 0.8, sz, R() * 3, 1.2); circ(lx, lz, sz * 0.6, 1.0); }
     addMerged(g, P, 'stone', mats.stone); addMerged(g, P, 'dark', mats.dark); addMerged(g, P, 'moss', mats.moss, false); addMerged(g, P, 'black', mats.black);
-    for (const k of ['brick', 'carved', 'roof', 'soffit', 'trim', 'silver', 'brass', 'lion', 'paint']) addMerged(g, P, k, mats[k], k !== 'paint');
+    for (const k of ['pbrick', 'coping', 'pave', 'paveIn', 'brick', 'carved', 'roof', 'soffit', 'trim', 'silver', 'brass', 'lion', 'paint', 'figs', 'flame']) addMerged(g, P, k, mats[k], k !== 'paint' && k !== 'flame' && k !== 'pave' && k !== 'paveIn');
     // interior: relic + torches + light
     // the gateway to the dinosaur world: a standing ring against the back wall of the shrine, facing the stairs
     {
@@ -332,7 +285,7 @@ export function buildSites(scene, ctx) {
       out.temple = { gate, door, at: (lx, ly, lz) => { const [x, z] = Wd(lx, lz); return { x, y: h0 + T + ly, z }; }, top: h0 + T, stairFoot: () => { const [x, z] = Wd(27, 0); return { x, z, y: groundH(x, z) }; } };
     }
     for (const sz of [-1, 1]) { const b = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.18, 0.18), mats.dark); b.position.set(-3.55, T + 2.1, sz * 2.7); g.add(b); makeTorch(g, -3.5, T + 2.28, sz * 2.7, 1.0); }
-    const sL = pool.add(0xffb060, 16, 1.6, g, -1.6, T + 2.8, 0); sL.intensity = 9;
+    const sL = pool.add(0xffc88a, 16, 1.6, g, -1.6, T + 2.8, 0); sL.intensity = 9;      // lamp-light, warm but not fiery
     tickers.push((t) => { sL.intensity = (7 + 3 * ctxNight.v) * (0.92 + 0.08 * Math.sin(t * 9.3)); });
     tickers.push((t) => { glyphMat.emissiveIntensity = 0.35 + 1.1 * ctxNight.v + 0.1 * Math.sin(t * 0.8); });
     mergeStatic(glyphs);      // the seven glyph panels: one mesh
