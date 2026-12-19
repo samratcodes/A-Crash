@@ -103,7 +103,7 @@ export function makePickups(scene, ctx) {
     if (sites.temple) {
       const t = sites.temple, a = t.at(-2.6, 1.05, -3.0); add('relic', a.x, a.y, a.z);
       const b = t.at(2.5, 0.1, 2.5); add('revolver', b.x, b.y + 0.1, b.z); const b2 = t.at(3.4, 0.1, 1.2); add('ammoM', b2.x, b2.y + 0.1, b2.z); const c = t.at(-1.5, 0.1, 3.0); add('armor', c.x, c.y + 0.1, c.z);
-      const f = t.stairFoot(); add('med', f.x + 1.5, ground(f.x + 1.5, f.z + 6), f.z + 6);
+      const f = t.at(27.5, 0, 6.5); add('med', f.x, ground(f.x, f.z), f.z);      // beside the stair foot, clear of the braziers, the lions and Nandi
     }
     if (sites.cave) {
       const a = sites.cave.at(38, -3.4), b = sites.cave.at(22, 1.4), c = sites.cave.at(30, -1.2);

@@ -1,11 +1,17 @@
-# Verdant Isle — Next.js edition
+# The Crash
 
-A fully procedural 3D open world (three.js) with two ways to play, wrapped in a Next.js app so you can keep expanding it.
+A survival story on a forgotten island, in a fully procedural 3D world (three.js, wrapped in Next.js). Based on **"The Cursed Island"**, a story by **Prashanta**.
 
-- **Open World** — free roam. Time of day, weather, flying, teleport, every weapon in your bag. You cannot die.
-- **Story Mode** — survival. Crash-land, find the shards, and stay alive: nothing heals you except a medkit (`M`) or a bandage (`B`) that you use by hand.
+Play it: **https://a-crash-preview.vercel.app** (any desktop browser with WebGL2; phones and tablets work with touch controls).
 
-The title screen shows the burning cargo plane coming down over the island. **Open World** and **Story Mode** each ask *Continue* or *New game*, and there are *Settings* and *Controls* panels. Each mode keeps its own save in `localStorage` (autosaved every 12 s, when the pause menu opens and when the tab is left).
+An army transport goes down over an island that six missions before it never returned from. You wake in the wreck with a rifle, a pistol and three bandages. Nothing heals by itself.
+
+- **Story Mode**: the barracks on the hill (map, compass, the truth about the time machines), the temple at the centre of the island, six crystals guarded across the island (water at the lighthouse, land in the village by the lake, soul in the graveyard, fire in three pieces, dark in the caves, and the unified one), the portal waking, a primeval world of dinosaurs on the same hills sixty million years ago, a helicopter to bring back to life piece by piece across two worlds, and the flight out past the barrier. Fifteen journal pages and fourteen golden relics to find.
+- **Open World**: free roam. Time of day, weather, flying, every weapon in your bag. You cannot die.
+
+The temple at the heart of the island is built in the style of **Pashupatinath** in Kathmandu: a two-tiered pagoda of gilded copper roofs on carved timber struts, thin red brick, silver doors under golden toranas, a golden finial and banner, stone lions up the stair and a golden Nandi facing the door.
+
+The title screen shows the cargo plane coming down over the island. Each mode asks *Continue* or *New game*; there are *Settings*, *Controls* and *Credits* panels. Each mode keeps its own save in `localStorage` (autosaved every 12 s, when the pause menu opens and when the tab is left).
 
 ## Run it
 
@@ -16,7 +22,7 @@ npm run dev        # http://localhost:3000
 npm run build && npm start
 ```
 
-Needs Node 20+ and a browser with WebGL2.
+Needs Node 20+ and a browser with WebGL2. Every push to `main` deploys to Vercel.
 
 URL options:
 
@@ -24,26 +30,35 @@ URL options:
 | --- | --- |
 | `?mode=open` / `?mode=story` | Open that mode's Continue / New game panel on the title screen |
 | `?start=new` / `?start=continue` | With `?auto=1`: start a new game, or continue the save |
-| `?dbg=nocine` | Skip the plane-crash intro in Story Mode |
+| `?dbg=nocine` | Skip the cutscenes in Story Mode |
 | `?auto=1` | Skip the title screen and start as soon as loading finishes |
+| `?nowarm=1` | Skip the shader warm-up while loading (faster start, a few hitches later) |
 
-Saves live under `verdant.save.open.v1` / `verdant.save.story.v1` (position, health, time, weather, every gun and item, taken and dropped pickups), story progress under `verdant.story.v3`, and your settings under `verdant.settings.v1`.
+Saves live under `verdant.save.open.v1` / `verdant.save.story.v2` (position, health, time, weather, every gun and item, taken and dropped pickups), story progress under `verdant.story.v4`, burnt sites under `verdant.sites`, and settings under `verdant.settings.v1`.
 
-## Controls (short version)
+## Controls
 
-`W A S D` move · `Shift` sprint · `Space` jump · `C` crouch / dive · mouse look · `F` flashlight · `E` enter / leave vehicles · left-click fire · right-click aim · `R` reload · `N` map · `J` journal (Story) · `Y` cycle objective (Story) · `P` photo · `H` hide HUD · `Esc` pause menu.
+**Keyboard and mouse**: `W A S D` move · `Shift` sprint · `Space` jump · `C` crouch · mouse look · `T` / `F` torch · left-click fire · right-click aim · `R` reload · `1` `2` `3` weapons · `E` use / doors / vehicles · `Q` push back an animal (and push the temple door) · `M` medkit · `B` bandage · `X` eat · `Tab` bag · `N` map · `J` journal · `Y` choose the goal the marker follows · `Esc` pause.
 
-**Weapons**: `1` first weapon, `2` second weapon, `3` the pistol or revolver in your pocket, mouse wheel cycles. You carry at most two guns in your hands; any others ride in the backpack. The pocket slot only takes a pistol or revolver and cannot be dropped, only swapped.
+**Phones and tablets**: left thumb moves, drag on the right to look. FIRE, JUMP, RUN and BAG on the right; DRIVE beside a vehicle; LIGHT when it is dark; PUSH while an animal is on you. Tap the prompt in the middle of the screen to use what it names (push the door, board the helicopter, ride, chop), tap the weapon cards to switch, the B and M chips to heal, the food line to eat, your goal at the top for the journal, the small map to switch goals, and the pause button in the corner for the menu (map, journal, bag, settings).
+
+**Weapons**: `1` first weapon, `2` second weapon, `3` the pistol or revolver in your pocket, mouse wheel cycles. You carry at most two guns in your hands; any others ride in the backpack.
 
 **Bag** (`Tab`): drag guns between slots 1, 2, the backpack and the ground, use or drop supplies, take items from the *Vicinity* list.
 
-**Healing**: `M` uses a medkit (5.5 s, +70 HP), `B` a bandage (3 s, +25 HP). Stand still while it works: moving, being hit, shooting, reloading or switching guns cancels it, nothing is used up, and you have to start again. Health never regenerates by itself.
+**Healing**: `M` uses a medkit (5.5 s, +70 HP), `B` a bandage (3 s, +25 HP). Stand still while it works: moving, being hit, shooting, reloading or switching guns cancels it, nothing is used up, and you have to start again.
 
 Open World only: `G` fly, `T` freeze time, `[` `]` change the hour, `K` toggle rain.
 
-**Vehicles** (`E` to get in / out): `W A S D` drive (steering eases in and out, the car holds its line), `Space` handbrake / drift, `Shift` boost, `V` camera, `R` flip upright, `Q` / `X` wheelie / stoppie (bike). They behave like a PUBG buggy: no spinning in mid-air, the body levels itself while airborne, gentle engine braking, and a grip assist that catches a slide. The monster truck climbs almost anything; the car and the bike climb steep slopes with some effort but are much faster than you on the flat. **You** also slow down on steep slopes now (and slide back on very steep ones). The only vehicle HUD is a small speed readout in the bottom-right corner.
+**Vehicles** (`E` to get in / out): `W A S D` drive, `Space` handbrake / drift, `Shift` boost, `V` camera, `R` flip upright, `Q` / `X` wheelie / stoppie (bike). **Horse**: take the rope at the homestead, `Enter` to ride. **Helicopter**: `Enter` to board, `Space` up, `C` down, `W A S D` fly.
 
-**Pause menu** (`Esc`) and the title-screen settings share one list in `settings.js` - sensitivity, FOV, volume, **Ambient music** (a soft procedural pad, off by default), HUD, render distance and scale, grass, shadows.
+**Pause menu** (`Esc`) and the title-screen settings share one list in `settings.js`: volume, mode (peaceful / medium / horror), music, nature sounds (off by default), mouse sensitivity, field of view, render distance and scale, grass, shadows, HUD, horror events.
+
+## Credits
+
+Story: *The Cursed Island* by Prashanta. The full list (models with their authors and licences, voices, sounds) is in the game (title screen > Credits, and at the end of the story) and in `src/game/credits.js`; each model's source is in `public/models/README.txt`.
+
+The sound effects in `public/audio/` name their recordists in their own tags (InspectorJ, shadoWisp, Mica Enriquez, Jonathan Shaw and others, credited in the game), but their licences were not recorded when the files were added: check each one before any commercial release.
 
 ## Project layout
 
@@ -65,6 +80,8 @@ src/
     settings.js      settings shared by the title screen and the pause menu
     hitfill.js       builds each creature's hit volume from its real mesh (shots hit what you see)
     story.js         story stages, collectibles, guards, journal pages
+    credits.js       the credits (title screen panel and the roll at the end of the story)
+    sites.js         the temple (with temple_pagoda.js: the Pashupatinath-style pagoda, lions, Nandi) and the hidden cave
     crash.js         plane-crash opening cinematic
     player.js        movement, flight, stamina, stun
     vehicles.js      jeep / car / bike / monster truck (raycast suspension + tyre model, TUNE table)
@@ -130,7 +147,7 @@ To move a piece of UI into real React components later, pull its markup out of `
 - **An animal / dino**: see *Creatures* above - one file in `src/game/creatures/`.
 - **Vehicle handling**: tune the `TUNE` table at the top of `vehicles.js` (`aLat`, `slipD`, `slipK`, `holdG`, `handMu`, `lat`, `grip`, `eb` engine braking, `drift` catcher, `cl` climbing: how hard each vehicle pulls up slopes).
 - **A vehicle / bird / stone / grass / ground texture of your own**: see *Your own cars, bikes ...* above.
-- **Story beats**: stages and spots live in `story.js`; the last shard is placed by `deepForest()` in dense woodland.
+- **Story beats**: stages, briefs, journal pages and spots live in `story.js`.
 - **Debug**: `window.__game` exposes the game object in the browser console (`game.tele(x, z, dim, yaw)`, `game.mode`, ...).
 
 ### World notes
